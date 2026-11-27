@@ -1,0 +1,6 @@
+.env
+.env.*
+!.env.example
+.ai/
+.cezar/
+*.log
