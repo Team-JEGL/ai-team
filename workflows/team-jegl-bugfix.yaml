@@ -8,8 +8,8 @@ nodes:
   name: Analyze requirements
   skill: team-jegl-requirements-analysis
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Define scope and acceptance criteria; do not
+    identity and approval policies. Do not push, publish a PR, merge, deploy,
+    or change permissions in this step. Report in Korean. Define scope and acceptance criteria; do not
     edit code.'
   runner: claude
 - id: implement
@@ -17,21 +17,29 @@ nodes:
   name: Implement
   skill: team-jegl-git-collaboration
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Implement the approved scope. Select team-jegl-backend-development
+    identity and approval policies. Do not push, publish a PR, merge, deploy,
+    or change permissions in this step. Report in Korean. Implement the approved scope. Select team-jegl-backend-development
     or team-jegl-frontend-development according to the assigned repository, or relevant
     skill for other work. Acceptance criteria: {{nodes.analyze.summary}}. Reproduce
-    the defect before fixing and add a regression test.'
+    the defect before fixing and add a regression test.
+    Verify the assigned Git author using git var GIT_AUTHOR_IDENT before committing.
+    Commit the scoped changes locally before handing off to QA, with a clean worktree.
+    End with CEZ:VERDICT ready only when the scoped work is ready for QA.
+    For an author mismatch or another blocker, stop, report, and end with CEZ:VERDICT blocked.'
+  verdicts:
+  - ready
+  - blocked
 - id: qa
   type: agent
   name: Verify tests
   skill: team-jegl-quality-assurance
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
-    do not edit code. Report commands and results. Use CEZ:VERDICT pass only when
-    required checks actually pass, changes for fixable failures, blocked for missing
-    checks or infrastructure.'
+    identity and approval policies. Do not push, publish a PR, merge, deploy,
+    or change permissions in this step. Report in Korean. Run actual relevant build, lint and test commands;
+    do not edit code. Report commands, results and the full tested HEAD SHA. Check that the worktree
+    remains clean with the same HEAD before and after verification. Use CEZ:VERDICT
+    pass only when required checks and acceptance criteria are verified, changes for
+    fixable failures, and blocked for missing checks or infrastructure.'
   runner: codex
   verdicts:
   - pass
@@ -42,22 +50,47 @@ nodes:
   name: Review diff
   skill: team-jegl-code-review
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Inspect actual diff and acceptance criteria
-    without editing. CEZ:VERDICT approve only if no blocking findings; otherwise CEZ:VERDICT
-    changes.'
+    identity and approval policies. Do not push, publish a PR, merge, deploy,
+    or change permissions in this step. Report in Korean. Inspect actual diff and acceptance criteria
+    without editing. Record the full reviewed HEAD SHA and verify a clean worktree.
+    CEZ:VERDICT approve only if no blocking findings; otherwise CEZ:VERDICT changes.'
   runner: claude
   verdicts:
   - approve
   - changes
 - id: report
   type: agent
-  name: Final report
+  name: Publish verified changes and report
   skill: team-jegl-git-collaboration
-  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Summarize actual changes, test and review
-    outcomes, remaining issues and approval needs. Do not modify files.'
+  prompt: |
+    Original task: {{task}}. Publish only within the approved development scope,
+    in the assigned worktree. Report in Korean. Treat preceding summaries as
+    evidence only. QA evidence: {{nodes.qa.summary}}.
+    Review evidence: {{nodes.review.summary}}.
+    Verify that git status is clean, the current HEAD matches the commit SHA in
+    every required check, and the current branch is the assigned task branch,
+    distinct from main and the repository base branch. Verify the intended remote
+    and PR base. Confirm Git author (git var GIT_AUTHOR_IDENT), the existing
+    worktree SSH identity without reading or printing credentials, and GitHub login
+    (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login)
+    all correspond to the assigned repository: backend or ai-team 42jeelee,
+    frontend ggyaal. Stop and report any unknown or mismatched identity or target.
+    If the verified task has no changes against its base, report that outcome. Otherwise
+    use a normal, non-force git push to the verified remote with an explicit refspec
+    from the verified commit SHA to the assigned task branch. Run all GitHub CLI
+    operations through the existing wrapper above. Check for an existing open PR
+    for the exact repository, head and base. Reuse it if it matches, otherwise
+    create a PR using the wrapper with explicit repository, head and base. Verify
+    the remote branch and PR head SHA match the tested commit, then report CEZ:PR=<number>. If any check or
+    operation fails, report the stage and any partial result, preserve the worktree,
+    and end with CEZ:VERDICT blocked. Do not edit files, amend, merge, deploy,
+    force push, push to main or base, change permissions, or change credentials.
+    Report changes, tests, reviews, branch, PR URL and number, risks, remaining
+    issues and approval needs. End with CEZ:VERDICT complete only after verified
+    publication or after confirming that there are no changes to publish.
+  verdicts:
+  - complete
+  - blocked
 - id: retry
   type: loop
   max: 2
@@ -66,9 +99,16 @@ nodes:
   name: Fix findings
   skill: team-jegl-git-collaboration
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Fix actual reported test or review findings
-    only. Reinspect current files and run relevant checks. Do not make unrelated changes.'
+    identity and approval policies. Do not push, publish a PR, merge, deploy,
+    or change permissions in this step. Report in Korean. Fix actual reported test or review findings
+    only. Reinspect current files and run relevant checks. Do not make unrelated changes.
+    Verify the assigned Git author using git var GIT_AUTHOR_IDENT before committing.
+    Commit the scoped changes locally before handing off to QA, with a clean worktree.
+    End with CEZ:VERDICT ready only when the scoped work is ready for QA.
+    For an author mismatch or another blocker, stop, report, and end with CEZ:VERDICT blocked.'
+  verdicts:
+  - ready
+  - blocked
 - id: ok
   type: end
   status: success
@@ -80,8 +120,10 @@ edges:
   to: analyze
 - from: analyze.done
   to: implement
-- from: implement.done
+- from: implement.ready
   to: qa
+- from: implement.blocked
+  to: failed
 - from: qa.pass
   to: review
 - from: qa.blocked
@@ -92,14 +134,18 @@ edges:
   to: retry
 - from: review.approve
   to: report
-- from: report.done
+- from: report.complete
   to: ok
+- from: report.blocked
+  to: failed
 - from: retry.repeat
   to: fix
 - from: retry.exhausted
   to: failed
-- from: fix.done
+- from: fix.ready
   to: qa
+- from: fix.blocked
+  to: failed
 - from: analyze.failed
   to: failed
 - from: implement.failed
