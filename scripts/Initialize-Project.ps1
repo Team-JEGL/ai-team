@@ -34,9 +34,16 @@ function Get-Origin {
 }
 
 function Invoke-Cezar {
-    $output = & node $CezarCommand @args 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "Cezar 명령 실패: $output" }
-    return $output
+    # Node emits UTF-8, including the registration marker in projects list.
+    $previousEncoding = [Console]::OutputEncoding
+    try {
+        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+        $output = & node $CezarCommand @args 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Cezar 명령 실패: $output" }
+        return $output
+    } finally {
+        [Console]::OutputEncoding = $previousEncoding
+    }
 }
 
 function Invoke-TeamGitHub {
