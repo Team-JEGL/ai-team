@@ -97,7 +97,7 @@ nodes:
     and PR base. Confirm Git author (git var GIT_AUTHOR_IDENT), the existing
     worktree SSH identity without reading or printing credentials, and GitHub login
     (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login)
-    all correspond to the assigned repository: backend or ai-team 42jeelee,
+    all correspond to the assigned repository: backend, infrastructure or ai-team 42jeelee,
     frontend ggyaal. Stop and report any unknown or mismatched identity or target.
     If the verified task has no changes against its base, report that outcome. Otherwise
     use a normal, non-force git push to the verified remote with an explicit refspec

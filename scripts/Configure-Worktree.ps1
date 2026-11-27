@@ -23,6 +23,11 @@ switch -Regex ($root) {
         break
     }
 
+    '^C:/AI/projects/infrastructure(/|$)' {
+        $account = "jeelee"
+        break
+    }
+
     default {
         throw "Unknown project path: $ProjectRoot"
     }

@@ -4,6 +4,7 @@
 
 - Windows PowerShell 7과 Cezar v0.20.0을 사용한다. 점검 `d778646a`에서 Claude Code 2.1.332(Claude Pro 로그인), Codex 0.172.0(ChatGPT 로그인), agy 1.5.18 설치를 확인했다. agy 로그인과 실행은 미확인이다.
 - `C:\AI\projects\backend`, `C:\AI\projects\frontend`는 현재 비어 있다. Git 작성자와 SSH 로그인은 백엔드·ai-team용 `42jeelee`와 프론트엔드용 `ggyaal`을 확인했다.
+- `C:\AI\projects\infrastructure` 폴더는 아직 없다. 이 경로와 하위 경로는 백엔드·ai-team과 동일한 `jeelee` Git 설정과 SSH 키를 사용한다.
 - ai-team의 로컬 `.ai/cezar/config.json`은 `defaultRunner: codex`를 사용한다. 우선순위는 노드 `runner`, 작업 `--runner`, 프로젝트 기본값 순이다. Claude로 구현을 지정하면 Claude 리뷰와 겹칠 수 있으므로 별도 리뷰를 배정한다. 이 기본값은 프로젝트별 설정이다.
 - 설치본 7개는 PR #1 브랜치의 원본과 바이트가 일치한다. 로컬·원격 `main`은 아직 PR 적용 전 커밋 `56b74ae`이며 설치본과 7개 모두 다르다.
 
