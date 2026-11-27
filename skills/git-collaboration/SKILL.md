@@ -16,6 +16,8 @@ description: Manage Git worktrees, branches, commits, GitHub identities, issues,
 
 ## Team Identity
 - Backend: 42jeelee
+- Infrastructure: 42jeelee
+- ai-team: 42jeelee
 - Frontend: ggyaal
 - AI agent selection does not change developer identity.
 
