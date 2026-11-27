@@ -1,0 +1,50 @@
+version: 2
+name: team-jegl-qa
+nodes:
+- id: start
+  type: start
+- id: qa
+  type: agent
+  name: Verify tests
+  skill: team-jegl-quality-assurance
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
+    do not edit code. Report commands and results. Use CEZ:VERDICT pass only when
+    required checks actually pass, changes for fixable failures, blocked for missing
+    checks or infrastructure.'
+  runner: codex
+  verdicts:
+  - pass
+  - changes
+  - blocked
+- id: ok
+  type: end
+  status: success
+- id: failed
+  type: end
+  status: failed
+edges:
+- from: start.next
+  to: qa
+- from: qa.pass
+  to: ok
+- from: qa.changes
+  to: failed
+- from: qa.blocked
+  to: failed
+- from: qa.failed
+  to: failed
+layout:
+  start:
+    x: 32
+    y: 40
+  qa:
+    x: 352
+    y: 40
+  ok:
+    x: 672
+    y: 40
+  failed:
+    x: 992
+    y: 300

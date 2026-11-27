@@ -1,0 +1,66 @@
+version: 2
+name: team-jegl-quick-task
+nodes:
+- id: start
+  type: start
+- id: implement
+  type: agent
+  name: Implement
+  skill: team-jegl-git-collaboration
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Implement the approved scope. Select team-jegl-backend-development
+    or team-jegl-frontend-development according to the assigned repository, or relevant
+    skill for other work. '
+- id: qa
+  type: agent
+  name: Verify tests
+  skill: team-jegl-quality-assurance
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
+    do not edit code. Report commands and results. Use CEZ:VERDICT pass only when
+    required checks actually pass, changes for fixable failures, blocked for missing
+    checks or infrastructure.'
+  runner: codex
+  verdicts:
+  - pass
+  - changes
+  - blocked
+- id: ok
+  type: end
+  status: success
+- id: failed
+  type: end
+  status: failed
+edges:
+- from: start.next
+  to: implement
+- from: implement.done
+  to: qa
+- from: qa.pass
+  to: ok
+- from: qa.changes
+  to: failed
+- from: qa.blocked
+  to: failed
+- from: implement.failed
+  to: failed
+- from: qa.failed
+  to: failed
+layout:
+  start:
+    x: 32
+    y: 40
+  implement:
+    x: 352
+    y: 40
+  qa:
+    x: 672
+    y: 40
+  ok:
+    x: 992
+    y: 40
+  failed:
+    x: 1312
+    y: 300

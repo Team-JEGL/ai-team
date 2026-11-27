@@ -1,0 +1,194 @@
+version: 2
+name: team-jegl-devops
+nodes:
+- id: start
+  type: start
+- id: analyze
+  type: agent
+  name: Analyze requirements
+  skill: team-jegl-requirements-analysis
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Define scope and acceptance criteria; do not
+    edit code.'
+  runner: claude
+- id: design
+  type: agent
+  name: Design architecture
+  skill: team-jegl-system-architecture
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Use {{nodes.analyze.summary}}. Document a
+    design and risks without editing code.'
+  runner: claude
+- id: approval
+  type: gate.human
+  message: 설계 및 실행 범위를 검토하고 승인해 주세요. 운영 배포 승인은 포함하지 않습니다.
+- id: implement
+  type: agent
+  name: Implement
+  skill: team-jegl-devops
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Implement the approved scope. Select team-jegl-backend-development
+    or team-jegl-frontend-development according to the assigned repository, or relevant
+    skill for other work. Acceptance criteria: {{nodes.analyze.summary}}. Design:
+    {{nodes.design.summary}}.'
+- id: qa
+  type: agent
+  name: Verify tests
+  skill: team-jegl-quality-assurance
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
+    do not edit code. Report commands and results. Use CEZ:VERDICT pass only when
+    required checks actually pass, changes for fixable failures, blocked for missing
+    checks or infrastructure.'
+  runner: codex
+  verdicts:
+  - pass
+  - changes
+  - blocked
+- id: review
+  type: agent
+  name: Review diff
+  skill: team-jegl-code-review
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Inspect actual diff and acceptance criteria
+    without editing. CEZ:VERDICT approve only if no blocking findings; otherwise CEZ:VERDICT
+    changes.'
+  runner: claude
+  verdicts:
+  - approve
+  - changes
+- id: security
+  type: agent
+  name: Security review
+  skill: team-jegl-security-review
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Inspect changes without editing. CEZ:VERDICT
+    approve if no blocking findings, changes otherwise.'
+  runner: claude
+  verdicts:
+  - approve
+  - changes
+- id: report
+  type: agent
+  name: Final report
+  skill: team-jegl-git-collaboration
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Summarize actual changes, test and review
+    outcomes, remaining issues and approval needs. Do not modify files.'
+- id: retry
+  type: loop
+  max: 2
+- id: fix
+  type: agent
+  name: Fix findings
+  skill: team-jegl-git-collaboration
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Fix actual reported test or review findings
+    only. Reinspect current files and run relevant checks. Do not make unrelated changes.'
+- id: ok
+  type: end
+  status: success
+- id: failed
+  type: end
+  status: failed
+edges:
+- from: start.next
+  to: analyze
+- from: analyze.done
+  to: design
+- from: design.done
+  to: approval
+- from: approval.reject
+  to: failed
+- from: approval.timeout
+  to: failed
+- from: approval.approve
+  to: implement
+- from: implement.done
+  to: qa
+- from: qa.pass
+  to: review
+- from: qa.blocked
+  to: failed
+- from: qa.changes
+  to: retry
+- from: review.changes
+  to: retry
+- from: review.approve
+  to: security
+- from: security.changes
+  to: retry
+- from: security.approve
+  to: report
+- from: report.done
+  to: ok
+- from: retry.repeat
+  to: fix
+- from: retry.exhausted
+  to: failed
+- from: fix.done
+  to: qa
+- from: analyze.failed
+  to: failed
+- from: design.failed
+  to: failed
+- from: implement.failed
+  to: failed
+- from: qa.failed
+  to: failed
+- from: review.failed
+  to: failed
+- from: security.failed
+  to: failed
+- from: report.failed
+  to: failed
+- from: fix.failed
+  to: failed
+layout:
+  start:
+    x: 32
+    y: 40
+  analyze:
+    x: 352
+    y: 40
+  design:
+    x: 672
+    y: 40
+  approval:
+    x: 992
+    y: 40
+  implement:
+    x: 1312
+    y: 40
+  qa:
+    x: 1632
+    y: 40
+  review:
+    x: 1952
+    y: 40
+  security:
+    x: 2272
+    y: 40
+  report:
+    x: 2592
+    y: 40
+  retry:
+    x: 2912
+    y: 40
+  fix:
+    x: 3232
+    y: 40
+  ok:
+    x: 3552
+    y: 40
+  failed:
+    x: 3872
+    y: 300

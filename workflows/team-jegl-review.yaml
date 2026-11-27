@@ -1,0 +1,67 @@
+version: 2
+name: team-jegl-review
+nodes:
+- id: start
+  type: start
+- id: review
+  type: agent
+  name: Review diff
+  skill: team-jegl-code-review
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Inspect actual diff and acceptance criteria
+    without editing. CEZ:VERDICT approve only if no blocking findings; otherwise CEZ:VERDICT
+    changes.'
+  runner: claude
+  verdicts:
+  - approve
+  - changes
+- id: security
+  type: agent
+  name: Security review
+  skill: team-jegl-security-review
+  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+    identity and approval policies. Do not push, merge, deploy or change permissions
+    in this workflow. Report in Korean. Inspect changes without editing. CEZ:VERDICT
+    approve if no blocking findings, changes otherwise.'
+  runner: claude
+  verdicts:
+  - approve
+  - changes
+- id: ok
+  type: end
+  status: success
+- id: failed
+  type: end
+  status: failed
+edges:
+- from: start.next
+  to: review
+- from: review.approve
+  to: security
+- from: review.changes
+  to: failed
+- from: security.approve
+  to: ok
+- from: security.changes
+  to: failed
+- from: review.failed
+  to: failed
+- from: security.failed
+  to: failed
+layout:
+  start:
+    x: 32
+    y: 40
+  review:
+    x: 352
+    y: 40
+  security:
+    x: 672
+    y: 40
+  ok:
+    x: 992
+    y: 40
+  failed:
+    x: 1312
+    y: 300
