@@ -7,7 +7,8 @@ nodes:
   type: agent
   name: Verify tests
   skill: team-jegl-quality-assurance
-  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+  prompt: 'Record git status before and after QA. Write temporary files only to task TMP or CEZ_ARTIFACTS_DIR outside the worktree.
+    Original task: {{task}}. Work only in the assigned worktree. Follow team
     identity and approval policies. Do not edit or commit files, push, publish a PR, merge,
     deploy or change permissions in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
     do not edit code. Report commands and results. Use CEZ:VERDICT pass only when

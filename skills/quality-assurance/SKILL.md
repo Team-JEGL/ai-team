@@ -23,3 +23,5 @@ description: Verify software functionality through acceptance, regression, integ
 
 Distinguish executed tests from proposed tests.
 Never report an unexecuted test as passed.
+
+Record git status before and after validation. Write temporary files to the task TMP or CEZ_ARTIFACTS_DIR outside the worktree. Verify that tests leave the recorded worktree status unchanged.
