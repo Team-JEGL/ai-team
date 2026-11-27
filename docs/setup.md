@@ -3,14 +3,29 @@
 ## 현재 구성
 
 - Windows PowerShell 7과 Cezar v0.20.0을 사용한다. 점검 `d778646a`에서 Claude Code 2.1.332(Claude Pro 로그인), Codex 0.172.0(ChatGPT 로그인), agy 1.5.18 설치를 확인했다. agy 로그인과 실행은 미확인이다.
-- `C:\AI\projects\backend`, `C:\AI\projects\frontend`는 현재 비어 있다. Git 작성자와 SSH 로그인은 백엔드·ai-team용 `42jeelee`와 프론트엔드용 `ggyaal`을 확인했다.
-- `C:\AI\projects\infrastructure` 폴더는 아직 없다. 이 경로와 하위 경로는 백엔드·ai-team과 동일한 `jeelee` Git 설정과 SSH 키를 사용한다.
+- 공통 플랫폼 프로젝트는 명세의 `C:\AI\projects\<repository>`에 배치한다. 기존 역할별 경로도 계정 해석에서 지원한다.
 - ai-team의 로컬 `.ai/cezar/config.json`은 `defaultRunner: codex`를 사용한다. 우선순위는 노드 `runner`, 작업 `--runner`, 프로젝트 기본값 순이다. Claude로 구현을 지정하면 Claude 리뷰와 겹칠 수 있으므로 별도 리뷰를 배정한다. 이 기본값은 프로젝트별 설정이다.
 - 설치본 7개는 PR #1 브랜치의 원본과 바이트가 일치한다. 로컬·원격 `main`은 아직 PR 적용 전 커밋 `56b74ae`이며 설치본과 7개 모두 다르다.
 
-## 새 프로젝트 최소 절차
+## 프로젝트 초기화
 
-1. 승인된 저장소를 해당 역할 폴더 아래에 배치한다. Git Bash를 실행하는 `bash.exe`가 **Cezar 프로세스의 PATH**에 있어야 한다. `where.exe bash`로 확인하고 PATH 변경 후 Cezar를 재시작한다. 찾을 수 없으면 lifecycle에서 `spawn bash ENOENT`가 발생한다.
+기본 실행은 읽기 전용 계획을 출력한다. 운영 정책 P1·P1-b·P2 적용 후 명시적으로 -Apply를 붙이면 승인된 비공개 저장소 확인·생성, SSH clone, 프로젝트별 Git 설정과 Cezar 등록을 진행한다. ARCHITECTURE.md가 없거나 저장소 표와 카탈로그의 교집합에 속하지 않으면 중단한다. 초기화는 현재 저장소에서 제공하는 스크립트의 버전을 사용하고, 설치 훅은 본 체크아웃의 스크립트를 참조한다.
+
+```powershell
+pwsh -NoProfile -File scripts/Initialize-Project.ps1 -Repository infrastructure
+pwsh -NoProfile -File scripts/Test-DevEnvironment.ps1 -Require git,gh,pwsh,node,bash -Json
+pwsh -NoProfile -File tests/Test-ProjectAutomation.ps1
+```
+
+결과 코드는 성공 0, 카탈로그·계정 결정 2, 사전 조건 3, 적용 또는 검증 실패 4다. 실패 이후 단계는 중단하고 이전에 완료한 단계는 재실행 시 확인한다. 설치된 workflow가 원본과 다르면 비교 결과를 출력하고 관리자가 적용 여부를 판단한다. 홈 skill은 누락·차이를 보고하며 승인된 관리자가 기존 Sync-Skills.ps1을 실행한다. Docker Desktop은 관리자 권한·WSL2·라이선스 검토가 필요하고 Java 25는 기존 사용자 범위 패키지 관리자에서 검토할 수 있다. 도구 검사는 PATH와 파일 버전 정보를 출력한다.
+
+기존 SSH 별칭 원격은 Cezar가 GitHub로 인식하지 못해 병합 조회가 409로 실패할 수 있다. 본 체크아웃 원격 변경을 승인한 사용자는 Initialize-Project.ps1 -Repository ai-team -NormalizeRemote로 계획을 확인하고 -Apply를 붙여 적용한다. 사전 검증은 Bash가 설치되어 있고 Cezar 프로세스의 PATH에서 해석되는지 확인해야 한다.
+
+자율 진행·매니저 연결·병합 정책은 [자율 운영 절차](autonomous-operations.md)를 참고한다.
+
+## 새 프로젝트 수동 절차
+
+1. 승인된 저장소를 명세 경로에 배치한다. Git Bash를 실행하는 `bash.exe`가 **Cezar 프로세스의 PATH**에 있어야 한다. `where.exe bash`로 확인하고 PATH 변경 후 Cezar를 재시작한다. 찾을 수 없으면 lifecycle에서 `spawn bash ENOENT`가 발생한다.
 2. 저장소를 Cezar에 등록한다. 실행 중인 cockpit의 프로젝트 추가 기능이나 기존 바이너리의 `node "$env:CEZ_BIN" projects add "<저장소 절대경로>"`를 사용한다.
 3. 프로젝트 로컬 `.ai/cezar/config.json`의 `worktreeLifecycle.afterCreate`에 고유 `id`와 다음 `command`를 지정한다. `root_path`는 프로젝트 루트로 치환되고 작업 디렉터리는 새 worktree다.
 
@@ -18,7 +33,7 @@
    pwsh.exe -NoProfile -NonInteractive -File C:/AI/ai-team/scripts/Configure-Worktree.ps1 -ProjectRoot {{ root_path }}
    ```
 
-4. `pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "<저장소 절대경로>"`를 실행한다. 기존 설치 파일은 `[SKIP]`한다. 갱신할 때는 백업·비교 후 승인된 원본을 반영한다. 구현 기본값이 필요하면 프로젝트별로 설정한다.
+4. `pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "<저장소 절대경로>"`를 실행한다. 기존 설치 파일은 `[SAME]` 또는 `[DIFF]`로 표시한다. 갱신할 때는 백업·비교 후 승인된 원본을 반영한다. 구현 기본값이 필요하면 프로젝트별로 설정한다.
 5. 첫 작업의 worktree에서 `git var GIT_AUTHOR_IDENT`, worktree의 SSH 설정과 GitHub SSH 로그인, `pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login`을 기대 계정과 대조한 뒤 게시한다. 계정이 다르면 중단한다. 키·토큰은 출력하지 않는다.
 
 ## 작업 시작 지시와 제한

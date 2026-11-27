@@ -44,7 +44,8 @@ nodes:
   type: agent
   name: Verify tests
   skill: team-jegl-quality-assurance
-  prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
+  prompt: 'Record git status before and after QA. Write temporary files only to task TMP or CEZ_ARTIFACTS_DIR outside the worktree.
+    Original task: {{task}}. Work only in the assigned worktree. Follow team
     identity and approval policies. Do not push, publish a PR, merge, deploy,
     or change permissions in this step. Report in Korean. Run actual relevant build, lint and test commands;
     do not edit code. Report commands, results and the full tested HEAD SHA. Check that the worktree
@@ -97,7 +98,8 @@ nodes:
     worktree SSH identity without reading or printing credentials, and GitHub login
     (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login)
     all correspond to the assigned repository: backend, infrastructure or ai-team 42jeelee,
-    frontend ggyaal. Stop and report any unknown or mismatched identity or target.
+    frontend (platform-web) ggyaal. Common-platform paths follow the approved repository catalog.
+    Stop and report any unknown or mismatched identity or target.
     If the verified task has no changes against its base, report that outcome. Otherwise
     use a normal, non-force git push to the verified remote with an explicit refspec
     from the verified commit SHA to the assigned task branch. Run all GitHub CLI

@@ -1,4 +1,4 @@
-﻿---
+---
 name: git-collaboration
 description: Manage Git worktrees, branches, commits, GitHub identities, issues, and pull requests safely.
 ---
@@ -18,7 +18,8 @@ description: Manage Git worktrees, branches, commits, GitHub identities, issues,
 - Backend: 42jeelee
 - Infrastructure: 42jeelee
 - ai-team: 42jeelee
-- Frontend: ggyaal
+- Frontend (platform-web): ggyaal
+- Common-platform repositories use C:/AI/projects/<repository>. The old role folders are supported for existing checkouts.
 - AI agent selection does not change developer identity.
 
 ## GitHub Commands
