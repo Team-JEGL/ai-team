@@ -1,120 +1,36 @@
-\# AI Resource Management Policy
+# AI 자원과 Cezar 워크플로 운영
 
+역할별 배정, 계정 분리 및 승인 범위는 [공통 운영 정책](global-instructions.md)을 따른다.
 
+## 자원 사용
 
-\## 1. AI Agents
+- Claude Code와 Codex는 기존 구독, Antigravity는 기존 Google 계정을 사용한다. 미승인 유료 API 키·크레딧·서비스를 추가하지 않고 공급자의 사용 제한을 우회하지 않는다. 예상 밖의 과금·인증 변경은 보고한다.
+- 팀 운영 기준은 동시 작업 3개, 추가 모니터링 세션 3개, 대기 세션 유휴 제한 15분, 작업별 메모리 제한 없음, Park 모니터링, 사용량 초기화 후 자동 재개 활성화, 완료 worktree 10개 보존이다. 실제 적용값은 Cezar 설정에서 확인한다. 동일 문제의 자동 수정 최대 횟수는 2회다.
+- Cezar Dashboard의 토큰·비용 지표를 참고한다. 제공되지 않는 지표는 미확인으로 기록하며 API 환산 비용과 실제 구독 청구액을 구분한다. 통합 실시간 구독 한도 감시는 미확인이다.
 
+## 워크플로 선택과 검증
 
+| 워크플로 (`team-jegl-` 접두사) | 용도 | 게시 전 필수 검증 |
+| --- | --- | --- |
+| quick-task | 간단한 수정과 문서 | QA |
+| feature | 일반 기능 | QA, 코드 리뷰 |
+| complex-feature | 복잡한 기능과 아키텍처 | 구현 전 설계 승인, QA, 코드·보안 리뷰 |
+| bugfix | 결함 재현과 수정 | QA, 코드 리뷰 |
+| review | 코드·보안 리뷰 | 읽기 전용 |
+| qa | 기능·통합 테스트 | 읽기 전용 |
+| devops | 인프라와 CI/CD | 구현 전 설계 승인, QA, 코드·보안 리뷰 |
 
-| Agent | Authentication | Primary role |
+게시 단계는 필수 검증을 통과한 경로에서만 실행한다. 게시 직전에도 검증에서 기록한 커밋과 현재 HEAD를 대조한다. 증거 부족, 검증 실패, 계정 불일치, 게시 실패가 있으면 현재까지의 결과와 막힌 단계를 보고한다. quick-task에는 자동 수정이나 별도 리뷰 단계를 추가하지 않는다.
 
-|---|---|---|
+## Cezar v0.20.0 배정과 재개
 
-| Claude Code | Subscription | Management, architecture, review |
+- Graph agent에 지정한 `runner`가 작업 생성의 `--runner`보다 우선한다. 노드에 runner가 없으면 작업 runner를, 작업 runner도 없다면 프로젝트 기본 runner를 사용한다. 설치 구현의 `dist/workflows/run.js`에서 `taskBackend`와 `step.runner ?? taskBackend`를 확인했다.
+- 설계·리뷰에는 Claude, QA와 DevOps 구현·수정에는 Codex를 배정한다. 백엔드와 프론트엔드가 함께 사용하는 워크플로에서는 프로젝트 역할에 맞춰 작업을 만들 때 백엔드 `--runner codex`, 프론트엔드 `--runner antigravity`를 선택한다. 이 선택을 구현과 수정 노드가 상속한다. Claude를 구현에 사용하면 지정된 Claude 리뷰와 겹칠 수 있으므로 가능하면 다른 runner를 선택하거나 별도 독립 리뷰를 배정하고 실제 리뷰 결과를 확인한다.
+- `antigravity`는 설치된 runner 목록에 있고 `dist/core/runner-factory.js`에 실행 분기가 있다. 노드 스키마의 runner 목록 허용과 실제 계정의 가용성을 구분한다. `run.js`의 `RESUMABLE_BACKENDS`에는 Antigravity가 없으므로 당시 세션의 재개를 전제로 배정하지 않는다.
+- 사용량 소진 시 기존 브랜치, worktree, 커밋, 인계를 보존하고 가용한 다음 순위 runner와 승인된 계정을 선택한다. 설치 v0.20.0의 `fallbackFailure`는 Graph Workflow를 자동 runner 전환에서 제외하고, 구형 단계형 워크플로에서도 마지막 단계 등의 조건을 적용한다. 대체 에이전트가 필요한 Graph 노드는 인계와 변경사항을 확인하고 수동으로 배정한다. 지원되는 초기화 후 재개는 runner 간 자동 전환과 별개다. 매니저 자동 전환은 미확인이다. 가용 대안이 없으면 중단하고 보고한다.
+- `gate.human`은 `timeoutMs`를 설정할 때만 `timeout` 포트가 생긴다(`dist/workflows/graph.js`). complex-feature와 devops 설계 gate는 기존처럼 승인 또는 거절을 기다린다. 승인 범위는 설계와 실행 범위이며 운영 배포는 별도 승인이 필요하다.
+- `github.draft-pr`는 `dist/workflows/run.js`에서 `createDraftPr`를 호출하며 `dist/server/forge/github.js`에서 `gh`를 직접 실행한다. Team-JEGL의 worktree 작성자 기반 계정 선택 래퍼를 경유하지 않으므로, 팀 워크플로의 게시에는 래퍼를 사용하는 agent 노드를 둔다. agent 지시는 운영 통제 수단이며 권한을 강제하는 보안 경계로 간주하지 않는다.
 
-| Codex | Subscription | Backend, QA, DevOps |
+## 설치본 동기화
 
-| Antigravity | Google account | Frontend |
-
-
-
-Agent roles are flexible and independent of GitHub identities.
-
-
-
-\## 2. Resource Limits
-
-
-
-\- Max parallel tasks: 3
-
-\- Extra monitoring sessions: 3
-
-\- Waiting-session idle timeout: 15 minutes
-
-\- Per-task memory limit: None
-
-\- Monitoring wake-up: Park
-
-\- Auto-resume after usage limit: Enabled
-
-\- Finished worktree retention: 10
-
-\- Automatic correction attempts: Maximum 2
-
-
-
-\## 3. Usage Management
-
-
-
-\- Prefer existing subscription allowances.
-
-\- Select models and reasoning effort according to task complexity.
-
-\- Avoid unnecessary agent invocations.
-
-\- Do not use complex workflows for simple tasks.
-
-\- Use Cezar Dashboard for reported token and cost metrics.
-
-\- Treat unavailable usage metrics as unknown, not zero.
-
-\- Do not interpret reported API-equivalent costs as actual subscription charges.
-
-
-
-\## 4. Agent Fallback
-
-
-
-\- Automatic fallback is enabled for the ai-team project.
-
-\- Select available agents according to role priorities.
-
-\- Preserve existing branches, worktrees, and task progress.
-
-\- Resume interrupted tasks when supported.
-
-\- If no agent is available, stop and report the limitation.
-
-\- Do not bypass provider usage restrictions.
-
-
-
-\## 5. Cost Control
-
-
-
-\- Do not configure paid API keys without approval.
-
-\- Do not purchase additional credits without approval.
-
-\- Do not activate paid services without approval.
-
-\- Report unexpected billing or authentication changes.
-
-
-
-\## 6. Known Limitations
-
-
-
-\- Cezar version: 0.20.0
-
-\- Unified real-time subscription quota monitoring is unavailable or unverified.
-
-\- Automatic fallback does not cover all Graph Workflow stages.
-
-\- Manager automatic fallback is not confirmed.
-
-\- Antigravity automatic resume is not confirmed.
-
-\- Provider-side additional usage settings must be managed separately.
-
-\- Agent instructions are not enforced security boundaries.
-
-
-
-Review these limitations when upgrading Cezar or its agents.
-
+추적 원본은 `workflows/team-jegl-*.yaml`이다. 설치본은 각 프로젝트의 Git에서 제외된 `.ai/cezar/workflows/`에 있으며 Cezar는 그 디렉터리에서 로드한다. `scripts/Sync-Workflows.ps1`은 없는 파일만 복사하고 기존 파일은 `[SKIP]`한다. 기존 파일 갱신 시 관리자가 설치본을 백업하고 로컬 편집을 비교한 뒤 승인 범위 안에서 반영한다. 원본과 설치본 각각을 설치된 Cezar 로더로 검증하고 파일 해시나 diff로 일치 여부를 확인한다. 홈에 쓰는 `Sync-Skills.ps1` 실행은 전역 변경 승인 절차를 따른다.

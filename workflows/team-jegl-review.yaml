@@ -8,8 +8,8 @@ nodes:
   name: Review diff
   skill: team-jegl-code-review
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Inspect actual diff and acceptance criteria
+    identity and approval policies. Do not edit or commit files, push, publish a PR, merge,
+    deploy or change permissions in this workflow. Report in Korean. Inspect actual diff and acceptance criteria
     without editing. CEZ:VERDICT approve only if no blocking findings; otherwise CEZ:VERDICT
     changes.'
   runner: claude
@@ -21,8 +21,8 @@ nodes:
   name: Security review
   skill: team-jegl-security-review
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Inspect changes without editing. CEZ:VERDICT
+    identity and approval policies. Do not edit or commit files, push, publish a PR, merge,
+    deploy or change permissions in this workflow. Report in Korean. Inspect changes without editing. CEZ:VERDICT
     approve if no blocking findings, changes otherwise.'
   runner: claude
   verdicts:
