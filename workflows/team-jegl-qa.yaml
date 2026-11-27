@@ -8,8 +8,8 @@ nodes:
   name: Verify tests
   skill: team-jegl-quality-assurance
   prompt: 'Original task: {{task}}. Work only in the assigned worktree. Follow team
-    identity and approval policies. Do not push, merge, deploy or change permissions
-    in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
+    identity and approval policies. Do not edit or commit files, push, publish a PR, merge,
+    deploy or change permissions in this workflow. Report in Korean. Run actual relevant build, lint and test commands;
     do not edit code. Report commands and results. Use CEZ:VERDICT pass only when
     required checks actually pass, changes for fixable failures, blocked for missing
     checks or infrastructure.'
