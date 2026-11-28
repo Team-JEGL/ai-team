@@ -17,7 +17,7 @@ pwsh -NoProfile -File scripts/Test-DevEnvironment.ps1 -Require git,gh,pwsh,node,
 pwsh -NoProfile -File tests/Test-ProjectAutomation.ps1
 ```
 
-결과 코드는 성공 0, 카탈로그·계정 결정 2, 사전 조건 3, 적용 또는 검증 실패 4다. 실패 이후 단계는 중단하고 이전에 완료한 단계는 재실행 시 확인한다. 설치된 workflow가 원본과 다르면 비교 결과를 출력하고 관리자가 적용 여부를 판단한다. 홈 skill은 누락·차이를 보고하며 승인된 관리자가 기존 Sync-Skills.ps1을 실행한다. Docker Desktop은 관리자 권한·WSL2·라이선스 검토가 필요하고 Java 25는 기존 사용자 범위 패키지 관리자에서 검토할 수 있다. 도구 검사는 PATH와 파일 버전 정보를 출력한다.
+결과 코드는 성공 0, 카탈로그·계정 결정 2, 사전 조건 3, 적용 또는 검증 실패 4다. 실패 이후 단계는 중단하고 이전에 완료한 단계는 재실행 시 확인한다. 기본 실행은 workflow 누락과 차이를 계획에 표시한다. `-Apply`는 누락 파일을 설치하고, 차이가 있는 설치본은 백업한 뒤 갱신한다. 홈 skill은 누락·차이를 보고하며 승인된 관리자가 기존 Sync-Skills.ps1을 실행한다. Docker Desktop은 관리자 권한·WSL2·라이선스 검토가 필요하고 Java 25는 기존 사용자 범위 패키지 관리자에서 검토할 수 있다. 도구 검사는 PATH와 파일 버전 정보를 출력한다.
 
 기존 SSH 별칭 원격은 Cezar가 GitHub로 인식하지 못해 병합 조회가 409로 실패할 수 있다. 본 체크아웃 원격 변경을 승인한 사용자는 Initialize-Project.ps1 -Repository ai-team -NormalizeRemote로 계획을 확인하고 -Apply를 붙여 적용한다. 사전 검증은 Bash가 설치되어 있고 Cezar 프로세스의 PATH에서 해석되는지 확인해야 한다.
 
@@ -33,7 +33,7 @@ pwsh -NoProfile -File tests/Test-ProjectAutomation.ps1
    pwsh.exe -NoProfile -NonInteractive -File C:/AI/ai-team/scripts/Configure-Worktree.ps1 -ProjectRoot {{ root_path }}
    ```
 
-4. `pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "<저장소 절대경로>"`를 실행한다. 기존 설치 파일은 `[SAME]` 또는 `[DIFF]`로 표시한다. 갱신할 때는 백업·비교 후 승인된 원본을 반영한다. 구현 기본값이 필요하면 프로젝트별로 설정한다.
+4. `pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "<저장소 절대경로>"`를 실행한다. 먼저 `-DryRun`을 붙여 `[SAME]`, `[DIFF]`, `[MISSING]`을 확인한다. 적용하면 누락 파일을 설치하고, 차이가 있는 설치본은 `.ai/cezar/backups/workflows-*/`에 백업한 뒤 갱신한다. 구현 기본값이 필요하면 프로젝트별로 설정한다.
 5. 첫 작업의 worktree에서 `git var GIT_AUTHOR_IDENT`, worktree의 SSH 설정과 GitHub SSH 로그인, `pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login`을 기대 계정과 대조한 뒤 게시한다. 계정이 다르면 중단한다. 키·토큰은 출력하지 않는다.
 
 ## 작업 시작 지시와 제한

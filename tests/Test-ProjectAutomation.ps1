@@ -126,6 +126,33 @@ exit 0
     $again = & $initializer -Repository infrastructure -Apply @parameters
     Assert ($LASTEXITCODE -eq 0 -and !($again | Where-Object Status -eq changed)) "재실행 변경: $($again.Detail -join ' | ')"
     Assert ($configHash -eq (Get-FileHash $configFile).Hash) '프로젝트 config 멱등성'
+
+    $sync = "$fixture/scripts/Sync-Workflows.ps1"
+    & $sync -ProjectRoot $remote -DryRun
+    Assert (!(Test-Path "$remote/.ai")) '직접 dry-run은 설치 디렉터리를 생성하지 않음'
+    $workflow = "$path/.ai/cezar/workflows/team-jegl-quick-task.yaml"
+    $missing = "$path/.ai/cezar/workflows/team-jegl-qa.yaml"
+    $backupRoot = "$path/.ai/cezar/backups"
+    $originalHash = (Get-FileHash $workflow).Hash
+    Add-Content -LiteralPath $workflow -Value '# fixture local edit'
+    $editedHash = (Get-FileHash $workflow).Hash
+    $preview = & $initializer -Repository infrastructure @parameters
+    Assert ($LASTEXITCODE -eq 0 -and ($preview | Where-Object { $_.Step -eq 'workflows' -and $_.Status -eq 'planned' -and $_.Detail -like '[[]DIFF]*' })) '기존 workflow 차이만 있어도 갱신 계획 표시'
+    Assert ($editedHash -eq (Get-FileHash $workflow).Hash -and !(Test-Path $backupRoot)) '차이 dry-run은 설치본과 백업 경로 무변경'
+    $updated = & $initializer -Repository infrastructure -Apply @parameters
+    Assert ($LASTEXITCODE -eq 0 -and ($updated | Where-Object Step -eq workflows).Status -eq 'changed') '누락 없이도 변경 설치본 갱신'
+    $backups = @(Get-ChildItem -LiteralPath $backupRoot -File -Recurse)
+    Assert ($backups.Count -eq 1 -and (Get-FileHash $backups[0].FullName).Hash -eq $editedHash) '백업 바이트 일치'
+    Assert ((Get-FileHash $workflow).Hash -eq $originalHash) '설치본과 원본 해시 일치'
+    Remove-Item -LiteralPath $missing
+    $preview = & $initializer -Repository infrastructure @parameters
+    Assert ($LASTEXITCODE -eq 0 -and ($preview | Where-Object { $_.Step -eq 'workflows' -and $_.Detail -like '[[]MISSING]*' }) -and !(Test-Path $missing)) '누락 dry-run은 복사 없이 계획 표시'
+    $installed = & $initializer -Repository infrastructure -Apply @parameters
+    Assert ($LASTEXITCODE -eq 0 -and ($installed | Where-Object Step -eq workflows).Status -eq 'changed' -and (Test-Path $missing)) '누락 workflow 설치'
+    $again = & $initializer -Repository infrastructure -Apply @parameters
+    Assert ($LASTEXITCODE -eq 0 -and !($again | Where-Object Status -eq changed) -and
+        @(Get-ChildItem -LiteralPath $backupRoot -File -Recurse).Count -eq 1 -and $configHash -eq (Get-FileHash $configFile).Hash) '재적용은 추가 백업과 config 변경 없음'
+    Write-Host 'PASS: workflow dry-run 무기록, 차이 백업 및 갱신, 누락 설치, 재실행 멱등성'
     Assert (@(Get-Content "$fixture/github.log" | Where-Object { $_ -like 'repo create *' }).Count -eq 1) '저장소 생성 정확히 한 번'
     Assert ((git -C $path config --local remote.origin.url) -ceq $env:GIT_CONFIG_VALUE_0) '표준 GitHub 원격'
     Invoke-Git -C $path remote set-url origin github-jeelee:Team-JEGL/infrastructure.git

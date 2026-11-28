@@ -211,12 +211,16 @@ try {
 
     $step = 'workflows'
     $workflowPreview = if (Test-Path -LiteralPath $path) { & "$PSScriptRoot/Sync-Workflows.ps1" -ProjectRoot $path -DryRun 6>&1 }
-    foreach ($line in $workflowPreview | Where-Object { "$_" -like '[[]DIFF]*' }) { Add-Result $step warning "$line" }
-    if (!(Test-Path -LiteralPath $path) -or ($workflowPreview | Where-Object { "$_" -like '[[]MISSING]*' })) {
+    $workflowChanges = @($workflowPreview | Where-Object { "$_" -match '^\[(MISSING|DIFF)\]' })
+    if (!(Test-Path -LiteralPath $path) -or $workflowChanges.Count) {
+        $detail = '누락 workflow 설치 및 변경된 설치본 백업 후 갱신'
         if ($Apply) {
             & "$PSScriptRoot/Sync-Workflows.ps1" -ProjectRoot $path
-            Add-Result $step changed '누락 workflow 설치'
-        } else { Add-Result $step planned '누락 workflow 설치' }
+            Add-Result $step changed $detail
+        } else {
+            Add-Result $step planned $detail
+            foreach ($line in $workflowChanges) { Add-Result $step planned "$line" }
+        }
     } else { Add-Result $step ok 'workflow 파일 확인' }
 
     $step = 'skills'
