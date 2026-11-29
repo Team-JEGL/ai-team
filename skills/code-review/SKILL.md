@@ -30,5 +30,6 @@ Do not approve a change solely because its author
 reported successful implementation.
 Record the full HEAD SHA you reviewed. An approve verdict counts toward
 the team auto-merge policy only for that HEAD and only when the reviewing
-runner differs from the implementing runner. Report blocking findings
-(Critical or High) explicitly. Reviewers do not merge pull requests.
+runner differs from the implementing runner. Report unresolved security
+findings at every severity and all other unresolved Critical or High
+findings as merge blockers. Reviewers do not merge pull requests.

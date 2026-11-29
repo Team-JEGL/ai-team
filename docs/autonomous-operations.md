@@ -17,7 +17,13 @@
 2. ROADMAP의 Phase와 완료 기준을 불러오고, 초기에는 이전 Phase를 선행으로 둔다. 의존 변경은 Set-ProgressPhase -DependsOn 및 -DependencyNote로 근거를 남긴다. Get-ProgressNextActions의 plan으로 초기 업무를 구체화한다. 범위, 저장소, 선행 작업 ID, workflow, runner와 검증 기준을 기록한다. ROADMAP 변경 시 배정을 보류하고 Phase 계획을 검토한 후 Update-ProgressRoadmap으로 해시를 갱신한다. Phase 추가·삭제·재정렬은 진행 파일을 백업하고 이행 계획을 세운다.
 3. Get-ProgressNextActions의 dispatch 후보를 최신 revision으로 한 건씩 예약한다. status=dispatching 예약이 배정 시도를 카운트한다. 첫 시도 제목은 예를 들어 [cp:01-a#1] Kafka 구성이다. 예약 후 `cez manager task create --project <id> --title "[cp:01-a#1] Kafka 구성" --workflow <workflow> --runner <runner> "<objective>"`로 시작하고 run ID를 기록한다. 실제 배정에서는 해당 예약의 태그를 제목에 넣는다. 모델 선택은 Auto이며 --model은 생략한다. 역할별 우선순위는 정책을 따르고 구현과 리뷰는 가능한 한 독립 runner에 배정한다.
 4. 예약 뒤 세션이 끊겼다면 먼저 cez manager tasks --json에서 같은 태그를 찾는다. 일치하면 그 run을 기록한다. 조회 오류나 상태 불일치가 있으면 예약을 보존한다. 실제로 실행이 생성되지 않았음을 확인한 때만 계획 상태로 되돌려 다음 시도를 검토한다. 자동 수정은 같은 문제당 2회, 재배정을 포함한 배정은 3회, 일일 배정은 UTC 기준 12건이다. 상한에 닿은 미해결 작업은 차단 사유를 남긴다.
-5. PR마다 현재 HEAD 기준으로 자동 병합 조건 7개를 판정하고 각 조건의 증거(리뷰 verdict와 runner, 검사 결과 또는 `CI 미구성`과 QA 증거, 보호 규칙 상태 또는 `보호 규칙 미적용(플랜 제한)`, mergeable, 선행 작업)를 ObservedState와 보고에 남긴다. CI 실패·리뷰 반려·충돌은 수정 작업을 자동 배정하고 새 HEAD로 다시 판정한다. 모두 충족하고 승인 필수 사항이 아니면 Squash and Merge 대상이다. Cezar 0.20.0에서는 매니저와 task가 병합할 수 없으므로 병합 가능 PR을 awaiting_merge로 두고 판정 결과와 함께 한 번에 묶어 사용자에게 병합 수행을 요청한다. 병합 카드는 GitHub가 병합 가능으로 판정하는 저장소에서만 제안하고, Free 비공개 저장소처럼 같은 원인과 HEAD로 실패한 카드는 다시 제안하지 않는다. 원격 병합을 확인한 뒤 merged로 기록하고 후속 작업을 같은 루프에서 배정한다. Phase의 모든 PR이 병합되고 ROADMAP 완료 기준별 검증 증거가 있을 때 Set-ProgressPhase -Status done으로 완료를 기록한다. 다음 루프에서 선행 Phase를 충족한 후속 작업을 선택한다. Production은 별도 사용자 승인이 필요하다.
+5. PR마다 현재 HEAD 기준으로 자동 병합 조건 7개를 판정하고 각 조건의 증거(리뷰 verdict와 runner, 검사 결과 또는 `CI 미구성`과 QA 증거, 보호 규칙 상태 또는 `보호 규칙 미적용(플랜 제한)`, mergeable, 선행 작업)를 ObservedState와 보고에 남긴다. CI 실패·리뷰 반려·충돌은 수정 작업을 자동 배정하고 새 HEAD로 다시 판정한다. 모두 충족하고 승인 필수 사항이 아니면 Squash and Merge 대상이다. Cezar 0.20.0에서는 매니저와 task가 병합할 수 없으므로 병합 가능 PR을 awaiting_merge로 두고 판정 결과와 함께 한 번에 묶어 사용자에게 병합 수행을 요청한다. 병합 카드는 GitHub가 병합 가능으로 판정하는 저장소에서만 제안하고, Free 비공개 저장소처럼 같은 원인과 HEAD로 실패한 카드는 다시 제안하지 않는다. 아래 체크리스트로 병합을 확인한다. Phase의 모든 PR이 병합되고 ROADMAP 완료 기준별 검증 증거가 있을 때 Set-ProgressPhase -Status done으로 완료를 기록한다. 다음 루프에서 선행 Phase를 충족한 후속 작업을 선택한다. Production은 별도 사용자 승인이 필요하다.
+
+### 병합 후 체크리스트
+
+- 래퍼로 원격 PR의 `MERGED` 상태와 병합 커밋 SHA를 확인해 기록하고 진행 상태를 merged로 갱신한다.
+- 열린 종속 PR은 갱신된 base와 각 PR의 최신 HEAD를 기준으로 선행 조건, 충돌, 독립 리뷰, 필수 CI·테스트 및 보호 규칙을 다시 확인한다. 증거가 부족한 조건은 미충족으로 기록하고 필요한 재검증을 배정한다.
+- 선행 조건이 충족된 후속 작업을 같은 루프에서 배정한다.
 
 ~~~powershell
 Import-Module ./scripts/TeamJegl.Progress.psm1
