@@ -23,4 +23,11 @@ description: Review authentication, authorization, secrets, dependencies, input 
 
 Do not expose secrets.
 Do not perform destructive security testing.
-Do not modify production permissions without approval.
+Report every unresolved security finding relevant to the PR as a merge
+blocker, regardless of severity. Follow the user-approval list in
+`policies/global-instructions.md` even when a PR meets the auto-merge
+conditions. Explicit approval covers all destructive or irreversible
+operations, security policy or access control changes, repository or
+organization permission changes, and expansion of the team's delegated
+authority. Apply the stricter rule when the user's instructions and the
+Cezar global prompt differ.
