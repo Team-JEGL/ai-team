@@ -122,7 +122,34 @@ exit 0
     Assert ($LASTEXITCODE -eq 0) "apply 실패: $($applied.Detail -join ' | ')"
     $path = Join-Path $projects infrastructure
     $configFile = Join-Path $path '.ai/cezar/config.json'
+    $freshConfig = Join-Path $fixture 'fresh-config.json'
+    Copy-Item -LiteralPath $configFile -Destination $freshConfig
+    $lifecycleConfig = ([uri](Join-Path (Split-Path $cezar) 'worktree-lifecycle/config.js')).AbsoluteUri
+    $validateLifecycle = @'
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+const [module, file, original] = process.argv.slice(1);
+const { lifecycleConfigFromRaw } = await import(module);
+const raw = JSON.parse(readFileSync(file, 'utf8'));
+const { config, configured } = lifecycleConfigFromRaw(raw);
+assert.equal(configured, true);
+assert.deepEqual(config.beforeRemove, []);
+if (original) {
+    assert.deepEqual(raw, JSON.parse(readFileSync(original, 'utf8')));
+} else {
+    delete raw.worktreeLifecycle.beforeRemove;
+    assert.throws(() => lifecycleConfigFromRaw(raw), /beforeRemove/);
+    writeFileSync(file, JSON.stringify(raw));
+}
+'@
+    & node --input-type=module -e $validateLifecycle $lifecycleConfig $configFile
+    Assert ($LASTEXITCODE -eq 0) '신규 설정의 Cezar lifecycle 스키마 및 기존 결함 재현'
+    $repaired = & $initializer -Repository infrastructure -Apply @parameters
+    Assert ($LASTEXITCODE -eq 0 -and ($repaired | Where-Object Step -eq cezar-config).Status -eq 'changed') '기존 lifecycle 설정 복구'
+    & node --input-type=module -e $validateLifecycle $lifecycleConfig $configFile $freshConfig
+    Assert ($LASTEXITCODE -eq 0) '복구된 설정의 Cezar lifecycle 스키마 및 기존 설정 보존'
     $configHash = (Get-FileHash $configFile).Hash
+    Write-Host 'PASS: 설치된 Cezar lifecycle 스키마로 신규 및 기존 설정 검증'
     $again = & $initializer -Repository infrastructure -Apply @parameters
     Assert ($LASTEXITCODE -eq 0 -and !($again | Where-Object Status -eq changed)) "재실행 변경: $($again.Detail -join ' | ')"
     Assert ($configHash -eq (Get-FileHash $configFile).Hash) '프로젝트 config 멱등성'

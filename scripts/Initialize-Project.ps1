@@ -193,6 +193,7 @@ try {
     }
     if (!$config.Contains('worktreeLifecycle')) { $config.worktreeLifecycle = [ordered]@{} }
     if ($config.worktreeLifecycle -isnot [Collections.IDictionary]) { throw 'worktreeLifecycle은 객체여야 합니다.' }
+    if (!$config.worktreeLifecycle.Contains('beforeRemove')) { $config.worktreeLifecycle.beforeRemove = @() }
     $hookScript = (Join-Path $catalog.TeamRoot 'scripts/Configure-Worktree.ps1').Replace('\', '/')
     $hook = "pwsh.exe -NoProfile -NonInteractive -File '$hookScript' -ProjectRoot {{ root_path }}"
     $unquotedScriptHook = "pwsh.exe -NoProfile -NonInteractive -File $hookScript -ProjectRoot {{ root_path }}"
