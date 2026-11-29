@@ -28,4 +28,7 @@ description: Review code changes for correctness, regressions, maintainability, 
 
 Do not approve a change solely because its author
 reported successful implementation.
-Do not merge pull requests without approval.
+Record the full HEAD SHA you reviewed. An approve verdict counts toward
+the team auto-merge policy only for that HEAD and only when the reviewing
+runner differs from the implementing runner. Report blocking findings
+(Critical or High) explicitly. Reviewers do not merge pull requests.

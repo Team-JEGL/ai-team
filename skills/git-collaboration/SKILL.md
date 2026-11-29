@@ -34,7 +34,17 @@ pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1
 - Never modify global Git configuration.
 - Never force push.
 - Never push directly to main without approval.
-- Never merge pull requests without approval.
+- Never merge pull requests from a workflow node, script, or GitHub Action.
+- Pull requests are merged only by the Manager under the auto-merge policy in
+  policies/global-instructions.md (all seven conditions verified on the current
+  PR HEAD, Squash and Merge), or by the user. Cezar 0.20.0 gives managers and
+  tasks no merge capability, so until an approved means exists the user merges.
+- Items on the policy's user-approval list (production deployment, additional
+  cost, production data deletion or irreversible change, security policy or
+  access permission change, major requirement or architecture change) need
+  explicit user approval even when the merge conditions are met.
+- Never bypass branch protection, force a merge, or approve with the author's
+  own account or another team account.
 - Stop and report identity mismatches.
 
 ## Deliverables

@@ -43,5 +43,5 @@ pwsh -NoProfile -File tests/Test-ProjectAutomation.ps1
 > 작업 시작 전에 ai-team의 `policies/global-instructions.md`를 읽고 적용한다. ai-team worktree에서는 그 worktree의 파일을, 다른 저장소에서는 같은 머신의 `C:/AI/ai-team/policies/global-instructions.md`를 사용한다. 중앙 체크아웃에 적용할 정책 버전이 없거나 파일에 접근할 수 없으면 작업 본문에 첨부된 정책을 사용한다. 둘 다 없으면 진행을 멈추고 알린다.
 
 - Cezar의 `discoverSkills`는 `~/.agents/skills`를 포함한다. workflow의 `skill:`로 선택한 본문은 Claude에도 시스템 프롬프트로 전달된다(`dist/skills.js`, `dist/workflows/run.js`, `dist/core/claude-cli-runner.js`). Claude CLI 단독 탐색과 구분하며, workflow 실행 테스트는 미실행이다. 홈 설정 변경은 필요 없다.
-- 검증 커밋 동일성, 병합·main push 금지, 독립 review·qa 읽기 전용은 에이전트 지시문 수준이다. 래퍼도 Git 작성자에 따라 계정을 선택하므로 래퍼의 로그인 대조는 작성자 대조를 반복하는 성격이며, SSH 인증 확인은 별도다.
+- 검증 커밋 동일성, workflow 노드의 병합·main push 금지, 독립 review·qa 읽기 전용은 에이전트 지시문 수준이다. 매니저가 만든 작업에는 Cezar가 병합 금지 문장을 고정으로 붙이며(`dist/managers/engine.js`의 `MANAGER_TASK_SYSTEM_PROMPT`), 홈 `~/.cezar/config.json`의 전역 `systemPrompt`는 PR 병합을 사용자 승인 대상으로 둔다. 두 지시는 자동 병합 정책과 다르므로 실행 수단이 마련되기 전에는 병합을 사용자가 수행한다. 홈 전역 지시 변경은 사용자 설정이다. 래퍼도 Git 작성자에 따라 계정을 선택하므로 래퍼의 로그인 대조는 작성자 대조를 반복하는 성격이며, SSH 인증 확인은 별도다.
 - Antigravity는 verdict 누락 시 재요청 없이 해당 노드가 실패한다. 실제 실행, 사용량 통합 조회, 원격 접속, 자동 실행은 미확인 또는 보류 상태다.

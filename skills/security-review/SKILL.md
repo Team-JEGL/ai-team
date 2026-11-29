@@ -24,3 +24,5 @@ description: Review authentication, authorization, secrets, dependencies, input 
 Do not expose secrets.
 Do not perform destructive security testing.
 Do not modify production permissions without approval.
+Security policy and access permission changes require explicit user
+approval, even when a pull request meets the auto-merge conditions.

@@ -21,5 +21,8 @@ description: Configure reproducible development environments, CI/CD pipelines, i
 - Rollback procedure
 - Operational risks
 
-Production deployment, resource deletion, and additional
-costs require explicit user approval.
+Production deployment, additional costs, production data deletion
+or other irreversible changes (including resource deletion), security
+policy or access permission changes, and major requirement or
+architecture changes require explicit user approval. Do not create
+workflows, scripts, or GitHub Actions that merge pull requests.
