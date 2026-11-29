@@ -43,8 +43,9 @@ pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1
   when the merge conditions are met. Obtain explicit approval for production
   deployment, additional costs, all destructive or irreversible operations,
   security policy or access control changes, repository or organization
-  permission changes, expansion of the team's delegated authority, and major
-  changes to approved requirements or architecture. Apply the stricter rule
+  permission changes (including repository settings that affect permissions,
+  access control, or security), expansion of the team's delegated authority,
+  and major changes to approved project requirements or architecture. Apply the stricter rule
   when the user's instructions and the Cezar global prompt differ.
 - Never bypass branch protection, force a merge, or approve with the author's
   own account or another team account.

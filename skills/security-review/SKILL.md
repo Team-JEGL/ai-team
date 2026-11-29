@@ -28,6 +28,8 @@ blocker, regardless of severity. Follow the user-approval list in
 `policies/global-instructions.md` even when a PR meets the auto-merge
 conditions. Explicit approval covers all destructive or irreversible
 operations, security policy or access control changes, repository or
-organization permission changes, and expansion of the team's delegated
-authority. Apply the stricter rule when the user's instructions and the
+organization permission changes (including repository settings that affect
+permissions, access control, or security), expansion of the team's delegated
+authority, and major changes to approved project requirements or architecture.
+Apply the stricter rule when the user's instructions and the
 Cezar global prompt differ.
