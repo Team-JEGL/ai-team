@@ -1,0 +1,7 @@
+{
+  "type": "urn:team-jegl:problem:internal-error",
+  "title": "Internal error",
+  "status": 500,
+  "instance": "/api/v1/rewards/me",
+  "traceId": "0af7651916cd43dd8448eb211c80319c"
+}

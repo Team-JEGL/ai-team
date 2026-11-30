@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "instance": "/api/v1/badges/01a22161-fe80-7000-8000-00000000b009",
+  "code": "BADGE_NOT_FOUND",
+  "traceId": "0af7651916cd43dd8448eb211c80319c"
+}

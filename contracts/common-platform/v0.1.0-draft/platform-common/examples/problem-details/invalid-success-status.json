@@ -1,0 +1,8 @@
+{
+  "type": "urn:team-jegl:problem:resource-conflict",
+  "title": "Conflict",
+  "status": 200,
+  "instance": "/api/v1/participations",
+  "code": "RESOURCE_CONFLICT",
+  "traceId": "0af7651916cd43dd8448eb211c80319c"
+}

@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:reward-service:event:reward.point.credited.v1",
+  "title": "reward.point.credited.v1 — 포인트 적립됨",
+  "description": "게임 재화 적립 원장 1건. balance는 반영 후 잔액. 재화 정식 명칭 미확정(D-B02) — 계약 식별자는 point를 사용.",
+  "x-topic": "reward.point.events",
+  "x-producer": "reward-service",
+  "x-consumers": [],
+  "x-partition-key": "/data/userId",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "reward.point.credited.v1"
+    },
+    "source": {
+      "const": "/reward-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^point-account/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:reward-service:event:reward.point.credited.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "if": {
+    "properties": {
+      "data": {
+        "properties": {
+          "source": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "CHALLENGE_COMPLETION"
+                ]
+              }
+            },
+            "required": [
+              "type"
+            ]
+          }
+        },
+        "required": [
+          "source"
+        ]
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "causationid"
+    ]
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "ledgerEntryId",
+        "userId",
+        "amount",
+        "balance",
+        "source",
+        "creditedAt"
+      ],
+      "properties": {
+        "ledgerEntryId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "balance": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/rewardSource"
+        },
+        "creditedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rewardSource": {
+      "type": "object",
+      "required": [
+        "type",
+        "id"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "CHALLENGE_COMPLETION",
+            "ADMIN_GRANT"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/uuidV7"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

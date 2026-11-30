@@ -1,0 +1,22 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee010",
+  "source": "/notification-service",
+  "type": "notification.delivery.sent.v1",
+  "subject": "delivery/01a22161-fe80-7000-8000-00000000d101",
+  "time": "2026-11-28T10:00:04Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:notification-service:event:notification.delivery.sent.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000d101",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee005",
+  "causationid": "01a22161-fe80-7000-8000-0000000ee009",
+  "data": {
+    "deliveryId": "01a22161-fe80-7000-8000-00000000d101",
+    "notificationId": "01a22161-fe80-7000-8000-00000000d001",
+    "userId": "01a22161-fe80-7000-8000-00000000a001",
+    "channel": "WEB",
+    "category": "BADGE_AWARDED",
+    "sentAt": "2026-11-28T10:00:04Z"
+  }
+}

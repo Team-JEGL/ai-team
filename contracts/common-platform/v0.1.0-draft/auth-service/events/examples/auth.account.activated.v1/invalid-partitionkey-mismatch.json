@@ -1,0 +1,17 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee002",
+  "source": "/auth-service",
+  "type": "auth.account.activated.v1",
+  "subject": "account/01a22161-fe80-7000-8000-00000000a001",
+  "time": "2026-11-28T09:05:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:auth-service:event:auth.account.activated.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000a002",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "data": {
+    "accountId": "01a22161-fe80-7000-8000-00000000a001",
+    "activationReason": "EMAIL_VERIFIED",
+    "activatedAt": "2026-11-28T09:05:00Z"
+  }
+}

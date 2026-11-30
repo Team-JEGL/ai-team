@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:platform-common:schema:problem-details:1",
+  "title": "ProblemDetails",
+  "description": "RFC 9457 Problem Details + Team-JEGL 확장(code, traceId, errors). CONVENTIONS.md §1.",
+  "type": "object",
+  "required": ["type", "title", "status", "instance", "code", "traceId"],
+  "properties": {
+    "type": { "type": "string", "pattern": "^urn:team-jegl:problem:[a-z0-9]+(-[a-z0-9]+)+$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string", "maxLength": 2000 },
+    "instance": { "type": "string", "pattern": "^/[^?#\\s]*$" },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$" },
+    "traceId": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "errors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/fieldError" }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "fieldError": {
+      "type": "object",
+      "required": ["pointer", "code"],
+      "properties": {
+        "pointer": { "type": "string", "pattern": "^(#/(query|header)/[A-Za-z0-9_-]+|(/[^/]*)*)$" },
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$" },
+        "detail": { "type": "string", "maxLength": 500 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

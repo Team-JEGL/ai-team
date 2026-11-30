@@ -1,0 +1,44 @@
+# OAuth2 scope · audience 카탈로그 (초안 v0.1.0-draft). AUTH_INTERFACE.md §4~5 의 기계 판독 원본.
+# 검증 스크립트는 모든 OpenAPI security 요구 scope가 이 목록에 있는지 확인한다.
+# kind: oidc = OIDC 표준 / user = 사용자 위임(Authorization Code + PKCE, web-bff가 보유) /
+#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임(역할·권한 매핑 미확정 D-B16)
+version: 0.1.0-draft
+audiences:
+  - auth-service
+  - user-service
+  - challenge-service
+  - reward-service
+  - badge-service
+  - notification-service
+clients:
+  - clientId: web-bff
+    grantTypes: [authorization_code, refresh_token, client_credentials]
+    description: 기밀 클라이언트. 사용자 토큰과 자체 서비스 토큰을 모두 보유한다. 브라우저에 토큰을 노출하지 않는다.
+  - clientId: svc-auth-service
+    grantTypes: [client_credentials]
+  - clientId: svc-notification-service
+    grantTypes: [client_credentials]
+scopes:
+  - { name: openid, kind: oidc }
+  - { name: profile, kind: oidc }
+  - { name: email, kind: oidc }
+  - { name: offline_access, kind: oidc, description: Refresh Token 발급 (web-bff 전용) }
+
+  - { name: 'auth.account:read', kind: user, audience: auth-service, description: 내 계정 조회 }
+  - { name: 'auth.session:manage', kind: user, audience: auth-service, description: 내 세션 조회·폐기(세션별/전체 로그아웃) }
+  - { name: 'user.profile:read', kind: user, audience: user-service, description: 내 프로필 조회 }
+  - { name: 'user.profile:write', kind: user, audience: user-service, description: 내 프로필 수정 }
+  - { name: 'challenge.participation:read', kind: user, audience: challenge-service, description: 내 참여 조회 }
+  - { name: 'challenge.participation:write', kind: user, audience: challenge-service, description: 참여·직접 완료 }
+  - { name: 'reward:read', kind: user, audience: reward-service, description: 내 XP·레벨·재화·원장 조회 }
+  - { name: 'badge.award:read', kind: user, audience: badge-service, description: 배지 획득 이력 조회 }
+  - { name: 'notification:read', kind: user, audience: notification-service, description: 내 알림 조회·SSE 구독 }
+  - { name: 'notification:write', kind: user, audience: notification-service, description: 내 알림 읽음 처리 }
+
+  - { name: 'auth.account:register', kind: service, audience: auth-service, clients: [web-bff], description: 비로그인 사용자의 가입·이메일 인증 요청을 BFF가 대행 }
+  - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
+  - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
+  - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
+
+  - { name: 'challenge:manage', kind: admin, audience: challenge-service, description: 챌린지 생성·수정. 역할 매핑 미확정(D-B16) }
+  - { name: 'badge:manage', kind: admin, audience: badge-service, description: 배지 생성·수정·지급·회수. 역할 매핑 미확정(D-B16) }

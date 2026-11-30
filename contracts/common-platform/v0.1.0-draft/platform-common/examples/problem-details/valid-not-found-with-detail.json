@@ -1,0 +1,9 @@
+{
+  "type": "urn:team-jegl:problem:challenge-not-found",
+  "title": "Challenge not found",
+  "status": 404,
+  "detail": "No challenge matches the given id.",
+  "instance": "/api/v1/challenges/01a22161-fe80-7000-8000-00000000c009",
+  "code": "CHALLENGE_NOT_FOUND",
+  "traceId": "0af7651916cd43dd8448eb211c80319c"
+}
