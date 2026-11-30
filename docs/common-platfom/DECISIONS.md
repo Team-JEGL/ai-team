@@ -1,4 +1,4 @@
-# Decisions — Decision Log
+| Q-06 | 확정 2026-11-30 | v3 §3 작업 경로 해석 | **확정:** 현행 `C:AIprojects<repository>` 구조를 유지한다 | — || Q-05 | 확정 2026-11-30 | 닉네임 규칙 (D-B15) | **확정:** 2~20자, 한글·영문·숫자·밑줄만 허용한다. 중복을 허용한다. 변경은 30일에 1회만 할 수 있다 | E1-01 검색 || Q-04 | 확정 2026-11-30 | 프로필 공개 범위 (D-B12 확장) | **확정:** 닉네임, 이미지, 자기소개, 레벨은 로그인 사용자에게 기본 공개한다. 항목별로 PUBLIC·FOLLOWERS·PRIVATE를 설정할 수 있다. 검색 노출을 끌 수 있다. 비로그인 노출은 없다 | E1-01, social Privacy || Q-03 | 확정 2026-11-30 | platform-web 저장소 생성 시점 | **확정:** E1과 함께 생성한다. 계정은 ggyaal | T-G, FE 트랙 || Q-02 | 확정 2026-11-30 | 신규 서비스 저장소 생성 범위와 시점 | **확정:** 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 생성한다. 첫 대상은 social-service와 content-service(E1)다. 계정은 42jeelee | E1-02, E1-04부터 적용 || Q-01 | 확정 2026-11-30 | badge-service 폐지와 reward 흡수 | **확정:** badge-service를 만들지 않고 reward가 흡수한다. `config/repositories.psd1` 카탈로그 정리는 별도 PR로 한다. `badge_db`는 보존한다 | 카탈로그 정리 PR(별도) |# Decisions — Decision Log
 
 이 파일이 v3 지시의 `DECISION_LOG.md` 역할을 한다(별도 파일 없음). 확정 ADR 색인, v3.0으로 추가·대체된 결정, 이미 사용자가 정한 정책, 제안 상태의 기술 결정, 사용자 결정이 필요한 정책, 변경 이력을 한곳에서 관리한다.
 
@@ -32,7 +32,7 @@
 | 025 | Development 자동 배포 |
 | 026 | Production 사용자 승인 |
 | 027 | 독립 Challenge Service |
-| 028 | 독립 Badge Service — **v3 ADR 041로 대체(v3 §8 확정. 카탈로그 정리만 Q-01)** |
+| 028 | 독립 Badge Service — **v3 ADR 041로 대체(v3 §8, Q-01 확정. 카탈로그 정리는 별도 PR)** |
 | 029 | 독립 Reward Service |
 | 030 | XP와 게임 재화 독립 — 유지. v3에서는 XP가 reward, 재화가 asset으로 서비스까지 분리됨 |
 | 031 | XP 기반 레벨 |
@@ -54,7 +54,7 @@ v3 지시 원문에 따른 결정이다. 근거 절은 v3 원문 번호다. 원�
 | 038 | Architecture v3.0을 설계 기준으로 채택. 기존 결과물을 보존하고 확장한다 | §1, §14 | — |
 | 039 | 15개 애플리케이션 서비스(web-bff 포함). infrastructure·platform-common·ai-team·프론트 저장소는 별도 | §5 | ARCHITECTURE 3장 |
 | 040 | 서비스 분리 7개 기준과 서비스 내부 모듈 구조 | §4 | ARCHITECTURE 6장 |
-| 041 | Badge·Achievement·Experience·Level은 reward 소유. badge-service를 만들지 않음 | §5, §8 | ADR 028 대체. 저장소가 없어 이관 비용 없음. v3로 확정. `config/repositories.psd1` 정리만 Q-01 |
+| 041 | Badge·Achievement·Experience·Level은 reward 소유. badge-service를 만들지 않음 | §5, §8 | ADR 028 대체. 저장소가 없어 이관 비용 없음. v3와 Q-01로 확정. `config/repositories.psd1` 정리는 별도 PR |
 | 042 | Item·Inventory·Point Balance는 asset 소유. Item·Inventory·Wallet은 단일 서비스·단일 트랜잭션 경계 | §6.11, §8 | reward POINT 원장 이관(MIGRATION_PLAN 3장) |
 | 043 | 토론·재판·거버넌스는 deliberation 단일 엔진 + 템플릿·정책 | §6.9 | — |
 | 044 | 공통 참조 모델 PrincipalRef·ParticipationScope·ResourceRef. 거대한 공통 구현 라이브러리 금지 | §7 | EVENT_CONTRACT_PLAN 4.3 |
@@ -77,6 +77,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 | 관리자 MFA 정책 (TOTP, 복구 코드, 대기·하드 잠금) | auth-service PR #8 | MODERATOR 적용 범위 확인 → Q-13 |
 | 프로필 이미지 5MB, JPEG·PNG·WebP, JPEG 꼬리 잘라내기 | user-service PR #4 | 충돌 없음 |
 | 탈퇴 후 데이터 처리 보류 (D-B13) | 전 서비스 | 증거·원본 보존 요구와 긴장 관계 → Q-14 |
+| P0 결정 Q-01~Q-06 (2026-11-30) | badge 흡수, 저장소 생성 시점, platform-web 생성, 프로필 공개 범위, 닉네임 규칙, 작업 경로 | 충돌 없음. 내용은 아래 사용자 결정 표 |
 
 ## 기술 결정 제안 (D-V3, 리뷰에서 승인 또는 변경)
 
@@ -99,7 +100,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 
 ## 사용자 결정이 필요한 정책
 
-우선순위는 P0(지금 필요, Wave 1 직후 차단), P1(해당 Expansion Phase 착수 전), P2(후반 Phase)다. **[비용]** 표시는 비용이 생길 수 있는 선택이다. 권장안은 제안일 뿐 확정이 아니다. 결정 전에는 값 없이 구조만 예약한다(AGENTS).
+P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. 확정 내용은 표에 그대로 적었다. 남은 항목의 우선순위는 P1(해당 Expansion Phase 착수 전), P2(후반 Phase)다. **[비용]** 표시는 비용이 생길 수 있는 선택이다. 권장안은 제안일 뿐 확정이 아니다. 결정 전에는 값 없이 구조만 예약한다(AGENTS).
 
 | ID | 우선 | 결정할 것 | 권장안 | 막히는 작업 |
 |---|---|---|---|---|
@@ -162,3 +163,4 @@ Approval Status:
 | 2026-11-30 | v3.0 결정 038~048, ADR 028 대체, D-V3, Q-01~Q-26 | Expansion Phase 0 Assessment |
 | 2026-11-30 | 독립 리뷰(Codex, 02eb37d) 반영: D-V3-10 봉투 식별자 유지, 포인트 이관 호환 API·워터마크·롤백 조건, Q-01·Q-17 범위 축소 | PR #8 리뷰 |
 | 2026-11-30 | 재검토(208b3b7) 반영: 포인트 이관을 쓰기 중지 전환으로 변경(D-V3-12), Q-17 갱신, 계약 초안 해시를 원본·정제본으로 분리 | PR #8 재검토 |
+| 2026-11-30 | 사용자 P0 결정 Q-01~Q-06 확정 반영 | 사용자 결정 |

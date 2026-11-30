@@ -34,7 +34,7 @@ Next Task:
 
 ## v3.0 개발 환경과 Manager Execution Rules (원문)
 
-아래는 v3 지시 원문이다. 위 절차·승인 경계와 함께 적용한다. 작업 경로는 원문과 실제가 다르다. 실제 경로와 계정 매핑은 [ARCHITECTURE_GAP_ANALYSIS 7장](ARCHITECTURE_GAP_ANALYSIS.md#7-작업-경로와-계정-매핑)을 따른다(Q-06).
+아래는 v3 지시 원문이다. 위 절차·승인 경계와 함께 적용한다. 작업 경로는 원문과 실제가 다르다. 실제 경로와 계정 매핑은 [ARCHITECTURE_GAP_ANALYSIS 7장](ARCHITECTURE_GAP_ANALYSIS.md#7-작업-경로와-계정-매핑)을 따른다(Q-06 확정: 현행 구조 유지).
 
 ### 3. 개발 환경
 

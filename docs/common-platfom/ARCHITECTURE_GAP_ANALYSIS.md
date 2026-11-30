@@ -65,7 +65,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 
 | ID | 문서 내용 | 실제 상태 | 근거 | 조치 |
 |---|---|---|---|---|
-| GAP-01 | ADR 028 독립 Badge Service, `config/repositories.psd1`의 badge-service `Create = $true` | 저장소 없음. infrastructure가 `badge_db`를 생성함. notification이 `badge.award.events`를 소비하지만 생산자 없음 | `scripts/postgres-init.sh`, notification `WebNotificationEvents.kt` | v3 §8에 따라 reward 흡수, Topic 이름 유지. 카탈로그 정리는 Q-01 |
+| GAP-01 | ADR 028 독립 Badge Service, `config/repositories.psd1`의 badge-service `Create = $true` | 저장소 없음. infrastructure가 `badge_db`를 생성함. notification이 `badge.award.events`를 소비하지만 생산자 없음 | `scripts/postgres-init.sh`, notification `WebNotificationEvents.kt` | v3 §8에 따라 reward 흡수, Topic 이름 유지. 카탈로그 정리는 별도 PR(Q-01 확정) |
 | GAP-02 | 계약 초안 EVENTS: reward가 `reward.experience/point/level.events` 생산 | reward는 아무 이벤트도 발행하지 않음. notification의 레벨 알림 경로가 동작하지 않음 | reward README "지급 결과 이벤트 발행 … 후속 범위", `src/main`에서 Outbox·발행 코드 없음 | 첫 병렬 묶음 T-B |
 | GAP-03 | ROADMAP 03 완료 기준 "패키지 배포 및 소비" | 6개 서비스 모두 `com.github.teamjegl:common-*` 의존 없음. 각 서비스가 Problem·Outbox·Inbox를 따로 구현함 | 각 `build.gradle.kts`, platform-common README | v3 §7에 맞춰 공통 계약(스키마)을 먼저 배포하고 구현 모듈은 선택 사용(T-A) |
 | GAP-04 | 계약 초안: `auth.account.registered.v1`, `withdrawn.v1` | `activated.v1`만 발행 | auth `ActivationOutbox.kt`, 이벤트 타입 검색 결과 | withdrawn은 탈퇴 보류 결정과 연동해 보류. registered는 필수 소비자가 없어 E1 백로그 |
@@ -80,7 +80,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | GAP-13 | 계약 초안: 각 저장소 `contracts/`로 이식 | reward는 `contracts/openapi`, challenge는 `contracts/`, web-bff는 `docs/contracts`, user PR #4는 `docs/`. auth와 notification은 계약 파일 없음 | 각 저장소 파일 목록 | 신규 서비스는 `contracts/{openapi,events}`로 통일, 기존 서비스는 수정 시 점진 이동 |
 | GAP-14 | Phase 08: 게시, 시스템 이벤트 진행, 반복형 | 게시는 내부 포트만 있음. 입력 Topic 계약이 없음(D-C25). 반복형은 400 | challenge README | E3에서 Activity 이벤트 입력으로 해소 |
 | GAP-15 | Phase 12 Nginx·HTTPS·모니터링 | 없음 | infrastructure 파일 목록 | OPS 횡단 트랙 |
-| GAP-16 | platform-web | 저장소 없음 | gh 조회 | E1과 함께 생성 결정(Q-03) |
+| GAP-16 | platform-web | 저장소 없음 | gh 조회 | E1과 함께 생성(Q-03 확정, ggyaal) |
 | GAP-17 | DEVELOPMENT_STANDARDS: 독립 리뷰 필수, 보호 규칙 | GitHub Free 조직이라 비공개 저장소에 필수 리뷰·보호 규칙을 쓸 수 없음. 열린 PR 3건 모두 reviewDecision 없음 | `docs/autonomous-operations.md` | 사용자 병합 카드 + 독립 AI 리뷰 기록을 유지. GitHub Team 전환은 비용(Q-24) |
 | GAP-18 | 서비스별 DB 추가 | `postgres-init.sh`는 빈 볼륨 최초 기동 때만 실행됨. 기존 볼륨에는 새 DB가 생기지 않음 | `compose.data.yaml` 초기화 방식 | 멱등 프로비저닝 스크립트(T-D) |
 | GAP-19 | autonomous-operations 진행 파일 | `.ai/team-jegl/progress/common-platform.json` 없음. `Read-Roadmap` 정규식은 두 자리 숫자 Phase만 인식해 E 단계를 추적하지 못함 | `scripts/TeamJegl.Progress.psm1` 45행 | ROADMAP의 기존 표는 그대로 두고 E 단계 추적은 ai-team 스크립트 후속 작업(T-H) |
@@ -144,7 +144,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | GitHub 계정 | 백엔드 42jeelee, 프론트 ggyaal | 카탈로그: ai-team·infrastructure·platform-common·서비스 = 42jeelee, platform-web = ggyaal. 이번 worktree 작성자 `42jeelee`, SSH 별칭 `github-jeelee`, 래퍼 로그인 `42jeelee` 확인 | 신규 9개 서비스 저장소도 42jeelee. 카탈로그 등록은 저장소 생성 승인 시 함께 한다 |
 | 에이전트 | Claude Code, Codex, Antigravity | 카탈로그 기본 runner: 백엔드 codex, 프론트 antigravity | 구현과 검토는 다른 AI가 맡는다(ROADMAP 5장) |
 
-v3 §3의 경로 표기는 역할 구분으로 해석하고 실제 배치는 현행을 유지하자고 권장한다. 다른 해석을 원하면 Q-06에서 정한다.
+v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 현행 `C:AIprojects<repository>`를 유지한다(Q-06, 2026-11-30 확정).
 
 ## 8. 예상 위험 요소와 해결 방향
 

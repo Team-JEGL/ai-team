@@ -96,4 +96,4 @@ Architecture v3.0의 목적은 기존 개발 결과를 보존하면서 확장 �
 
 ## v3.0 다음 단계
 
-Expansion Phase 0 결과는 ROADMAP 5장을 따른다. 먼저 진행 중 PR 3건을 마무리하고(Wave 0), 그다음 첫 병렬 묶음 T-A·T-B·T-C를 시작한다. 사용자 결정은 DECISIONS의 P0 항목(Q-01~Q-06)부터 받는다.
+Expansion Phase 0 결과는 ROADMAP 5장을 따른다. 먼저 진행 중 PR 3건을 마무리하고(Wave 0), 그다음 첫 병렬 묶음 T-A·T-B·T-C를 시작한다. P0 결정(Q-01~Q-06)은 2026-11-30 확정됐다(DECISIONS). 남은 사용자 결정은 P1·P2 항목이다.

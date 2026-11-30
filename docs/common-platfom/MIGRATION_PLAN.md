@@ -15,7 +15,7 @@ v3 §4 "Backward-compatible migration"과 §6.11 "기존 Reward Service가 포�
 | 항목 | 현재 | 계획 |
 |---|---|---|
 | 서비스 DB | `scripts/postgres-init.sh`가 auth, user, reward, challenge, badge, notification 6개를 **빈 볼륨 최초 기동 때만** 만든다 | 멱등 프로비저닝 스크립트를 추가한다(T-D). `CREATE ROLE/DATABASE IF NOT EXISTS`에 해당하는 검사를 하고 Secret 파일을 확인한다. 기존 볼륨에 신규 DB를 추가할 수 있어야 한다. 대상: social, content, recommendation, activity, schedule, deliberation, moderation, asset, commerce |
-| badge_db | 생성돼 있지만 사용하는 서비스가 없다 | 그대로 둔다. 삭제는 데이터 삭제이므로 Q-01 결정 뒤 별도 승인을 받는다 |
+| badge_db | 생성돼 있지만 사용하는 서비스가 없다 | 그대로 둔다. Q-01 확정에 따라 보존한다. 삭제하려면 데이터 삭제로서 별도 승인을 받는다 |
 | PostgreSQL 확장 | 서비스 계정은 schema CREATE만 갖고 DB 소유자가 아니다 | user 검색에 `pg_trgm`을 쓰려면 프로비저닝에서 관리자 계정으로 확장을 설치한다(E1, T-D 확장) |
 | 연결 수 | `max_connections` 설정은 미확인(기본값 100 추정) | 서비스당 Hikari 풀 상한을 정한다([INFRASTRUCTURE](INFRASTRUCTURE.md#자원-예산-v30)) |
 | Topic | 운영 Topic은 수동 준비(각 README) | Topic·DLT·ACL 목록을 infrastructure에 선언형 파일로 둔다(EVENT_CONTRACT_PLAN 5장 기준). 기존 이름은 바꾸지 않는다 |
@@ -141,7 +141,7 @@ E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
 | 서비스 | 새 마이그레이션(예정 번호) | 내용 | 직전 버전 호환 |
 |---|---|---|---|
 | user-service | V2 (PR #4, 진행 중) | `profile.image_id` 추가 | 호환(nullable 추가) |
-| user-service | V3 | 공개 범위 컬럼(기본값 = Q-04 결정값), 검색 인덱스 | 호환(기본값 있는 추가) |
+| user-service | V3 | 항목별 공개 범위 컬럼(PUBLIC·FOLLOWERS·PRIVATE, Q-04 확정 기본값), 검색 노출 여부, 닉네임 변경 시각(Q-05의 30일 제한), 검색 인덱스 | 호환(기본값 있는 추가) |
 | user-service | 코드 | `level`, `total_experience`를 `reward.level.events`·`reward.experience.events` 조회 모델로 갱신. 컬럼은 유지한다 | 호환 |
 | reward-service | V4 | `reward_grant`, `reward_outbox` | 호환 |
 | reward-service | V5 | `badge`, `badge_award`(중복 정책, `UNIQUE(badge_id, source_type, source_id)`), `achievement` | 호환 |
