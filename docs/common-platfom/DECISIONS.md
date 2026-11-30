@@ -91,7 +91,8 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 | D-V3-05 | DLT는 소비자별 `<topic>.<consumer-group>.dlt` (reward 구현 방식). 초안 D-C16 대체 | `<topic>.dlt` 공유 |
 | D-V3-06 | `schedule.events`는 `<domain>.<aggregate>.events` 규칙의 예외로 v3 이름을 그대로 쓴다 | `schedule.entry.events` |
 | D-V3-07 | 그룹·전체 참여 완료는 `challenge.participation.completed.v2`를 추가하고, 개인 참여는 v1과 v2를 함께 발행 | v1에 선택 필드 추가(그룹 완료 시 userId 필수 위반) |
-| D-V3-08 | asset 원장 `UNIQUE(origin, origin_key)`와 MIGRATION_PLAN 3.2의 결정적 키 | 이벤트 ID 기반 중복 제거만 |
+| D-V3-08 | asset 원장 `UNIQUE(origin, origin_key)`, 레거시 항목 `UNIQUE(legacy_entry_id)`, 그리고 MIGRATION_PLAN 3.4의 결정적 키 | 이벤트 ID 기반 중복 제거만 |
+| D-V3-12 | **포인트 이관은 쓰기 중지 전환을 기본안으로 한다**(Manager 설계 결정, 2026-11-30). POINT 쓰기 전체를 단일 전환 상태로 막고, 지급 이벤트는 Kafka에 보류한다. 원장 전체를 백필하고 대사 0건을 확인한 뒤, 같은 응답 형식으로 조회를 전환하고 asset 쓰기를 개시한다. 롤백은 개시 전까지만 가능하다. **전제: 운영 배포·운영 데이터 없음. 이 전제가 깨지면 다시 결정한다**(MIGRATION_PLAN 3.2) | 무중단 이중 운영(DUAL·EVENT_ONLY). 비동기 지연, 공유 상태, 롤백 재생 문제로 복잡도가 높다 |
 | D-V3-09 | 서비스당 DB 연결 풀 상한 5(개발 3), 서비스 수 증가 시 PgBouncer 검토 | 서비스별 기본값 10 |
 | D-V3-10 | `badge.award.events` Topic·type과 **봉투 식별자(`source=/badge-service`, badge-service `dataschema` URN)를 유지**하고 배포 주체만 reward-service로 바꾼다. 현재 notification 소비자가 이 두 값을 정확히 검사하기 때문이다(EVENT_CONTRACT_PLAN 4.1-4) | `source=/reward-service`로 변경. 이 경우 notification이 두 값을 모두 받도록 먼저 배포하고 양쪽 계약 테스트를 통과시켜야 함 |
 | D-V3-11 | 신규 서비스 계약 위치는 각 저장소 `contracts/{openapi,events}` | 저장소마다 다른 위치(현행 GAP-13) |
@@ -118,7 +119,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 | Q-14 | P1 | 탈퇴 데이터 보류의 해제 시점 (증거·원본 보존과 충돌) | E7 착수 전에 결정. 그 전까지 신규 서비스는 익명화가 가능한 구조만 갖춤 | E7-01 |
 | Q-15 | P1 | 게시글·댓글 범위 경계 | 일반 게시판은 계속 제외. 숙의 의견·질문·반론과 활동 피드만 포함 | E4·E5 범위 |
 | Q-16 | P1 | 반복 챌린지 초기화 시각·시간대 (D-B09) | Asia/Seoul 00:00 기본, 챌린지별 설정으로 확장 | E3-02 |
-| Q-17 | P1 | 포인트 이관 중 **운영 환경 S6 쓰기 전환**의 실행 승인과 시점. S0~S5b와 개발 환경 리허설은 승인 없이 진행한다 | E6-01 완료와 MIGRATION_PLAN 3.5 리허설 통과 후, 운영 상점 개방 2주 전 | 운영 S6, E6-03 |
+| Q-17 | P1 | 포인트 이관 전환(C1~C6)을 **운영 환경에서 실행**하게 될 경우의 승인과 시점. 현재 전제(운영 데이터 없음)에서는 개발 환경에서 실행하며 승인이 필요 없다. C0 준비와 리허설도 승인 없이 진행한다 | E6-01 완료와 MIGRATION_PLAN 3.6 리허설 통과 후, 운영 상점 개방 전 | 운영 실행 시 E6-02, E6-03 |
 | Q-18 | P1 | 그룹 챌린지 보상 분배 기본 정책 | 기여도 비례 개인 지급 + 최소 기여 기준. 그룹 지갑은 후속 | E3-01, E3-04 |
 | Q-19 | P2 | 재판 정책 값(최소 소명 기간, 심사자 선정, 항소 횟수) | 소명 72시간, 무작위 심사자 5인 + 이해관계 배제, 항소 1회 | E7-02 |
 | Q-20 | P2 | 숙의 AI의 외부 모델 사용 여부, 제공자, 월 예산 **[비용]** | E5 초기에는 공통 인터페이스와 요약만. 외부 모델에는 공개 자료만 보내고 비공개 증거·개인정보는 보내지 않음. 월 예산 상한을 먼저 정함 | E5-04 |
@@ -160,3 +161,4 @@ Approval Status:
 | 2026-11-28 | 계약 초안 v0.1.0-draft와 D-B·D-C·P 목록 | 계약 작업 c5a31a0c |
 | 2026-11-30 | v3.0 결정 038~048, ADR 028 대체, D-V3, Q-01~Q-26 | Expansion Phase 0 Assessment |
 | 2026-11-30 | 독립 리뷰(Codex, 02eb37d) 반영: D-V3-10 봉투 식별자 유지, 포인트 이관 호환 API·워터마크·롤백 조건, Q-01·Q-17 범위 축소 | PR #8 리뷰 |
+| 2026-11-30 | 재검토(208b3b7) 반영: 포인트 이관을 쓰기 중지 전환으로 변경(D-V3-12), Q-17 갱신, 계약 초안 해시를 원본·정제본으로 분리 | PR #8 재검토 |

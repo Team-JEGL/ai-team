@@ -8,7 +8,7 @@ v3 §4 "Backward-compatible migration"과 §6.11 "기존 Reward Service가 포�
 2. 이미 적용된 Flyway 파일(V1…)은 고치지 않는다. 모든 변경은 새 버전 파일로 한다(DEVELOPMENT_STANDARDS).
 3. 각 마이그레이션 PR에는 "직전 애플리케이션 버전이 새 스키마에서 동작하는가"를 적는다. Flyway에 down 마이그레이션이 없으므로 롤백은 직전 이미지 재배포로 한다. 이 방식은 Expand 전용 변경에서만 안전하다.
 4. 다른 서비스의 DB를 직접 읽거나 쓰지 않는다. 이관 데이터도 이벤트나 서비스 API로만 옮긴다(v3 §4).
-5. 현재 Production 배포 이력은 없다(Phase 14 미착수). 따라서 아래 이관은 우선 코드·계약 이관이다. 개발 환경에 보존할 데이터가 있는지는 미확인이므로 데이터가 있다고 가정하고 설계한다.
+5. 현재 Production 배포 이력은 없다(Phase 14 미착수, OCI 배포 증거 없음). 포인트 원장 이관은 이 전제에서 **쓰기 중지 전환**을 기본안으로 한다(3.2, D-V3-12). 전제가 깨지면 이관 방식을 다시 결정한다.
 
 ## 2. 인프라: DB와 Topic 추가
 
@@ -32,100 +32,109 @@ v3 §4 "Backward-compatible migration"과 §6.11 "기존 Reward Service가 포�
 
 XP와 레벨은 v3에서도 reward 소유이므로 옮기지 않는다. 옮기는 대상은 `asset = 'POINT'`인 잔액과 원장뿐이다.
 
-### 3.2 멱등 키와 순서 정보
+### 3.2 기본안: 쓰기 중지 전환 (Manager 설계 결정, 2026-11-30)
 
-백필과 실시간 이벤트가 같은 원장 항목을 두 번 보내도 asset이 한 번만 반영하도록, 지급마다 출처 기반의 결정적 키를 쓴다. 계정별 적용 순서는 reward 원장 순서를 그대로 따른다.
+**전제.** 운영 배포와 운영 데이터가 아직 없다. Phase 14는 미착수이고 OCI 배포 증거도 없다. 그래서 무중단 이중 운영(DUAL·EVENT_ONLY 병행) 대신, POINT 쓰기를 잠시 멈추고 한 번에 옮기는 방식을 기본안으로 한다. 멈추는 시간에는 포인트 지급과 차감이 지연된다. 같은 완료 이벤트에서 나오는 XP 지급도 함께 지연된다.
 
-| 원본 | asset 멱등 키 (`origin`, `origin_key`) |
-|---|---|
-| 챌린지 완료 POINT 지급 | (`reward`, `<source_type>:<source_id>:POINT`). reward 원장이 이미 자산별로 같은 출처를 한 번만 기록하므로 1:1 대응한다 |
-| 레거시 POINT_DEBIT (있는 경우) | (`reward-debit`, `<actor>:<request_key>`) — reward `UNIQUE(actor, request_key)`와 대응 |
-| 쓰기 전환(S6) 이후 신규 지급 | (`reward`, `grant:<grantId>`). grantId는 reward가 출처 키당 한 번만 만든다 |
+**전제가 깨지면 다시 결정한다.** 다음 중 하나라도 생기면 이 결정을 다시 해야 한다(D-V3-12). 쓰기 중지가 허용되지 않는 환경을 위한 이중 운영 설계는 그때 다시 만든다.
+- 이관 전에 운영 배포가 이뤄짐
+- 보존해야 할 운영 POINT 데이터가 생김
+- 쓰기 중지 시간이 허용되지 않음
 
-reward가 POINT 원장 항목을 이벤트로 내보낼 때(실시간·백필 공통)는 다음 순서 정보를 함께 넣는다.
-- `legacyEntryId`: 원장 `id`. 기존 페이지 커서는 이 값의 Base64url이다.
-- `legacyEntryNumber`: 원장 `entry_number`. 기존 커서는 이 값을 기준(anchor)으로 정렬한다.
-- `previousEntryNumber`: 같은 사용자의 바로 앞 POINT 항목 번호. 첫 항목이면 null이다.
-- `balanceAfter`
+#### 전환 상태
 
-asset은 이 값을 원장에 그대로 저장한다. 호환 조회(S5b)에서 기존 커서와 정렬을 재현하는 데 쓴다.
+reward-service에 단일 행 테이블 `point_migration_state`를 둔다. 상태는 `NORMAL` → `FROZEN` → `ASSET_ACTIVE` 순서로만 바뀐다. 되돌리기는 `FROZEN` → `NORMAL`만 허용한다.
 
-**계정별 재생 순서 규칙.** asset은 계정마다 마지막으로 반영한 `legacyEntryNumber`를 기억한다. 이벤트가 오면 다음처럼 처리한다.
-- `previousEntryNumber`가 마지막 반영값과 같을 때만 반영한다.
-- 앞 항목이 아직 오지 않았으면 대기(staging) 테이블에 보관한다. 앞 항목이 반영되면 이어서 꺼내 반영한다.
-- 이미 반영한 키면 무시한다.
+| 상태 | POINT 쓰기 주체 | reward 지급 소비자 | `POST /point-debits` | POINT 조회 원본 |
+|---|---|---|---|---|
+| `NORMAL` | reward 원장 | 정상 소비 | reward 원장 차감 | reward |
+| `FROZEN` | **없음** | 일시정지. 오프셋을 커밋하지 않아 완료 이벤트가 Kafka에 보류된다 | 503 `POINT_MIGRATION_IN_PROGRESS` + `Retry-After`. 멱등 키를 소비하지 않으므로 같은 키로 재시도할 수 있다 | 조회 전환 전에는 reward, 전환 후에는 asset (응답 형식 동일) |
+| `ASSET_ACTIVE` | asset 원장 | 재개. POINT는 `reward.grant.issued.v1`로 asset에 전달하고, XP·레벨은 계속 reward에 기록한다 | asset 지갑 차감으로 넘기며 기존 의미를 유지한다 | asset |
 
-이 규칙으로 다음 경우에도 계정별 원본 순서를 지킨다.
-- 백필과 실시간 이벤트가 섞여 도착할 때
-- 롤링 배포로 순서가 뒤바뀔 때
-- 과거 차감이 원본 적립보다 먼저 도착할 때(차감은 앞 항목이 반영될 때까지 대기)
-
-반영할 때마다 asset 잔액이 `balanceAfter`와 같은지 확인한다. 다르면 그 계정을 멈추고 경보를 낸다.
+**모든 쓰기 경로가 같은 상태를 본다.** POINT를 쓰는 경로는 지금 두 가지다. 챌린지 완료 소비자(POINT_CREDIT)와 `POST /point-debits`(POINT_DEBIT)이다. 관리자 조정은 미구현이며, 생기면 같은 규칙을 따른다.
+- 각 경로는 원장 쓰기 트랜잭션 안에서 상태 행을 `SELECT … FOR SHARE`로 읽는다. 상태가 `NORMAL`일 때만 reward 원장에 쓴다.
+- 상태 전이는 같은 행을 `FOR UPDATE`로 잡고 한다. 따라서 이미 시작된 쓰기 트랜잭션이 모두 끝나야 전이가 커밋된다. 전이 뒤 시작한 트랜잭션은 반드시 새 상태를 본다. 이 행 락이 처리 장벽이다.
+- 새 쓰기 경로를 추가하는 PR은 이 규칙을 지킨다는 테스트를 포함해야 한다.
 
 ### 3.3 단계
 
-| 단계 | 내용 | 사용자 영향 | 진입 조건 |
+| 단계 | 내용 | 완료 확인 | 되돌리기 |
 |---|---|---|---|
-| S0 동결 | reward에 POINT 관련 신규 기능을 추가하지 않는다. `REWARD_DEBIT_CLIENTS`에 클라이언트를 등록하지 않는다 | 없음 | 이 문서 승인 |
-| S1 지급 이벤트와 워터마크 | reward V4: `reward_grant`(grant_id, recipient, kind, amount, source, `UNIQUE(source_type, source_id, kind)`), Outbox, `point_migration_marker`. 배포 과정은 아래와 같다.<br>① 모든 인스턴스를 Outbox 기록 버전으로 교체한다. 롤링이 끝날 때까지 Outbox 기록은 꺼 둔다.<br>② 한 트랜잭션에서 POINT 원장을 잠그고(`LOCK TABLE … IN SHARE ROW EXCLUSIVE MODE` 또는 같은 효과의 어드바이저리 락) 워터마크 **W = 현재 최대 `entry_number`**를 기록한 뒤 Outbox 기록을 켠다.<br>③ 이후 모든 POINT 원장 쓰기는 같은 트랜잭션에서 Outbox 이벤트(3.2 순서 정보 포함)를 남긴다(DUAL 모드).<br>이렇게 하면 W 이하 항목은 백필, W 초과 항목은 실시간으로 빈틈 없이 나뉜다 | 없음 | `reward.grant.issued.v1` 스키마 확정 |
-| S2 asset 그림자 운영 | asset-service가 `reward.grant.events`를 소비해 3.2 규칙으로 기록한다. 사용자에게는 노출하지 않는다. W 초과 이벤트는 앞 항목(W 이하)이 백필될 때까지 대기 테이블에 쌓인다 | 없음 | asset Wallet·Ledger 구현과 동시성 테스트 통과 |
-| S3 백필 | reward가 W 이하 POINT 원장 항목을 계정별 `entry_number` 오름차순으로 Outbox 재발행한다(`legacy=true`, DB 직접 복사 없음). 레거시 차감도 같은 순서로 섞어 보낸다. 진행 위치(마지막 재발행 `entry_number`)를 기록한다. 장애가 나면 그 위치부터 다시 시작한다. 재발행은 멱등 키 때문에 중복 반영되지 않는다 | 없음 | S2 소비자 정상, DLT 0건 |
-| S3 완료 장벽 | 모든 계정에서 대기 테이블이 비어 있고, 반영한 마지막 `legacyEntryNumber`가 reward의 그 계정 마지막 항목과 같아야 한다. 이 조건을 만족해야 "백필 완료"로 기록한다 | 없음 | S3 재발행 종료 |
-| S4 대사 | 3.4-A를 주기적으로 실행한다. 연속 24시간(값은 운영에서 조정) 불일치 0건이어야 한다 | 없음 | S3 완료 장벽 |
-| S5a 읽기 전환(BFF) | web-bff 지갑 조회 대상을 asset으로 바꾼다(설정 플래그). reward는 계속 DUAL로 쓴다 | 표시 값 동일 | S4 통과 |
-| S5b reward 호환 API | reward의 조회 API `GET /api/v1/rewards/me`(`pointBalance`)와 `GET /api/v1/point-ledger-entries`를 asset 기반 호환 구현으로 바꾼다(플래그). 응답 형식, 오류 코드, 커서는 그대로 둔다. `POST /api/v1/point-debits`의 호환 구현은 개발 환경에서 3.4-B-4로 검증만 하고, 운영 전환은 S6과 함께 한다. S5b 동안 운영 차감은 계속 reward 원장에 기록되므로 S5 롤백 경로가 유지된다 | 응답 동일 | S4 통과, 3.4-B 통과 |
-| S6 쓰기 전환 | reward를 `EVENT_ONLY` 모드로 바꾸고, `point-debits`를 asset 호환 차감으로 전환한다. 지급은 결정·발행만 하고 POINT 원장 쓰기를 멈춘다. asset이 유일한 원본이 된다. 사전 준비(S0~S5b, 개발 환경 리허설)는 승인 없이 진행한다. **운영 환경의 S6 실행만** 사용자 승인을 받는다(Q-17). E6 운영 상점·교환 개방 전에 한다 | 없음 | S5a·S5b 안정, 3.5 리허설 통과, Q-17 승인 |
-| S7 정리 | reward의 POINT 응답과 API를 deprecated로 표시한다. 그 뒤 제거하고, POINT 행은 보관하거나 삭제한다 | 없음 | 소비자 0 확인, 사용자 데이터 삭제 승인 |
+| C0 준비 | asset-service의 Wallet·Ledger를 만든다. 레거시 열(`legacy_entry_id`, `sequence`)과 이관 체크포인트 테이블을 둔다. reward V4(`point_migration_state`, `reward_grant`, Outbox)와 POINT 원장 내보내기 API(서비스 scope)를 만든다. 개발 환경에서 3.6 리허설을 통과한다 | 리허설 기록 | 해당 없음 |
+| C1 쓰기 중지 | ① reward 지급 소비자를 일시정지한다. 처리 중인 레코드는 끝내고, 이후 오프셋은 커밋하지 않는다. ② 상태를 `NORMAL` → `FROZEN`으로 전이한다. 전이 시각과 **W = 전이 커밋 시점의 최대 `entry_number`**를 상태 행에 기록한다 | 진행 중인 POINT 쓰기 트랜잭션 0건(행 락으로 보장), `idempotency`에서 처리 중인 차감 0건, 소비자 일시정지와 커밋된 오프셋 기록, 전이 후 POINT 원장 행 수 변화 0 | `FROZEN` → `NORMAL`, 소비자 재개 |
+| C2 원장 확정 증명(manifest) | reward가 W 기준 manifest를 만든다. 항목: 전체 POINT 항목 수, 종류별 합계, 계정별 (항목 수, 마지막 `entry_number`, 마지막 `balance_after`), `entry_number` 오름차순으로 `id·entry_number·user_id·change·amount·balance_after·source`를 이어 계산한 SHA-256 다이제스트 | manifest 생성. W 이후 원장 변화 0 재확인 | 위와 같음 |
+| C3 백필 | asset 이관 작업이 reward 내보내기 API에서 W 이하 항목을 `entry_number` **전역 오름차순** 페이지로 가져온다. 각 항목은 asset의 한 트랜잭션에서 처리한다: 계정 지갑 행을 잠그고, 원장 기록, 잔액 갱신, `balance_after` 일치 확인, 체크포인트(마지막 적용 `entry_number`) 갱신을 함께 한다 | 체크포인트 = W | 위와 같음. asset 이관 데이터는 폐기 |
+| C4 대사 | asset이 같은 형식으로 manifest를 계산해 C2와 비교한다. 계정별 잔액, 계정별 항목 수, 계정별 마지막 번호, 전체 다이제스트가 모두 일치해야 한다(불일치 0건) | 일치 보고서 | 위와 같음 |
+| C5 조회 전환 | reward의 `GET /api/v1/rewards/me`(`pointBalance`)와 `GET /api/v1/point-ledger-entries`, web-bff 지갑 조회를 asset 기반으로 바꾼다. 응답 형식, 오류 코드, 커서는 그대로 둔다. 쓰기가 멈춰 있으므로 두 구현의 결과를 정지된 같은 데이터로 비교할 수 있다(3.5-B) | 3.5-B 통과 | 조회 플래그를 reward로 되돌린 뒤 C1의 되돌리기 |
+| C6 asset 쓰기 개시 | 상태를 `FROZEN` → `ASSET_ACTIVE`로 전이한다. 같은 시점부터 `point-debits`는 asset 지갑 차감으로 넘긴다. reward 지급 소비자를 재개해 보류된 완료 이벤트부터 처리한다. XP는 reward에 기록하고, POINT는 `reward_grant`와 Outbox로 asset에 전달한다. **이 시점 이후에는 되돌리지 않는다** | 보류 이벤트 소진, 3.5-C 통과 | 없음. asset에서 보정(fix-forward) |
+| C7 정리 | reward POINT API를 deprecated로 표시한 뒤 제거하고, POINT 행을 보관하거나 삭제한다 | 소비자 0 확인 | 사용자 데이터 삭제 승인 필요 |
 
-**무중단 여부: 가능하다.** 모든 단계가 추가 배포와 설정 플래그 전환이다. 서비스를 멈추는 단계가 없다. S1의 워터마크 잠금은 POINT 원장 쓰기를 한 트랜잭션 동안만 막는 짧은 대기다. S6 전환 순간에도 asset에는 S1부터 계속 이벤트로 전달되므로 누락이 없다.
+C1~C6 동안 사용자 영향은 포인트·XP 지급 지연과 차감 503뿐이다. 운영 데이터가 없는 현재 전제에서는 개발 환경에서 실행한다. 운영 환경에서 실행하게 되면 Q-17 승인을 받는다.
 
-### 3.4 정합성 검증
+### 3.4 체크포인트·완전성·순서
 
-reward와 asset이 각각 서비스 API(서비스 scope)로 집계를 제공한다. 대사 작업이 두 값을 비교한다. DB 교차 조회는 하지 않는다.
+- **재개 가능한 체크포인트.** 원본이 멈춰 있으므로 W 이하 항목 집합은 바뀌지 않는다. 그래서 전역 `entry_number` 오름차순 단일 커서가 진척을 정확히 나타낸다. 체크포인트는 적용 트랜잭션 안에서 함께 갱신된다. 중단 후에는 "체크포인트 다음 번호부터" 다시 가져온다. 항목 `id`와 (`origin`, `origin_key`)에 Unique 제약이 있어 경계에서 같은 항목을 두 번 받아도 한 번만 반영된다. 계정별 체크포인트는 필요 없다.
+- **완전성 증명.** "처리한 가장 큰 번호"가 아니라, 원본이 확정한 C2 manifest(항목 수, 계정별 마지막 번호, 다이제스트)와 일치하는 것을 완전성의 증거로 쓴다. 번호에 빈틈이 있어도(IDENTITY 열의 비연속) 다이제스트와 항목 수로 누락을 잡는다.
+- **계정별 순서.** 전역 오름차순 적용은 각 계정의 원본 원장 순서도 그대로 지킨다. 과거 차감은 그 앞의 적립보다 늦게 적용되고, 매 항목에서 `balance_after`가 맞는지 확인한다. 실시간 이벤트와 섞이는 구간이 없으므로 대기(staging) 테이블과 `previousEntryNumber` 연쇄는 쓰지 않는다.
+- **멱등 키.** 레거시 항목: (`reward-legacy`, `<entry id>`). 개시 후 지급: (`reward`, `grant:<grantId>`). grantId는 reward가 `UNIQUE(source_type, source_id, kind)`로 출처당 한 번만 만든다. 개시 후 차감: 호출자·`Idempotency-Key` 기반(기존 reward 의미와 같음).
+- **커서와 정렬.** asset 원장의 `sequence` 값으로 기존 정렬과 커서를 이어 간다.
+  - 레거시 행은 원래 `entry_number`를 `sequence`로 갖는다.
+  - 개시 후 새 행은 W보다 큰 값부터 이어지는 시퀀스를 쓴다.
+  - 그래서 사용자별 `sequence` 내림차순 정렬이 기존 `entry_number` 내림차순과 그대로 이어진다.
+  - 기존 커서(원장 `id`의 Base64url)는 `legacy_entry_id` 또는 새 행 id로 찾는다.
 
-**A. 같은 시점 대사.** 두 서비스를 따로 실시간 조회하면 시점이 어긋난다. 그래서 기준 번호 **X**를 정해 같은 시점을 만든다.
-- X = asset이 모든 계정에서 대기 없이 반영을 마친 가장 큰 `legacyEntryNumber`(asset 보고값). reward 최대값이 더 작으면 그 값을 쓴다.
-- reward는 "entry_number ≤ X" 기준으로 집계한다. 사용자 잔액은 그 사용자의 X 이하 마지막 항목의 `balance_after`다.
-- asset도 "legacyEntryNumber ≤ X" 기준으로 집계한다.
+### 3.5 정합성 검증
 
-비교 항목은 다음과 같다.
-1. 사용자별 X 시점 잔액이 같다. 허용 오차 0.
-2. 전체 합계 Σ credit − Σ debit이 같다.
-3. X 이하 멱등 키 집합이 같다. 누락·초과·중복 0건.
-4. 음수 잔액 0건(양쪽 CHECK 제약과 별도로 확인).
-5. asset 소비자 DLT 0건, 대기 테이블에 X 이하 항목 0건.
-6. 표본 감사: 무작위 사용자 N명의 원장 이력을 순서·금액·출처·`balanceAfter`까지 한 줄씩 비교한다.
+- **A. 대사(C4).** C2와 asset manifest의 계정별 잔액, 계정별 항목 수, 계정별 마지막 번호, 전체 합계, 다이제스트가 일치해야 한다. 음수 잔액 0건이어야 한다. 무작위 사용자 N명의 이력은 한 줄씩 비교한다.
+- **B. 조회 호환(C5).** 쓰기가 멈춘 같은 데이터로 reward 원본 구현과 asset 호환 구현을 호출해 비교한다.
+  1. `pointBalance`가 같다.
+  2. `point-ledger-entries`의 모든 페이지에서 항목·순서·`nextCursor`가 같다.
+  3. 전환 전에 reward가 발급한 커서로 전환 후 다음 페이지를 이어 받아도 누락·중복이 없다.
+  4. 잘못된 커서는 같은 `PAGINATION_CURSOR_INVALID`를 낸다.
+  5. OpenAPI 계약(`contracts/openapi/reward-service.openapi.yaml`)을 두 구현이 모두 통과한다.
+- **C. 개시 후 확인(C6).**
+  1. 보류됐던 완료 이벤트가 정확히 한 번 처리된다. `reward_grant`와 asset 멱등 키 기준으로 확인한다.
+  2. 새 행의 `sequence`가 W보다 크고, 레거시 커서와 이어진다.
+  3. `point-debits` 호환 차감이 기존 의미를 지킨다. 같은 키 재호출은 같은 항목, 처리 중 409, 입력 변경 422, 잔액 부족 후 같은 키 재시도 가능, 동시 차감에도 음수 없음, 허용되지 않은 클라이언트 403.
 
-**B. 호환 API 검증(S5b 진입 조건).** reward 원본 구현과 asset 호환 구현을 같은 사용자 집합에 호출해 결과를 비교한다.
-1. `GET /rewards/me`의 `pointBalance`가 같다(X 시점 고정 테스트 데이터).
-2. `GET /point-ledger-entries`의 모든 페이지가 같다. 항목 순서(`entry_number` 내림차순), 필드, `nextCursor`가 일치해야 한다.
-3. **전환 전에 발급한 커서**로 전환 후 다음 페이지를 이어 받아도 누락·중복이 없다. 잘못된 커서는 같은 오류 `PAGINATION_CURSOR_INVALID`를 낸다.
-4. `POST /point-debits`가 기존 의미를 지킨다.
-   - 같은 키 재호출이면 같은 항목을 돌려준다.
-   - 처리 중이면 409, 입력이 달라지면 422를 낸다.
-   - 잔액 부족은 기존과 같은 오류이며, 같은 키로 재시도할 수 있다.
-   - 서로 다른 키로 동시 차감해도 음수 잔액이 생기지 않는다.
-   - 허용되지 않은 클라이언트는 기존과 같은 403을 받는다.
-5. OpenAPI 계약(`contracts/openapi/reward-service.openapi.yaml`)을 두 구현이 모두 통과한다.
+불일치가 있으면 다음 단계로 가지 않는다. C6 이전이면 되돌린다. 보정은 음수 정정이 아닌 방식으로만 하며 기존 결정을 지킨다.
 
-불일치가 1건이라도 있으면 다음 단계로 넘어가지 않고 원인을 기록한다. 자동 보정은 하지 않는다. 보정은 음수 정정이 아닌 누락 항목 재발행으로만 하며, 기존 결정(음수 정정 제외)을 지킨다.
+### 3.6 롤백, 백필 재개, 리허설
 
-### 3.5 롤백과 리허설
+**롤백 경계.** 되돌릴 수 있는 구간은 C1~C5뿐이다. 이 구간에서는 reward 원장에 어떤 쓰기도 일어나지 않고 asset도 사용자 쓰기를 받지 않는다. 그래서 재생할 지급이나 차감이 없다. 되돌리는 순서는 ① 조회 플래그를 reward로 ② 상태를 `NORMAL`로 ③ 소비자 재개다. 보류된 이벤트는 reward가 원래대로 처리한다. C6 이후에는 되돌리지 않고 asset에서 보정한다.
 
-| 시점 | 롤백 방법 | 읽기를 reward로 되돌리는 조건 | 데이터 손실 |
-|---|---|---|---|
-| S1~S4 | asset 소비자를 끄거나 무시한다. reward는 계속 원본이다 | 해당 없음(읽기는 reward) | 없음 |
-| S5a·S5b | 플래그를 reward로 되돌린다. reward 원장은 DUAL로 계속 최신이다 | 즉시 가능 | 없음 |
-| S6 이후, E6 차감 기능 개방 전 | ① reward를 DUAL로 되돌린다. 새 지급은 다시 reward 원장에도 기록된다.<br>② `EVENT_ONLY` 기간의 지급을 `reward_grant`에서 찾아 같은 멱등 키로 reward 원장에 재생한다. 원래 발생 순서(grant 생성 순서)를 따르고, 진행 위치를 기록한다.<br>③ 재생이 끝나면 3.4-A 대사를 다시 실행한다 | **재생 완료 + 같은 시점 대사 불일치 0건**을 확인한 뒤에만 web-bff와 reward 호환 API 플래그를 reward로 되돌린다. 그 전까지는 asset을 계속 읽는다 | 없음 |
-| E6 차감 기능 개방 후 | reward로 되돌리지 않는다. asset에서 수정해 나간다(fix-forward). 차감·이전·예약은 reward 모델로 표현할 수 없다 | — | — (단방향 지점) |
+**백필 중단과 재개.** asset 이관 작업, reward 내보내기 API, DB 중 어느 것이 실패해도 체크포인트 다음 번호부터 다시 시작한다. 재개 뒤 C4 대사를 처음부터 다시 실행한다. 쓰기 중지가 길어지면 Kafka 보존 기간 안에 C6에 도달해야 한다. 도달할 수 없으면 C1의 되돌리기로 복귀한다.
 
-**리허설.** 개발 환경에서 운영 S6 승인 전에 아래 항목을 모두 통과하고 결과를 기록한다.
-1. 같은 멱등 키 이벤트가 중복 도착(백필 + 실시간, 재발행)
-2. reward 롤링 배포 중의 지급: 구버전과 신버전 인스턴스가 함께 있는 구간. S1 ①의 "전원 교체 후 Outbox 활성화" 순서를 지키지 않은 경우도 넣어, 대사가 누락을 잡는지 확인한다
-3. 과거 차감이 원본 적립보다 먼저 도착
-4. 백필 재발행 도중 reward·asset·Kafka 장애 후 진행 위치부터 재개
-5. S6 롤백: 재생 중 장애 후 재개, 재생 완료 전 읽기 복귀 시도가 막히는지 확인
-6. 호환 API의 커서 연속성(전환 전 커서로 전환 후 조회)
+**리허설 (C0 완료 조건).** 개발 환경에서 모두 통과하고 결과를 기록한다.
+1. 진행 중인 지급 트랜잭션과 차감 요청이 있을 때 C1 전이를 실행한다. 전이는 그 트랜잭션들이 끝난 뒤에만 커밋되는지, 이후 쓰기는 모두 거부되는지 확인한다.
+2. `FROZEN` 중 차감 요청은 503을 받고, 같은 키로 C6 이후 재시도하면 한 번만 반영되는지 확인한다.
+3. 롤링 배포 중(구버전 인스턴스가 남은 상태)에 C1을 시도한다. 구버전은 상태 행을 읽지 않으므로 **전 인스턴스가 상태 확인 버전이 된 뒤에만 C1을 허용**하는지 확인한다.
+4. 백필을 임의 지점에서 강제로 중단한 뒤 재개한다. 중복·누락이 없고 다이제스트가 일치하는지 확인한다.
+5. 다이제스트 불일치·항목 누락을 일부러 넣어 C4가 막는지 확인한다.
+6. 과거 차감이 있는 계정의 `balance_after` 일치를 확인한다.
+7. C5의 커서 연속성과 C5 이후 롤백(조회 복귀)을 확인한다.
+8. C6 후 보류 이벤트가 정확히 한 번 처리되는지, 새 행이 기존 커서와 이어지는지 확인한다.
+
+### 3.7 재검토 지적별 해소
+
+| 지적 (재검토 208b3b7) | 해소 방법 |
+|---|---|
+| 조회 일관성: DUAL 구간의 비동기 지연 때문에 고정 데이터 비교가 불가능했다 | DUAL 구간을 없앴다. 조회 전환(C5)은 쓰기가 멈춘 정지 데이터에서 하므로 고정 데이터 비교가 성립한다. 개시 후에는 asset이 유일한 원본이라 같은 DB에서 읽고 쓴다. 새 행의 정렬·커서는 `sequence` 이어 붙이기로 해결했다. 차감 전환 시점은 C6로 고정했다 |
+| 모든 쓰기 경로가 같은 전환 상태를 봐야 한다 | 단일 상태 행을 `FOR SHARE`(쓰기)와 `FOR UPDATE`(전이)로 다루는 처리 장벽을 두었다. 쓰기 경로를 열거했고, 구버전 인스턴스가 남은 상태의 전환은 금지했다(리허설 3). asset은 계정 지갑 행 락 안에서 항목 단위로 원자 반영한다 |
+| 재개 가능한 백필 체크포인트와 완전성 증명 | 원본이 멈춰 있으므로 전역 단일 체크포인트로 충분하다. 체크포인트는 적용 트랜잭션 안에서 함께 갱신한다. 완전성은 원본이 확정한 manifest(항목 수, 계정별 마지막 번호, 다이제스트)로 증명한다 |
+| EVENT_ONLY 지급과 차감의 롤백 | EVENT_ONLY 구간을 없앴다. 되돌릴 수 있는 구간(C1~C5)에는 지급도 차감도 없다. C6 이후는 되돌리지 않는다고 명시했다. DUAL 재개와 과거 지급 재생 사이의 순서 문제도 생기지 않는다 |
+
+### 3.8 E6 선행 조건 중 미해결 항목 (구현 단계에서 결정)
+
+E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
+1. 상태 저장 방식: 테이블 행 락 또는 PostgreSQL 어드바이저리 락. 인스턴스 버전 확인 방법(리허설 3).
+2. Kafka 일시정지 방법(리스너 컨테이너 pause 또는 stop)과 최대 쓰기 중지 시간. 기준은 `challenge.participation.events` 보존 기간이다.
+3. `FROZEN` 중 차감 응답: 오류 코드 `POINT_MIGRATION_IN_PROGRESS`의 OpenAPI 반영과 `Retry-After` 값.
+4. 내보내기 API의 경로, scope, 페이지 크기. manifest 다이제스트의 직렬화 형식.
+5. asset `sequence` 시작값 설정 방식과 기존 커서 해석 규칙.
+6. 개발 환경에 보존할 POINT 데이터가 있는지 확인. 롤백 시 asset 이관 데이터를 폐기하는 절차.
+7. 쓰기 중지 동안 XP도 함께 지연되는 것을 수용할지. 수용하지 않으면 XP만 처리하도록 소비자를 나눠야 한다.
+8. 전제(운영 데이터 없음)가 E6 착수 시점에도 유지되는지 재확인.
 
 ## 4. 서비스별 스키마 변경 계획
 
@@ -136,7 +145,7 @@ reward와 asset이 각각 서비스 API(서비스 scope)로 집계를 제공한�
 | user-service | 코드 | `level`, `total_experience`를 `reward.level.events`·`reward.experience.events` 조회 모델로 갱신. 컬럼은 유지한다 | 호환 |
 | reward-service | V4 | `reward_grant`, `reward_outbox` | 호환 |
 | reward-service | V5 | `badge`, `badge_award`(중복 정책, `UNIQUE(badge_id, source_type, source_id)`), `achievement` | 호환 |
-| reward-service | V6 이후(S7, 승인 후) | POINT 데이터 보관 또는 삭제 | **비호환. 승인 필요** |
+| reward-service | V6 이후(C7, 승인 후) | POINT 데이터 보관 또는 삭제 | **비호환. 승인 필요** |
 | challenge-service | V2 | `participation.participant_type`·`participant_id`(기본 USER·user_id로 백필), `scope` 추가. 기존 `UNIQUE(challenge_id, user_id)`는 INDIVIDUAL용으로 유지 | 호환 |
 | challenge-service | V3 | competition, competitor, contribution, result 테이블 | 호환 |
 | notification-service | V5 | `web_notification.category` CHECK를 신규 카테고리를 포함한 새 제약으로 교체한다. 다른 방법은 참조 테이블로 바꾸는 것이다 | 조건부. 직전 버전이 모르는 카테고리 행을 읽으면 실패할 수 있다. 롤백 전에 신규 카테고리 생산을 먼저 멈춘다 |

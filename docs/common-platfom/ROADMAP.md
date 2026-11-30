@@ -133,7 +133,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | E3 Challenge & Competition | 개인·그룹·전체 챌린지, 공동 목표 정책, 기여도, 대결 5유형·측정 방식, Activity 이벤트 진행, reward 배지·XP 지급과 결과 이벤트 |
 | E4 Preference & Recommendation | 개인·카테고리·사용자 정의 순위, 컬렉션, 범용 추천서(모든 발송 조합·복수 리소스·수신 정책), 규칙 기반 추천 |
 | E5 Deliberation | 템플릿 버전 고정, 예약 진행, 단계·전이, 참여자 모집, 문서·제출·버전, 투표·결론(소수 의견 포함), 실행 요청(schedule·challenge), AI 요약(정책 Q-20 반영) |
-| E6 Economy | asset 아이템·인벤토리·지갑·예약·원장(ACID), 포인트 이관 S1~S6, 운영 상점, 교환·선물, 중복·음수·복제 방지 동시성 테스트 |
+| E6 Economy | asset 아이템·인벤토리·지갑·예약·원장(ACID), 포인트 이관 C0~C6(쓰기 중지 전환), 운영 상점, 교환·선물, 중복·음수·복제 방지 동시성 테스트 |
 | E7 Moderation & Trial | 신고·조사·사건, 재판 템플릿 필수 정책, 증거·소명, 평결·항소, 제재 승인(운영자 MFA)과 소유 서비스 집행 |
 | E8 Advanced Features | 거래 시장, 경매·입찰·연장, 시세, 공동체 거버넌스, 고급 숙의 템플릿, 고급 추천 |
 | E9 Integration | 전체 통합 E2E, 운영 환경(OCI) 검증, 성능·보안·동시성·장애 복구, Discord·카카오톡, Project-C 연동 계약 |
@@ -174,10 +174,17 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 
 | 입력 | 버전 | 현재 위치 | 저장소 포함 여부 |
 |---|---|---|---|
-| 계약 초안(봉투, Problem, 서비스별 OpenAPI·이벤트 스키마·예시, `tools/validate-contracts.mjs`) | `v0.1.0-draft` (2026-11-28). 고정값: 아래 명령의 SHA-256 `221ba3b58e141cfb5ddde7b7ea0dce742b0f7940852fac7ec2782dcd5dfb3684` | `.ai/cezar/artifacts/c5a31a0c-5d1f-4f94-a576-58e5194b9fdc/contracts/` (Git 미추적, `.ai/`는 ignore 대상) | **포함한다.** T-0에서 ai-team `contracts/common-platform/v0.1.0-draft/`로 옮긴다. `tools/last-run-output.txt`(실행 로그)는 빼고, `VERIFICATION.md`의 로컬 사용자 경로는 `<yaml-dist-path>`로 바꾼다. 비밀과 로컬 설정 파일은 포함하지 않는다 |
+| 계약 초안(봉투, Problem, 서비스별 OpenAPI·이벤트 스키마·예시, `tools/validate-contracts.mjs`) | `v0.1.0-draft` (2026-11-28). 원본 고정값: 아래 명령의 SHA-256 `221ba3b58e141cfb5ddde7b7ea0dce742b0f7940852fac7ec2782dcd5dfb3684` | `.ai/cezar/artifacts/c5a31a0c-5d1f-4f94-a576-58e5194b9fdc/contracts/` (Git 미추적, `.ai/`는 ignore 대상) | **포함한다.** T-0에서 ai-team `contracts/common-platform/v0.1.0-draft/`로 옮긴다. `tools/last-run-output.txt`(실행 로그)는 빼고, `VERIFICATION.md`의 로컬 사용자 경로는 `<yaml-dist-path>`로 바꾼다. 비밀과 로컬 설정 파일은 포함하지 않는다 |
 | v3 공통 참조 모델 | `v0` = [EVENT_CONTRACT_PLAN 4.3](EVENT_CONTRACT_PLAN.md#43-공통-참조-모델-v3-7-스키마-초안)의 스키마 (이 PR) | 이 문서 세트 | T-A가 `platform-common/common-contracts`에 `1.0.0`으로 확정 |
 
-고정값 확인 명령(계약 폴더 안에서 실행): `find . -type f ! -name last-run-output.txt | sort | xargs sha256sum | sha256sum`. T-0은 이관 직후 같은 명령으로 원본과 일치함을 보인다. 경로 치환한 `VERIFICATION.md`만 차이로 기록한다.
+고정값 확인 명령(계약 폴더 안에서 실행): `find . -type f ! -name last-run-output.txt | sort | xargs sha256sum | sha256sum`. 검증은 두 번에 나눈다.
+
+1. **원본 검증.** T-0은 이관 전에 원본 폴더에서 위 명령을 실행해 원본 고정값과 일치함을 보인다.
+2. **정제본 검증.** `VERIFICATION.md`의 경로를 치환하면 전체 해시가 원본과 달라진다. 그래서 T-0은 다음 둘을 기록한다.
+   - 치환하지 않은 나머지 파일 각각의 SHA-256이 원본과 같음
+   - 정제본 전체의 새 고정값
+
+   이후 작업은 정제본 고정값을 입력으로 쓴다. 정제본 고정값은 T-0 PR에서 확정해 이 표에 추가한다.
 
 ### 4.2 작업 표
 
@@ -231,8 +238,8 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | E5-04 | deliberation-service | AI 참여·요약 | E5-03, Q-20 | AI 의견 구분, 외부 전송 데이터 범위 테스트 | — | team-jegl-complex-feature |
 | E5-05 | web-bff / platform-web | 숙의 목록·진행·문서 제출·투표 화면 | E5-02, E5-03 계약 | 역할별 화면 권한 | BFF OpenAPI E5 | team-jegl-feature |
 | E6-01 | asset-service | 저장소 + Item·Inventory·Wallet·Reservation·Ledger | T-A, T-D, Q-02 | 중복 지급·결제·판매, 복제, 음수 잔액 방지 동시성 테스트 | asset API, `asset.transaction.events` | team-jegl-complex-feature |
-| E6-02 | reward-service / asset-service | 포인트 이관 S1~S6 | E6-01, E3-04. 운영 S6만 Q-17 | MIGRATION_PLAN 3장 리허설 전 항목 통과 | 호환 조회 API | team-jegl-complex-feature |
-| E6-03 | commerce-service | 저장소 + Shop·Order·Gift·Exchange·Transfer | E6-02 S6 완료 | 예약→확정 원자성, 실패 시 해제 | `commerce.transaction.events` | team-jegl-complex-feature |
+| E6-02 | reward-service / asset-service | 포인트 이관 C0~C6(쓰기 중지 전환) | E6-01, E3-04, MIGRATION_PLAN 3.8 미해결 항목 결정. 운영 실행 시에만 Q-17 | MIGRATION_PLAN 3.6 리허설 전 항목 통과, C4 대사 0건, 3.5-B·C 통과 | 호환 조회·차감 API | team-jegl-complex-feature |
+| E6-03 | commerce-service | 저장소 + Shop·Order·Gift·Exchange·Transfer | E6-02 C6 완료 | 예약→확정 원자성, 실패 시 해제 | `commerce.transaction.events` | team-jegl-complex-feature |
 | E6-04 | web-bff / platform-web | 인벤토리·지갑·상점 화면 | E6-01, E6-03 계약 | 잔액·이력·구매 흐름 E2E | BFF OpenAPI E6 | team-jegl-feature |
 | E7-00 | auth-service | 역할 부여·roles claim, MODERATOR MFA | D-B16, Q-13 | 역할 변경 시 세션 폐기 | roles claim | team-jegl-feature |
 | E7-01 | moderation-service | 저장소 + 신고·조사·사건·증거 보존 | E7-00, Q-14 | 신고 횟수만으로 제재 안 함 | `moderation.report.events` | team-jegl-complex-feature |

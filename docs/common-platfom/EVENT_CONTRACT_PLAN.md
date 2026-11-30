@@ -70,8 +70,8 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 | 대상 | 계획 |
 |---|---|
 | 기존 `/api/v1/*` 경로 | 전부 유지. 기능 추가는 새 경로나 선택 필드로 한다 |
-| reward `GET /api/v1/rewards/me`의 `pointBalance` | **쓰기 전환(S6) 전에** 호환 조회로 바꾼다. 응답 스키마와 필드 이름은 그대로 두고 값만 asset 기준으로 바꾼다(MIGRATION_PLAN 3.3 S5b). 이후 deprecated로 표시하고, 제거는 소비자 확인과 사용자 승인 뒤에 한다. 현재 이 API를 부르는 서비스는 없다(web-bff는 user-service만 호출). 그래도 계약은 유지한다 |
-| reward `GET /api/v1/point-ledger-entries`(cursor·limit 페이지), `POST /api/v1/point-debits` | S6 전에 호환 조회·호환 차감으로 바꾼다. 원장 조회는 asset 원장을 기존 응답 형식으로 돌려준다. 전환 전에 발급된 `nextCursor`도 계속 받는다. 차감은 asset 지갑 차감으로 넘기며 기존 의미를 그대로 지킨다: `Idempotency-Key` UUID v7 필수, 같은 호출자·키 처리 중 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS`, 같은 요청 재호출 시 기존 항목 반환, 입력이 달라지면 422, 잔액 부족처럼 롤백된 요청의 키는 재시도 가능. 검증 항목은 MIGRATION_PLAN 3.4-B. 새 허용 클라이언트는 등록하지 않는다(`REWARD_DEBIT_CLIENTS` 기본값 빈 목록). deprecated를 거쳐 승인 후 제거한다 |
+| reward `GET /api/v1/rewards/me`의 `pointBalance` | 쓰기 중지 상태(C5, MIGRATION_PLAN 3.3)에서 asset 기반 호환 조회로 바꾼다. 응답 스키마와 필드 이름은 그대로 둔다. 이후 deprecated로 표시하고, 제거는 소비자 확인과 사용자 승인 뒤에 한다. 현재 이 API를 부르는 서비스는 없다(web-bff는 user-service만 호출). 그래도 계약은 유지한다 |
+| reward `GET /api/v1/point-ledger-entries`(cursor·limit 페이지), `POST /api/v1/point-debits` | 원장 조회는 C5에서 asset 호환 조회로 바꾼다. 기존 응답 형식, 정렬, 커서를 유지한다(asset `sequence` 이어 붙이기, MIGRATION_PLAN 3.4). 차감은 **C6(asset 쓰기 개시)와 같은 시점에** asset 지갑 차감으로 넘긴다. 쓰기 중지(`FROZEN`) 동안에는 503 `POINT_MIGRATION_IN_PROGRESS`를 돌려준다. 멱등 키는 소비되지 않는다. 기존 의미(UUID v7 `Idempotency-Key`, 처리 중 409, 같은 요청 재호출 시 기존 항목, 입력 변경 422, 롤백된 키 재시도 가능)를 유지하며, 검증은 MIGRATION_PLAN 3.5-C로 한다. 새 허용 클라이언트는 등록하지 않는다. deprecated를 거쳐 승인 후 제거한다 |
 | user `GET /api/v1/profiles/me` | 유지. 타인 조회는 `GET /api/v1/profiles/{userId}`, 검색은 `GET /api/v1/profiles?query=`로 추가한다. 공개 범위 필터를 적용한다 |
 | 비호환 변경 | `/api/v2/…`를 병행 운영한 뒤 v1 폐기를 승인받는다 |
 | 서비스 전용 API | 초안 D-C07의 제안(scope로 구분, Nginx 외부 차단)을 유지한다 |
