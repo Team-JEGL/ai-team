@@ -144,7 +144,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | GitHub 계정 | 백엔드 42jeelee, 프론트 ggyaal | 카탈로그: ai-team·infrastructure·platform-common·서비스 = 42jeelee, platform-web = ggyaal. 이번 worktree 작성자 `42jeelee`, SSH 별칭 `github-jeelee`, 래퍼 로그인 `42jeelee` 확인 | 신규 9개 서비스 저장소도 42jeelee. 카탈로그 등록은 저장소 생성 승인 시 함께 한다 |
 | 에이전트 | Claude Code, Codex, Antigravity | 카탈로그 기본 runner: 백엔드 codex, 프론트 antigravity | 구현과 검토는 다른 AI가 맡는다(ROADMAP 5장) |
 
-v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 현행 `C:AIprojects<repository>`를 유지한다(Q-06, 2026-11-30 확정).
+v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 현행 `C:\AI\projects\<repository>`를 유지한다(Q-06, 2026-11-30 확정).
 
 ## 8. 예상 위험 요소와 해결 방향
 

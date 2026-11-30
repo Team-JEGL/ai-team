@@ -8,6 +8,32 @@ v3 §5(15개 서비스)와 §8(데이터 소유권)을 서비스별 책임·DB·
 - Topic 이름은 [EVENT_CONTRACT_PLAN](EVENT_CONTRACT_PLAN.md)의 확정·후보 구분을 따른다.
 - 권장 에이전트는 구현/검토 순서다. 근거는 `policies/global-instructions.md`의 역할 순위다(Backend: Codex > Claude, Reviewer: Claude > Codex, Frontend: Antigravity).
 
+## 0. v3 최종 서비스 구성 (원문)
+
+### 5. 최종 서비스 구성
+
+총 15개의 애플리케이션 서비스로 구성한다. Web BFF를 포함하며 인프라 및 프론트엔드 저장소는 별도로 관리한다.
+
+| Service | Status |
+|---|---|
+| auth-service | Existing |
+| user-service | Extend |
+| social-service | New |
+| content-service | New |
+| recommendation-service | New |
+| activity-service | New |
+| challenge-service | Extend |
+| schedule-service | New |
+| deliberation-service | New |
+| moderation-service | New |
+| asset-service | New |
+| commerce-service | New |
+| reward-service | Extend |
+| notification-service | Extend |
+| web-bff | Extend |
+
+기존 ai-team, infrastructure, platform-common 저장소를 유지한다.
+
 ## 1. 데이터 소유권 요약
 
 | 데이터 | 소유 서비스 (Source of Truth) | DB | 다른 서비스의 사용 방식 |

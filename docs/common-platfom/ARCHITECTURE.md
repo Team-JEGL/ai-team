@@ -3,7 +3,7 @@
 이 파일이 v3 지시의 `COMMON_PLATFORM_ARCHITECTURE_V3.md` 역할을 한다(별도 파일을 만들지 않음). 문서 이름 대응은 [README](README.md#문서-이름-대응)에 있다.
 
 - 상태: Architecture v3.0 설계 기준(2026-11-30, Expansion Phase 0 Assessment). v1.0.0의 원칙과 스택은 v3와 충돌하지 않는 범위에서 유지한다.
-- v3 원문 중 아키텍처 절(§4·§5·§7·§8·§9·§10)은 아래 1장에 그대로 옮겼다. 기능 요구(§2·§6·§12)는 [PLATFORM_REQUIREMENTS](PLATFORM_REQUIREMENTS.md), 로드맵(§11)은 [ROADMAP](ROADMAP.md), 실행 규칙(§13)은 [AGENTS](AGENTS.md)에 있다.
+- v3 원문 중 아키텍처 절(§4·§7·§8·§9·§10)은 아래 1장에, §5는 [SERVICE_OWNERSHIP](SERVICE_OWNERSHIP.md) 0장에 그대로 옮겼다. 기능 요구(§2·§6·§12)는 [PLATFORM_REQUIREMENTS](PLATFORM_REQUIREMENTS.md), 로드맵(§11)은 [ROADMAP](ROADMAP.md), 실행 규칙(§13)은 [AGENTS](AGENTS.md)에 있다.
 - 서비스별 책임·데이터·API·Topic은 [SERVICE_OWNERSHIP](SERVICE_OWNERSHIP.md), 이벤트는 [EVENT_CONTRACT_PLAN](EVENT_CONTRACT_PLAN.md), 현재 구현과의 차이는 [ARCHITECTURE_GAP_ANALYSIS](ARCHITECTURE_GAP_ANALYSIS.md)를 본다.
 
 ## 1. v3.0 설계 기준 (원문)
@@ -34,29 +34,7 @@
 
 다른 서비스의 데이터베이스에 직접 접근하지 않는다.
 
-### 5. 최종 서비스 구성
-
-총 15개의 애플리케이션 서비스로 구성한다. Web BFF를 포함하며 인프라 및 프론트엔드 저장소는 별도로 관리한다.
-
-| Service | Status |
-|---|---|
-| auth-service | Existing |
-| user-service | Extend |
-| social-service | New |
-| content-service | New |
-| recommendation-service | New |
-| activity-service | New |
-| challenge-service | Extend |
-| schedule-service | New |
-| deliberation-service | New |
-| moderation-service | New |
-| asset-service | New |
-| commerce-service | New |
-| reward-service | Extend |
-| notification-service | Extend |
-| web-bff | Extend |
-
-기존 ai-team, infrastructure, platform-common 저장소를 유지한다.
+> v3 원문 §5(최종 서비스 구성)는 [SERVICE_OWNERSHIP 0장](SERVICE_OWNERSHIP.md#0-v3-최종-서비스-구성-원문)으로 옮겼다. 이 파일의 `| 이름 |` 행은 `tests/Test-ProjectAutomation.ps1`이 카탈로그와 대조하므로 3장 저장소 표에만 둔다.
 
 ### 7. 공통 참조 모델
 
@@ -181,7 +159,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰인다. 표에 있어도 `config/repositories.psd1`에 항목이 없으면 P1 자동 생성 대상이 아니다. 이번 Assessment는 `config/repositories.psd1`을 바꾸지 않았다.
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. 그래서 카탈로그에 있는 저장소만 이 표에 둔다(PR #10의 badge-service 제거 반영 기준 10개). 이번 Assessment는 카탈로그를 바꾸지 않았다.
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -190,20 +168,25 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | platform-common | 공통 기술 라이브러리 + 공통 계약 산출물 | 유지 | 있음 |
 | auth-service | 계정, 인증, 토큰, 권한, 외부 계정 연결, 이용 제한·정지 집행 | Existing | 있음 |
 | user-service | 프로필, 환경설정, 공개 범위, 사용자 검색 | Extend | 있음 |
-| social-service | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
-| content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
-| recommendation-service | 시스템 추천 | New | 없음 |
-| activity-service | 활동 기록과 인증 | New | 없음 |
 | challenge-service | 챌린지, 대결, 참여, 진행, 기여, 결과 | Extend | 있음 |
-| schedule-service | 통합 일정과 참석 | New | 없음 |
-| deliberation-service | 범용 절차·숙의·재판·거버넌스 | New | 없음 |
-| moderation-service | 신고, 조사, 제재 결정 | New | 없음 |
-| asset-service | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
-| commerce-service | 상점, 거래, 경매, 정산 | New | 없음 |
 | reward-service | 배지, 업적, 경험치, 레벨, 보상 지급 결정 | Extend | 있음 |
 | notification-service | 웹 알림, 이메일, SSE, 예약 알림, 외부 메신저 | Extend | 있음 |
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
+
+**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 9개는 v3 §5로 확정된 서비스다. Q-02(2026-11-30 확정)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 만든다. 생성할 때 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
+
+| 계획 서비스 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
+|---|---|---|---|
+| `social-service` | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
+| `content-service` | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
+| `recommendation-service` | 시스템 추천 | New | 없음 |
+| `activity-service` | 활동 기록과 인증 | New | 없음 |
+| `schedule-service` | 통합 일정과 참석 | New | 없음 |
+| `deliberation-service` | 범용 절차·숙의·재판·거버넌스 | New | 없음 |
+| `moderation-service` | 신고, 조사, 제재 결정 | New | 없음 |
+| `asset-service` | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
+| `commerce-service` | 상점, 거래, 경매, 정산 | New | 없음 |
 
 `badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. `config/repositories.psd1`에는 아직 `Create = $true`로 남아 있다. Q-01(2026-11-30 확정)에 따라 카탈로그 정리는 별도 PR로 하고 `badge_db`는 보존한다([DECISIONS](DECISIONS.md)).
 

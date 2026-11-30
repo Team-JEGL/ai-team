@@ -31,7 +31,7 @@ v3 §14가 요구한 문서 7개 가운데 같은 역할의 기존 파일이 있
 | EXPANSION_ROADMAP.md | ROADMAP.md | 갱신(기존 Phase 표는 그대로 둠) |
 | DECISION_LOG.md | DECISIONS.md | 갱신 |
 
-v3 원문은 줄이거나 바꾸지 않고 절 단위로 나눠 옮겼다. §1·§14는 이 README, §2·§6·§12는 PLATFORM_REQUIREMENTS, §3·§13은 AGENTS, §4·§5·§7·§8·§9·§10은 ARCHITECTURE, §11은 ROADMAP에 있다.
+v3 원문은 줄이거나 바꾸지 않고 절 단위로 나눠 옮겼다. §1·§14는 이 README, §2·§6·§12는 PLATFORM_REQUIREMENTS, §3·§13은 AGENTS, §4·§7·§8·§9·§10은 ARCHITECTURE, §5는 SERVICE_OWNERSHIP, §11은 ROADMAP에 있다.
 
 ## 최초 실행 지시 (v1.0)
 Engineering Manager는 기존 저장소 및 구현 상태를 확인하고 Phase 01 Kafka Infrastructure부터 시작한다. 완료된 작업은 반복하지 않는다. 의존성을 분석하여 작업을 분배하고 테스트, 리뷰, PR 생성까지 진행한다. 승인된 범위에서 반복 확인을 최소화하며, 차단된 작업과 독립적인 작업은 계속 진행한다. 운영 배포는 사용자 승인 없이 실행하지 않는다. Phase별 결과와 미해결 사항을 추적한다.
