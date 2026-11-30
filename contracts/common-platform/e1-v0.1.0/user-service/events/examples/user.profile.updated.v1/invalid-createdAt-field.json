@@ -1,0 +1,16 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee101",
+  "source": "/user-service",
+  "type": "user.profile.updated.v1",
+  "subject": "profile/01a22161-fe80-7000-8000-00000000a001",
+  "time": "2026-11-29T08:00:00.5Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:user-service:event:user.profile.updated.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000a001",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee101",
+  "data": {
+    "userId": "01a22161-fe80-7000-8000-00000000a001",
+    "createdAt": "2026-11-29T08:00:00.5Z"
+  }
+}

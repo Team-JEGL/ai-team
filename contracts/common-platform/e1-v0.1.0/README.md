@@ -1,0 +1,76 @@
+# E1 계약 초안 e1-v0.1.0 — user 확장, social, content (ROADMAP T-C)
+
+작성 2026-12-01 · 상태 **초안(독립 리뷰 전, 미승인)** · 작성 Claude(Architect), 리뷰 예정 Codex.
+요구: `docs/common-platfom/ROADMAP.md` 4.1·4.2(T-C)·5장 T-C, `DECISIONS.md`의 확정 결정(Q-04 공개 범위, Q-05 닉네임 규칙).
+
+계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다. 각 서비스 폴더는 저장소가 생기면 그 저장소의 `contracts/`로 옮긴다(D-V3-11).
+
+## 입력 (고정)
+
+| 입력 | 버전 |
+|---|---|
+| 계약 형식·검증기 | `contracts/common-platform/v0.1.0-draft/` (T-0, ai-team 7d21bf9). 이 폴더는 수정하지 않았다 |
+| 공통 참조 모델·봉투·Problem | platform-common `common-contracts` **1.0.0** = `origin/main` d59dc34 (PR #4 병합, head 59a5204와 내용 동일) |
+| user 구현 기준 | user-service `origin/main` 7534006, 프로필 이벤트는 PR #5 head 06dfade(OPEN)의 발행 형식 |
+
+## 구성
+
+| 경로 | 내용 |
+|---|---|
+| `user-service/openapi/user-service.openapi.yaml` | 0.2.0-draft. 기존 `/profiles/me` 유지 + 공개 범위 설정, 타인 조회, 검색, 이미지 API(구현 이관) |
+| `user-service/events/` | `user.profile.created.v1`(PR #5 형식으로 재정의), `user.profile.updated.v1` |
+| `social-service/openapi/social-service.openapi.yaml` | 0.1.0-draft. Relationship·Group·Invitation(가입 신청 포함), 추천서 예약 스키마 |
+| `social-service/events/` | `social.relationship.events` 5종, `social.group.events` 5종 |
+| `content-service/openapi/content-service.openapi.yaml` | 0.1.0-draft. 카테고리·태그·카탈로그·검색·외부 식별자·상하위·검수·공개 설정 |
+| `content-service/events/` | `content.catalog.events` 4종 |
+| `platform-common/schemas/` | T-A 1.0.0 스키마 5종 사본(검사로 일치 확인) + 봉투 1.1.0 **제안** |
+| `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
+| `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
+| `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
+| `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 예약(Q-07·Q-08·Q-09·D-B12·D-B16), 새 미확정 E1-D01~07 |
+| [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
+| [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
+| [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
+| [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 |
+
+## 이벤트 type 이름 (EVENT_CONTRACT_PLAN §5 후보와의 차이)
+
+T-0 검증기는 type이 Topic 접두어(`<topic>`에서 `.events`를 뺀 값)로 시작해야 한다고 검사한다. Topic 이름은 ROADMAP 계약 인계점이라 그대로 두고 type을 맞췄다.
+
+| Topic | §5 후보 | 이 계약 |
+|---|---|---|
+| `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | 같음 |
+| `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | `social.relationship.follow-created.v1`, `…follow-deleted.v1`, `…follow-requested.v1`, `…block-created.v1`, **추가** `…block-deleted.v1`(user 공개 범위 조회 모델이 차단 해제를 알아야 함) |
+| `social.group.events` | `social.group.created.v1`, `…member-joined.v1`, `…member-left.v1`, `…role-changed.v1` | 같음 + **추가** `social.group.invitation-created.v1`(그룹 명의 초대의 실제 실행자 기록) |
+| `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | `content.catalog.item-registered.v1`, `…item-approved.v1`, `…item-updated.v1` + **추가** `…item-rejected.v1`(검수 상태 전이) |
+
+`EVENT_CONTRACT_PLAN.md` §5 표의 갱신은 이 계약 승인 후 별도 문서 PR로 한다.
+
+## 오류 코드 (신규)
+
+| 서비스 | code | 상태 |
+|---|---|---|
+| user | `USER_NICKNAME_CHANGE_TOO_SOON` (+ Problem 확장 `nicknameChangeAvailableAt`) | 409 |
+| social | `SOCIAL_SELF_RELATION_NOT_ALLOWED` | 400 |
+| social | `SOCIAL_USER_NOT_FOUND`, `SOCIAL_FOLLOW_REQUEST_NOT_FOUND`, `SOCIAL_GROUP_NOT_FOUND`, `SOCIAL_GROUP_MEMBERSHIP_NOT_FOUND` | 404 |
+| social | `SOCIAL_GROUP_PERMISSION_DENIED` | 403 |
+| social | `SOCIAL_RELATIONSHIP_BLOCKED`, `SOCIAL_GROUP_FULL`, `SOCIAL_GROUP_ALREADY_MEMBER`, `SOCIAL_GROUP_JOIN_NOT_ALLOWED`, `SOCIAL_GROUP_LAST_MANAGER`, `SOCIAL_INVITATION_NOT_PENDING` | 409 |
+| content | `CONTENT_NOT_FOUND` | 404 |
+| content | `CONTENT_CATEGORY_KEY_EXISTS`, `CONTENT_PARENT_CYCLE`, `CONTENT_EXTERNAL_ID_EXISTS`, `CONTENT_REVIEW_NOT_PENDING` | 409 |
+
+## 이식 시 주의
+
+- 이벤트 스키마는 봉투·PrincipalRef를 `$id`(URN)로 참조한다. user는 `…:cloudevent-envelope:1.0.0`, social·content는 `…:cloudevent-envelope:1.1.0`(platform-common 릴리스 전까지 제안 사본)이다.
+- OpenAPI는 자체 완결이다. 공통 컴포넌트는 `common-components.yaml` 복사본이고, PrincipalRef·ResourceRef는 `x-schema-id`가 붙은 T-A 사본이다(드리프트는 검증기·보조 검사가 FAIL로 잡는다).
+- 예시의 `Q07_*`·`Q08_*` 값은 미확정 정책 자리의 픽스처다. 정책 값이 아니다.
+- `user.profile.created.v1`은 v0.1.0-draft와 `$id`가 같다. 두 계약 세트를 한 스키마 레지스트리에 함께 올리지 않는다(COMPATIBILITY §4).
+
+## 검증
+
+```
+node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml-dist-path>
+node tools/check-e1.mjs . --draft ../v0.1.0-draft --platform-common <common-contracts schemas 폴더> --yaml <yaml-dist-path>
+```
+
+결과는 [VERIFICATION.md](VERIFICATION.md).
