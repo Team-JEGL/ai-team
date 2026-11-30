@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:user-service:event:user.profile.created.v1",
+  "title": "user.profile.created.v1 — 프로필 생성됨",
+  "description": "사용자 프로필이 생성됨. 계정당 1회(userId Unique). 초기 닉네임 생성 규칙은 D-C04, 닉네임 제약은 D-B15.",
+  "x-topic": "user.profile.events",
+  "x-producer": "user-service",
+  "x-consumers": [],
+  "x-partition-key": "/data/userId",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "user.profile.created.v1"
+    },
+    "source": {
+      "const": "/user-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^profile/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:user-service:event:user.profile.created.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "userId",
+        "nickname",
+        "locale",
+        "createdAt"
+      ],
+      "properties": {
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "기술 상한만 정의. 실제 길이·문자 규칙은 D-B15"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2,3}(-[A-Z]{2})?$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

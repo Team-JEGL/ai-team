@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:notification-service:event:notification.delivery.sent.v1",
+  "title": "notification.delivery.sent.v1 — 알림 전달됨",
+  "description": "채널별 전달 1건 성공. 수신자 주소·본문은 포함하지 않는다.",
+  "x-topic": "notification.delivery.events",
+  "x-producer": "notification-service",
+  "x-consumers": [],
+  "x-partition-key": "/data/deliveryId",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "notification.delivery.sent.v1"
+    },
+    "source": {
+      "const": "/notification-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^delivery/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:notification-service:event:notification.delivery.sent.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "deliveryId",
+        "notificationId",
+        "userId",
+        "channel",
+        "category",
+        "sentAt"
+      ],
+      "properties": {
+        "deliveryId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "notificationId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "channel": {
+          "enum": [
+            "WEB",
+            "EMAIL"
+          ]
+        },
+        "category": {
+          "enum": [
+            "EMAIL_VERIFICATION",
+            "PASSWORD_RESET",
+            "CHALLENGE_COMPLETED",
+            "BADGE_AWARDED",
+            "LEVEL_INCREASED"
+          ]
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

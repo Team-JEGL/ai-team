@@ -1,0 +1,9 @@
+{
+  "type": "urn:team-jegl:problem:validation-failed",
+  "title": "Validation failed",
+  "status": 400,
+  "instance": "/api/v1/profiles/me",
+  "code": "VALIDATION_FAILED",
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+  "errors": [{ "pointer": "/nickname", "code": "LENGTH_OUT_OF_RANGE" }, { "pointer": "#/query/size", "code": "OUT_OF_RANGE" }]
+}
