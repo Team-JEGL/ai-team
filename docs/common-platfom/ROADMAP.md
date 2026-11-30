@@ -1,0 +1,388 @@
+# Roadmap — 기존 Phase + Expansion Roadmap (v3.0)
+
+이 파일이 v3 지시의 `EXPANSION_ROADMAP.md` 역할을 한다(별도 파일 없음). 1장의 기존 Phase 표는 `scripts/TeamJegl.Progress.psm1`의 `Read-Roadmap`이 읽는다. 이 함수는 `| 두 자리 숫자 이름 |`로 시작하는 행을 Phase로 인식하므로, **다른 표의 행은 두 자리 숫자로 시작하지 않게 한다**(Expansion은 `E0`~`E9`). 이 파일을 바꾸면 해시가 달라진다. 진행 파일이 생긴 뒤에는 `Update-ProgressRoadmap`으로 대조한다(현재 진행 파일은 없음, GAP-19).
+
+## 1. 기존 Phase (v1.0, 번호 유지)
+공통 플랫폼 독립 Phase. AI 개발팀 구축과 Project-C는 제외. 기존 구현을 확인하고 완료된 작업은 반복하지 않는다. 모든 단계에 해당 CI/리뷰/보안 기준을 적용한다.
+
+| Phase | 작업 | 완료 기준 |
+|---|---|---|
+| 01 Kafka | KRaft, UI, Compose, 볼륨, Health Check, 설정 및 문서 | 실행/UI, Produce/Consume, 내부/호스트 연결, 재시작 영속성, Secret 검사, CI/PR 승인 |
+| 02 Data | PostgreSQL, Redis, DB/계정 분리, 백업 스크립트 | 정상 실행, 접근 분리, 영속성, 백업 복구 |
+| 03 Foundation | platform-common, 멀티모듈, Packages, CI, 계약 검증 | 빌드/테스트, 패키지 배포 및 소비, 필수 검사, 버전 호환성 |
+| 04 Auth | 가입, OAuth/OIDC, 소셜 연동, JWT/JWKS, MFA, 세션, 이벤트 | 로그인/토큰/연동, 세션 폐기 및 재사용 대응, 관리자 MFA, 이벤트 중복 대응 |
+| 05 User | 프로필, 설정, 이미지, 계정 이벤트, 탈퇴 연동 | 생성/중복 방지, 조회/수정, 접근 권한 |
+| 06 Web | BFF, React/Vite, 세션, 레이아웃, 가입/로그인/프로필, i18n | 웹 인증, 브라우저 토큰 미저장, 프로필, E2E |
+| 07 Reward | XP, 레벨, 재화, 원장, 관리자 조정, 이벤트 | 레벨 산정, 적립/차감, 중복·동시성·원장 일치·순환 방지 |
+| 08 Challenge | 유형, 참여, 진행, 기간, 완료 이벤트, 보상 | 유형별 완료, 기간, 중복 완료/보상 방지, Reward 연동 |
+| 09 Badge | 정의, 자동/수동 지급, 회수, 등급, 숨김, 중복 정책 | 지급, 중복/노출 정책, 프로필 및 챌린지/레벨 이벤트 연동 |
+| 10 Notification | 웹 알림, 이메일, SSE, 읽음, 이벤트 | 생성/조회, SSE 재연결, 이메일, 중복 및 접근 검증 |
+| 11 Admin | 계정, 챌린지, 배지, XP/재화, 레벨, 권한, 감사 | 기능별 권한, 일반 사용자 차단, 감사, MFA |
+| 12 Operations | Nginx, HTTPS, Secret, 모니터링, Discord, 배포, 백업 | HTTPS, 포트 차단, 알림, 배포/롤백, 복구 |
+| 13 Integration | E2E, 보안, 성능, 동시성, 장애 복구, OCI 자원 | 핵심 흐름, 일관성, 중복 방지, 권한, 자원, 출시 차단 결함 해결 |
+| 14 Production | OCI 배포, 도메인, 최종 보안, 운영 문서 | 사용자 승인, Health Check, 핵심 흐름, 모니터링, 백업/롤백, 인수인계 |
+
+Phase 04 이전에 최소 이메일 전달 기능을 확보하고 Phase 10에서 통합한다. 이미지 기능 이전에 Object Storage를 확보한다. 각 단계에서 지속 검증한다.
+
+핵심 통합 흐름: 회원가입 → 프로필 생성 → 챌린지 참여/완료 → XP·재화 지급 → 레벨 산정 → 배지 지급 → 알림 → 프로필 반영.
+
+## 2. Expansion Roadmap (v3.0 원문)
+
+### 11. 개발 로드맵
+
+기존 Phase 번호와 구분하여 Expansion Roadmap으로 관리한다.
+
+#### Expansion Phase 0 — Assessment
+
+- 기존 저장소 및 PR 검토
+- 현재 구현 상태 확인
+- 기존 API 및 이벤트 계약 검토
+- Architecture v3.0 Gap Analysis
+- 데이터 마이그레이션 계획
+- 의존성 그래프
+- 신규 Task 및 Workflow 구성
+
+#### Expansion Phase 1 — Community & Content
+
+- User Service 확장
+- Social Service
+- Content Service
+- 그룹 및 팔로우
+- 콘텐츠 카탈로그
+
+#### Expansion Phase 2 — Activity & Schedule
+
+- Activity Service
+- Schedule Service
+- Notification 연동
+- 통합 캘린더
+
+#### Expansion Phase 3 — Challenge & Competition
+
+- 개인, 그룹, 전체 챌린지
+- 공동 목표 및 기여도
+- 개인 및 그룹 대결
+- 활동 이벤트 연동
+
+#### Expansion Phase 4 — Preference & Recommendation
+
+- 개인 콘텐츠 순위
+- 컬렉션
+- 범용 추천서
+- Recommendation Service
+- 기본 취향 분석
+
+#### Expansion Phase 5 — Deliberation
+
+- 범용 절차 엔진
+- 예약 진행
+- 참여자 모집
+- 문서 및 의견 제출
+- 투표 및 결론
+- 일정 및 챌린지 실행 연동
+- AI 참여 및 요약
+
+#### Expansion Phase 6 — Economy
+
+- Asset Service
+- Reward Service 연동
+- 아이템 및 인벤토리
+- 포인트 원장
+- 운영 상점
+- 사용자 교환 및 선물
+
+#### Expansion Phase 7 — Moderation & Trial
+
+- 신고 시스템
+- 사건 및 조사 관리
+- 재판 템플릿
+- 증거 및 소명
+- 평결 및 항소
+- 제재 연동
+
+#### Expansion Phase 8 — Advanced Features
+
+- 사용자 거래 시장
+- 경매 및 입찰
+- 거래 시세
+- 공동체 거버넌스
+- 고급 숙의 템플릿
+- 고급 추천
+
+#### Expansion Phase 9 — Integration
+
+- 전체 서비스 통합 검증
+- 운영 환경 검증
+- 성능 및 보안 검증
+- 외부 메신저 연동
+- Project-C 연동 계약
+
+각 Phase는 기본 의존성을 나타낸다.
+
+독립적으로 개발 가능한 작업은 병렬로 진행한다.
+
+Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행한다.
+
+### 2.1 Expansion Phase 완료 기준
+
+| ID | 완료 기준 (이 기준을 모두 충족해야 다음 Phase의 필수 선행으로 인정) |
+|---|---|
+| E0 Assessment | 이 문서 세트 병합, Wave 0 PR 처리, P0 결정(Q-01~Q-06) 회신 — 2026-11-30 확정 |
+| E1 Community & Content | user 타인 조회·검색·공개 범위, social 팔로우·차단·그룹·초대, content 카탈로그·카테고리·검색·검수, 각 서비스 계약 테스트·CI, BFF·웹 화면, 프로필 이벤트 발행 |
+| E2 Activity & Schedule | 활동 기록·인증·중복 방지·정정, 일정·반복·참석·타임존, 예약 알림, 통합 캘린더 BFF·웹 |
+| E3 Challenge & Competition | 개인·그룹·전체 챌린지, 공동 목표 정책, 기여도, 대결 5유형·측정 방식, Activity 이벤트 진행, reward 배지·XP 지급과 결과 이벤트 |
+| E4 Preference & Recommendation | 개인·카테고리·사용자 정의 순위, 컬렉션, 범용 추천서(모든 발송 조합·복수 리소스·수신 정책), 규칙 기반 추천 |
+| E5 Deliberation | 템플릿 버전 고정, 예약 진행, 단계·전이, 참여자 모집, 문서·제출·버전, 투표·결론(소수 의견 포함), 실행 요청(schedule·challenge), AI 요약(정책 Q-20 반영) |
+| E6 Economy | asset 아이템·인벤토리·지갑·예약·원장(ACID), 포인트 이관 C0~C6(쓰기 중지 전환), 운영 상점, 교환·선물, 중복·음수·복제 방지 동시성 테스트 |
+| E7 Moderation & Trial | 신고·조사·사건, 재판 템플릿 필수 정책, 증거·소명, 평결·항소, 제재 승인(운영자 MFA)과 소유 서비스 집행 |
+| E8 Advanced Features | 거래 시장, 경매·입찰·연장, 시세, 공동체 거버넌스, 고급 숙의 템플릿, 고급 추천 |
+| E9 Integration | 전체 통합 E2E, 운영 환경(OCI) 검증, 성능·보안·동시성·장애 복구, Discord·카카오톡, Project-C 연동 계약 |
+
+## 3. 기존 Phase 04부터 14까지의 이관
+
+기존 번호(01~14)는 1장 표에 그대로 남긴다. 아래 표는 각 Phase에 남은 작업이 Expansion Roadmap의 어디로 가는지를 보여 준다. 기존 Phase는 새 Expansion 작업이 모두 끝나야 완료로 판정한다.
+
+| 기존 Phase | 남은 작업 (ARCHITECTURE_GAP_ANALYSIS 2.3) | 이관 위치 |
+|---|---|---|
+| Phase 03 Foundation | 공통 계약 배포, 패키지 배포·소비, common-security, 계약 CI | Wave 1 T-A → E1 선행. common-security는 E1 신규 서비스 골격에서 필요할 때 |
+| Phase 04 Auth | 외부 계정 연결(소셜) | E1 (E1-07). 실제 앱 등록은 사용자 조치 |
+| Phase 04 Auth | 일반 사용자 선택 MFA 확인, Back-Channel Logout(D-C19), `registered.v1` | E1 백로그 (E1-08) |
+| Phase 04 Auth | 관리자 역할 부여·roles claim | E7 착수 전 (D-B16과 함께, E7-00) |
+| Phase 04 Auth | `withdrawn.v1`·탈퇴 연동 | 보류(사용자 결정). Q-14에서 재개 시점 결정 |
+| Phase 05 User | 이미지 API | Wave 0 (user-service PR #4) |
+| Phase 05 User | 프로필 이벤트, 레벨 조회 모델 | Wave 2 T-E |
+| Phase 05 User | 타인 조회·검색·공개 범위 | E1 (E1-01) |
+| Phase 06 Web | BFF 조합, platform-web | E1부터 각 Phase의 BFF·FE 병행 트랙 (E*-BFF, E*-FE) |
+| Phase 07 Reward | 결과 이벤트 발행 | Wave 1 T-B |
+| Phase 07 Reward | 관리자 조정 | E7 착수 전 (D-B16, 음수 정정 제외 유지) |
+| Phase 07 Reward | 포인트 | E6 (이관) |
+| Phase 08 Challenge | 게시 API, 시스템 이벤트 진행, 반복형(D-B09) | E3 |
+| Phase 09 Badge | 배지 전체 | E3 (reward Badge 모듈) |
+| Phase 10 Notification | SSE 상한 | Wave 0 (notification-service PR #4) |
+| Phase 10 Notification | 예약 알림·수신 정책·신규 카테고리 | E2 (이후 각 Phase에서 카테고리 추가) |
+| Phase 10 Notification | Discord·카카오톡 | E9 |
+| Phase 11 Admin | 관리 API·화면 | 각 E Phase의 관리 기능 + E7. 권한 매트릭스 D-B16 필수 |
+| Phase 12 Operations | Nginx·HTTPS·Secret·모니터링·배포·백업 | OPS 횡단 트랙(E1~E9 병행), 완료 검증은 E9 |
+| Phase 13 Integration | 통합·보안·성능·OCI 자원 | E9 |
+| Phase 14 Production | OCI 배포 | E9 이후 별도 게이트. 기존 번호를 유지하고 사용자 승인 필수 |
+
+## 4. 신규 개발 Task 목록
+
+### 4.1 입력 계약의 고정 (버전·위치)
+
+현재 계약 입력은 두 가지다. 작업은 아래에 고정한 버전만 입력으로 쓴다. 입력이 바뀌면 새 버전을 만들고 이 표를 고친다.
+
+| 입력 | 버전 | 현재 위치 | 저장소 포함 여부 |
+|---|---|---|---|
+| 계약 초안(봉투, Problem, 서비스별 OpenAPI·이벤트 스키마·예시, `tools/validate-contracts.mjs`) | `v0.1.0-draft` (2026-11-28). 원본 고정값: 아래 명령의 SHA-256 `221ba3b58e141cfb5ddde7b7ea0dce742b0f7940852fac7ec2782dcd5dfb3684` | `.ai/cezar/artifacts/c5a31a0c-5d1f-4f94-a576-58e5194b9fdc/contracts/` (Git 미추적, `.ai/`는 ignore 대상) | **포함한다.** T-0에서 ai-team `contracts/common-platform/v0.1.0-draft/`로 옮긴다. `tools/last-run-output.txt`(실행 로그)는 빼고, `VERIFICATION.md`의 로컬 사용자 경로는 `<yaml-dist-path>`로 바꾼다. 비밀과 로컬 설정 파일은 포함하지 않는다 |
+| v3 공통 참조 모델 | `v0` = [EVENT_CONTRACT_PLAN 4.3](EVENT_CONTRACT_PLAN.md#43-공통-참조-모델-v3-7-스키마-초안)의 스키마 (이 PR) | 이 문서 세트 | T-A가 `platform-common/common-contracts`에 `1.0.0`으로 확정 |
+
+고정값 확인 명령(계약 폴더 안에서 실행): `find . -type f ! -name last-run-output.txt | sort | xargs sha256sum | sha256sum`. 검증은 두 번에 나눈다.
+
+1. **원본 검증.** T-0은 이관 전에 원본 폴더에서 위 명령을 실행해 원본 고정값과 일치함을 보인다.
+2. **정제본 검증.** `VERIFICATION.md`의 경로를 치환하면 전체 해시가 원본과 달라진다. 그래서 T-0은 다음 둘을 기록한다.
+   - 치환하지 않은 나머지 파일 각각의 SHA-256이 원본과 같음
+   - 정제본 전체의 새 고정값
+
+   이후 작업은 정제본 고정값을 입력으로 쓴다. 정제본 고정값은 T-0 PR에서 확정해 이 표에 추가한다.
+
+### 4.2 작업 표
+
+ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Phase 작업이다. 저장소가 없는 서비스의 작업은 해당 Phase 착수 때 그 서비스 저장소만 비공개로 생성한 뒤 시작한다(Q-02 확정).
+
+공통 완료 기준(모든 구현 작업):
+- TDD 테스트를 추가한다.
+- 기존 CI를 통과한다(ktlint, detekt, Kover 80%, Secret 스캔).
+- 생산자·소비자 계약 테스트를 둔다.
+- 구현 AI와 다른 AI의 리뷰를 기록한다.
+- PR 본문에 검증 결과를 적는다.
+
+"계약 인계점"은 그 작업이 다음 작업에 넘기는 고정 산출물이다.
+
+| ID | 저장소 | 작업 | 선행 (필수) | 핵심 완료 기준 | 계약 인계점 | workflow |
+|---|---|---|---|---|---|---|
+| T-0 | ai-team | 계약 초안 `v0.1.0-draft` 이관 | — | 4.1 고정값 일치, 검증 스크립트 PASS·FAIL 0 출력 첨부, 로컬 경로·로그 제외 | `contracts/common-platform/v0.1.0-draft/` | team-jegl-quick-task |
+| T-A | platform-common | 공통 계약 산출물 모듈 | T-0 | 5장 Wave 1 참조 | `common-contracts` 1.0.0 스키마와 `$id` | team-jegl-feature |
+| T-B | reward-service | XP·레벨 결과 이벤트 Outbox 발행 | T-0 | 5장 Wave 1 참조 | `reward.experience.granted.v1`, `reward.level.increased.v1` 발행 | team-jegl-feature |
+| T-C | ai-team (계약) | E1 계약 초안: user 확장, social, content | 작성: T-0. **최종 검증·승인: T-A 병합** | 5장 Wave 1 참조 | `contracts/common-platform/e1-v0.1.0/` | team-jegl-complex-feature |
+| T-D | infrastructure | 멱등 DB·계정 프로비저닝, Topic·DLT 선언 목록 | — | 기존 볼륨에 신규 DB 추가 재실행 테스트, 기존 6개 DB 무변경, CI 스모크 | Topic·DB 선언 파일 | team-jegl-devops |
+| T-E | user-service | 프로필 이벤트 발행, 레벨·XP 조회 모델 | T-B | `user.profile.created/updated.v1` 생산자 테스트, reward 이벤트 재수신 멱등 | `user.profile.events` | team-jegl-feature |
+| T-F | auth-service | `account_restriction` 골격 | Q-11 | E7로 연기 가능 | — | (E7) |
+| T-G | platform-web | E1과 함께 저장소 생성(ggyaal, Q-03 확정) 후 앱 골격, 로그인·프로필 화면 | — | BFF 계약 Mock 기반 화면, Vitest·Playwright | — | team-jegl-feature |
+| T-H | ai-team | 진행 자동화의 E 단계 추적 | — | `Read-Roadmap`이 01~14와 E0~E9를 함께 읽고 기존 진행 파일 호환 | — | team-jegl-feature |
+| E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
+| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07 | 팔로우·요청·맞팔로우·차단·뮤트, 차단 시 관계 해제 | `social.relationship.events` | team-jegl-complex-feature |
+| E1-03 | social-service | Group·Membership·Role·Invitation | E1-02, Q-08 | 역할 권한, 초대와 추천 구분 | `social.group.events`, 멤버십 조회 API | team-jegl-feature |
+| E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리 데이터 확장(코드 변경 없이 추가) | `content.catalog.events` | team-jegl-complex-feature |
+| E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 | 검수 상태 전이, 비공개 접근 차단 | — | team-jegl-feature |
+| E1-06 | web-bff / platform-web | 프로필·팔로우·그룹·콘텐츠 조합 API와 화면 | E1-01·02·03·04 계약, T-G | 부분 실패 처리, CSRF, E2E | BFF OpenAPI E1 | team-jegl-feature |
+| E1-07 | auth-service | 외부 계정 연결(Google·Kakao·Discord) | 외부 앱 등록 | 소유권 양쪽 인증, 이메일 자동 병합 금지 | — | team-jegl-complex-feature |
+| E1-08 | auth-service | 일반 MFA 확인, Back-Channel Logout, `registered.v1` | — | D-C19 반영, 세션 폐기 전파 테스트 | `auth.account.registered.v1` | team-jegl-feature |
+| E2-01 | activity-service | 정의·기록·수동 인증·중복 방지·정정·이벤트 | E1-04, Q-10 | 동일 활동 중복 거부, 정정 이력 보존 | `activity.record.events` | team-jegl-complex-feature |
+| E2-02 | schedule-service | 일정·반복·종일·참석·인원·타임존·공개 범위 | E1-03 | 타임존·DST 경계, 인원 초과 동시성 | `schedule.events`, commandType `schedule.create-entry` | team-jegl-complex-feature |
+| E2-03 | notification-service | 예약 알림, 수신 정책, 카테고리 확장(V5) | E2-02 | 수신 거부 존중, 직전 버전 롤백 절차 | — | team-jegl-feature |
+| E2-04 | activity-service | 외부 API 인증 | E2-01, 제공자 결정 | 인증 수준·출처 기록 | — | team-jegl-feature |
+| E2-05 | web-bff / platform-web | 통합 캘린더, 다가오는 일정 | E2-02, T-G | 일·주·월 조회, 타임존 표시 | BFF OpenAPI E2 | team-jegl-feature |
+| E3-01 | challenge-service | ParticipationScope·PrincipalRef 참여(V2), 공동 목표 정책, 기여도 | E1-03 | 4개 공동 목표 정책, v1·v2 병행 발행(아래) | `challenge.participation.completed.v2`, commandType `challenge.create`·`challenge.request-change` | team-jegl-complex-feature |
+| E3-02 | challenge-service | Activity 이벤트 진행 입력, 게시 API, 반복형 | E2-01, Q-16 | 활동 재수신 멱등, 도메인 유효성 검증 | — | team-jegl-feature |
+| E3-03 | challenge-service | Competition 모듈, `challenge.competition.events` | E3-01 | 5유형·6측정 방식 판정 테스트 | `challenge.competition.events` | team-jegl-complex-feature |
+| E3-04 | reward-service | Badge·Achievement, `badge.award.events` 발행, `reward.grant.events`(XP·BADGE) | T-B | **badge 봉투 호환 테스트**(EVENT_CONTRACT_PLAN 4.1-4) | `badge.award.granted.v1`, `reward.grant.issued.v1` | team-jegl-feature |
+| E3-05 | web-bff / platform-web | 챌린지·대결 화면 | E3-01, E3-03, T-G | 개인·그룹·전체 참여 화면 | BFF OpenAPI E3 | team-jegl-feature |
+| E4-01 | content-service | 좋아요·평점·순위·컬렉션·관심 | E1-04 | 순위 재정렬 동시성 | `content.preference.events` | team-jegl-feature |
+| E4-02 | social-service | 범용 추천서 | E1-03, T-A | 개인·그룹 4개 조합, 복수 ResourceRef, 그룹 명의 실행자 기록, 수신 정책, 수신만으로 가입·참석 확정 안 됨 | `social.recommendation.events` | team-jegl-complex-feature |
+| E4-03 | recommendation-service | 저장소 + 규칙 기반 추천, 취향 일치율 | E4-01, E2-01, E1-02 | 허용된 관계만 사용, 비공개 데이터 제외 | 추천 API | team-jegl-complex-feature |
+| E4-04 | web-bff / platform-web | 콘텐츠 순위·컬렉션·추천서·추천 피드 | E4-01, E4-02, E4-03 계약 | 추천서 보낸·받은 목록, 읽음·반응 | BFF OpenAPI E4 | team-jegl-feature |
+| E5-01 | deliberation-service | 절차 엔진·템플릿 버전·단계·전이·예약 진행 | E1-03 | 진행 중 절차의 템플릿 버전 고정 | `deliberation.procedure.events` | team-jegl-complex-feature |
+| E5-02 | deliberation-service | 참여자·역할·모집, 문서·제출·버전·접근 권한 | E5-01, Q-21 | 본 진행 전 제출, 원본 보존 | — | team-jegl-complex-feature |
+| E5-03 | deliberation-service | 토론·투표·결론·소수 의견, 실행 요청 | E5-02, **E2-02**(schedule commandType), **E3-01**(challenge commandType) | 등록되지 않은 commandType 거부, 실행 상태 추적 | `deliberation.resolution.events` | team-jegl-complex-feature |
+| E5-04 | deliberation-service | AI 참여·요약 | E5-03, Q-20 | AI 의견 구분, 외부 전송 데이터 범위 테스트 | — | team-jegl-complex-feature |
+| E5-05 | web-bff / platform-web | 숙의 목록·진행·문서 제출·투표 화면 | E5-02, E5-03 계약 | 역할별 화면 권한 | BFF OpenAPI E5 | team-jegl-feature |
+| E6-01 | asset-service | 저장소 + Item·Inventory·Wallet·Reservation·Ledger | T-A, T-D | 중복 지급·결제·판매, 복제, 음수 잔액 방지 동시성 테스트 | asset API, `asset.transaction.events` | team-jegl-complex-feature |
+| E6-02 | reward-service / asset-service | 포인트 이관 C0~C6(쓰기 중지 전환) | E6-01, E3-04, MIGRATION_PLAN 3.8 미해결 항목 결정. 운영 실행 시에만 Q-17 | MIGRATION_PLAN 3.6 리허설 전 항목 통과, C4 대사 0건, 3.5-B·C 통과 | 호환 조회·차감 API | team-jegl-complex-feature |
+| E6-03 | commerce-service | 저장소 + Shop·Order·Gift·Exchange·Transfer | E6-02 C6 완료 | 예약→확정 원자성, 실패 시 해제 | `commerce.transaction.events` | team-jegl-complex-feature |
+| E6-04 | web-bff / platform-web | 인벤토리·지갑·상점 화면 | E6-01, E6-03 계약 | 잔액·이력·구매 흐름 E2E | BFF OpenAPI E6 | team-jegl-feature |
+| E7-00 | auth-service | 역할 부여·roles claim, MODERATOR MFA | D-B16, Q-13 | 역할 변경 시 세션 폐기 | roles claim | team-jegl-feature |
+| E7-01 | moderation-service | 저장소 + 신고·조사·사건·증거 보존 | E7-00, Q-14 | 신고 횟수만으로 제재 안 함 | `moderation.report.events` | team-jegl-complex-feature |
+| E7-02 | deliberation / moderation | 재판 템플릿 필수 정책, 소명, 평결, 항소 | E5-03, E7-01, Q-19 | 일반 사용자가 필수 정책 제거 불가 | `moderation.sanction.events` | team-jegl-complex-feature |
+| E7-03 | 각 소유 서비스 | 제재 집행 | E7-01 | 소유 서비스별 집행·해제 | — | team-jegl-feature × 서비스 |
+| E7-04 | web-bff / platform-web | 신고·사건·재판·제재 관리 화면 | E7-01, E7-02 계약, E7-00 | 운영자 MFA·권한별 화면 | BFF OpenAPI E7 | team-jegl-feature |
+| E8-01 | commerce-service | Marketplace·Auction·Bid·연장·Price History | E6-03, Q-23 | 마감 경합, 연장 정책 | `commerce.auction.events` | team-jegl-complex-feature |
+| E8-02 | deliberation-service | 공동체 거버넌스·고급 템플릿 | E5-03 | 일반 권한으로 제재·강제 이전 불가 | — | team-jegl-feature |
+| E8-03 | recommendation-service | 고급 추천 | E4-03, 데이터 축적 | 오프라인 평가 지표 | — | team-jegl-feature |
+| E8-04 | web-bff / platform-web | 거래 시장·경매장·시세·거버넌스 화면 | E8-01, E8-02 계약 | 입찰·마감 표시 E2E | BFF OpenAPI E8 | team-jegl-feature |
+| E9-01 | 전체 | 통합 E2E·성능·보안·장애 복구·OCI 자원 검증 | E1~E8 | 핵심 흐름, 실측 자원표 갱신 | — | team-jegl-qa |
+| E9-02 | notification-service | Discord·카카오톡 연동 | Q-22 | 공식 API, 수신 동의 | — | team-jegl-feature |
+| E9-03 | ai-team (계약) | Project-C 연동 계약 | T-A | ResourceRef namespace `project-c` | Project-C 계약 | team-jegl-complex-feature |
+| OPS-01 | infrastructure | Nginx·HTTPS·Secret·모니터링·백업 복구 검증·자원 상한 | T-D | 포트 차단, 자원 실측 | — | team-jegl-devops |
+
+**v1·v2 병행 발행 기준(E3-01).** 같은 개인 완료에 대해 v1과 v2가 함께 나가는 기간에도 reward 지급과 notification 알림은 각각 한 번만 일어나야 한다. 이를 위해 두 이벤트에 같은 `completionId`를 둔다. 소비자는 type이 아닌 비즈니스 키(`completionId`·보상 종류, 알림은 카테고리·`completionId`)로 중복을 막는다. 다음 경우를 테스트한다.
+- v1만 아는 소비자
+- v2만 아는 소비자
+- 두 type을 모두 구독한 소비자
+
+## 5. 담당 에이전트와 병렬 실행 계획
+
+배정 원칙은 `policies/global-instructions.md`를 따른다.
+- 백엔드 구현: Codex(1순위)
+- 설계와 리뷰: Claude
+- 프론트엔드: Antigravity(ggyaal 계정)
+
+구현과 리뷰는 같은 AI에게 맡기지 않는다. 동시 실행은 3개다. `docs/autonomous-operations.md`에 따르면 PR 대기 작업도 슬롯을 차지한다.
+
+### Wave 0 — 진행 중 작업 마무리 (중단·폐기하지 않음)
+
+| 작업 | 리뷰 담당 | 완료 조건 |
+|---|---|---|
+| user-service PR #4 (이미지 API) | 구현 runner와 다른 AI | HEAD `95d55b6` CI success, 독립 리뷰 approve, 사용자 병합 카드 |
+| notification-service PR #4 (SSE 상한) | 위와 같음 | 최신 HEAD CI success, 독립 리뷰, 병합 카드 |
+| challenge-service PR #2 (form filter) | 위와 같음 | CI success, 독립 리뷰, 병합 카드 |
+| ai-team T-0 (계약 초안 이관) | Codex | Wave 0와 함께 처리. 작은 문서 이관이므로 슬롯이 비는 즉시 실행 |
+
+### Wave 1 — 첫 번째 병렬 개발 묶음 (동시 3개)
+
+선정 기준은 다음 세 가지다.
+- 저장소가 이미 있다.
+- 입력 계약이 4.1에 고정돼 있다.
+- 사용자 결정 대기가 없다.
+
+T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
+
+**선행 관계 (병렬 작성과 최종 검증을 구분)**
+
+| 작업 | 착수 조건 | 최종 검증·병합 조건 |
+|---|---|---|
+| T-A | T-0 병합 | 단독 |
+| T-B | T-0 병합 | 단독 |
+| T-C | T-0 병합. T-A와 동시에 작성한다. ResourceRef·PrincipalRef는 4.1의 `v0` 스키마를 그대로 복사해 쓴다 | **T-A 병합 후** T-A 1.0.0 스키마로 다시 검증하고 PASS해야 승인한다. 둘이 다르면 T-C가 T-A에 맞춘다 |
+
+**T-A · platform-common 공통 계약 산출물** — 구현 Codex, 리뷰 Claude
+- 범위: 새 모듈 `common-contracts`(리소스 전용). JSON Schema 2020-12로 다음을 정의하고, valid·invalid 예시와 검증 테스트를 함께 둔다.
+  - CloudEvent 봉투: T-0의 `platform-common/schemas/cloudevent-envelope.schema.json`과 기존 `common-kafka/src/test/resources/contracts/` 봉투를 통합한다.
+  - Problem Details
+  - PrincipalRef, ParticipationScope, ResourceRef: 4.1의 `v0`
+- Acceptance Criteria:
+  1. 다섯 스키마마다 valid 예시 2개 이상, invalid 예시 2개 이상이 있다. `./gradlew build`에서 networknt 검증기(이미 Version Catalog에 있음)로 통과와 거부를 검증한다.
+  2. ResourceRef가 새 namespace·type 값(예: `project-c`/`creature`)을 스키마 변경 없이 받는다는 테스트가 있다.
+  3. Kotlin 도메인 타입, Entity, 서비스별 DTO를 추가하지 않는다(v3 §7).
+  4. 기존 모듈 API와 테스트는 바뀌지 않고 Foundation CI가 success다.
+  5. 각 스키마 `$id`에 버전 `1.0.0`을 포함하고, README에 소비 방법을 적는다. GitHub Packages 실제 배포는 권한과 자격 증명이 확인된 경우에만 한다. 확인되지 않으면 미실행으로 보고한다.
+
+**T-B · reward-service 결과 이벤트 발행** — 구현 Codex, 리뷰 Claude
+- 범위:
+  - 지급과 같은 트랜잭션에서 Outbox를 기록하고 Polling Relay로 발행한다.
+    - `reward.experience.events`: `reward.experience.granted.v1`
+    - `reward.level.events`: `reward.level.increased.v1`
+  - 스키마는 T-0의 `reward-service/events/`를 `contracts/events/`로 복사해 쓴다.
+  - POINT 이벤트(`reward.point.credited.v1`)는 만들지 않는다.
+- Acceptance Criteria:
+  1. 원장 반영이 롤백되면 Outbox 행도 남지 않음을 통합 테스트로 보인다.
+  2. 재발행해도 같은 CloudEvent `id`를 유지한다. `partitionkey`는 사용자 ID, `causationid`는 원인 완료 이벤트의 id다. `correlationid`를 그대로 전달한다.
+  3. 발행 이벤트가 T-0 스키마를 통과한다. notification-service `f8da7ad`의 `WebNotificationEvents.kt` 검증 규칙도 통과한다(`source=/reward-service`, `dataschema` URN, `subject=user-level/<userId>`). 픽스처 `level-increased.json`과 같은 형태다.
+  4. 다단계 레벨 상승은 이벤트 1건(previousLevel→newLevel)으로 낸다. 레벨 정책이 설정되지 않았으면 레벨 이벤트를 내지 않는다.
+  5. Flyway는 V4 추가만 하고 V1~V3는 그대로 둔다. Reward CI가 success다.
+
+**T-C · E1 계약 초안 (user 확장, social, content)** — 작성 Claude(Architect), 리뷰 Codex
+- 범위:
+  - T-0 형식을 따른다(OpenAPI 3.1 자체 완결, 이벤트 스키마와 예시, `x-pending-decision`).
+  - 대상: user-service 확장, social-service(Relationship·Group·Invitation 최소 범위), content-service(Catalog·Category·Tag·Search·등록 검수).
+  - 산출 위치는 ai-team `contracts/common-platform/e1-v0.1.0/`이다. 저장소가 생기면 각 저장소 `contracts/`로 옮긴다.
+- Acceptance Criteria:
+  1. T-0의 `tools/validate-contracts.mjs`로 검증해 PASS, FAIL 0이다. 실행 출력을 첨부한다. 최종 검증은 T-A 1.0.0 스키마를 기준으로 한다.
+  2. 기존 user API·이벤트에 비호환 변경이 없다.
+  3. 확정된 Q-04(공개 범위)와 Q-05(닉네임 규칙)는 값을 계약에 반영한다. 미확정인 Q-07, Q-08, Q-09는 값을 두지 않고 구조만 예약한 뒤 목록화한다.
+  4. 추천과 초대를 구분하고, 그룹 명의 행위의 실제 실행자 필드를 둔다(v3 §6.3).
+  5. 리뷰어가 v3 §6.2~§6.4 항목별 대응표를 확인한다.
+
+### Wave 2 이후 (슬롯이 비는 순서)
+
+| 순서 | 작업 | 구현 / 리뷰 | 비고 |
+|---|---|---|---|
+| 1 | T-D infrastructure 프로비저닝 | Codex / Claude | 계약 불필요 |
+| 2 | T-E user 프로필 이벤트·레벨 조회 모델 | Codex / Claude | T-B 병합 후 |
+| 3 | T-H 진행 자동화 E 단계 지원 | Codex / Claude | ai-team |
+| 4 | E1-01, E1-02, E1-04 | Codex / Claude | T-C 승인 + social·content 저장소 생성(Q-02 확정) 후 동시 3개 |
+| 5 | T-G, E1-06 | Antigravity / Claude | E1과 함께 platform-web 생성(Q-03 확정) 후 백엔드와 병행 |
+
+BFF·FE 병행 트랙은 E1-06, E2-05, E3-05, E4-04, E5-05, E6-04, E7-04, E8-04다. 각 작업은 해당 Phase 백엔드 계약이 승인되면 Mock으로 시작한다. 실서비스 E2E는 백엔드 병합 뒤에 한다(v3 §11, §13 규칙 7).
+
+Expansion Phase 사이에서도 선행이 충족된 작업은 다음 Phase 것이라도 빈 슬롯에 당겨 쓴다. 같은 저장소의 작업은 디렉터리가 겹치지 않을 때만 병렬로 돌린다.
+
+### 작업 의존성 그래프
+
+실선은 필수 선행이다. 점선은 "작성은 병행하고 최종 검증만 선행"이다. 이 그래프는 4.2 표의 "선행 (필수)" 열과 같다. 사용자 결정(Q) 선행은 표에만 적었다.
+
+```mermaid
+flowchart LR
+  W0[Wave 0 진행 중 PR 3건] --> TA & TB & TC
+  T0[T-0 계약 초안 이관] --> TA & TB & TC
+  TA[T-A 공통 계약] -.최종 검증.-> TC
+  TA --> E102 & E104 & E601 & E402
+  TB[T-B reward 이벤트] --> TE[T-E user 조회 모델] & E304[E3-04 badge·grant]
+  TC[T-C E1 계약]:::gate --> E101[E1-01 user 확장] & E102[E1-02 social] & E104[E1-04 content]
+  TD[T-D 프로비저닝] --> E102 & E104 & E601 & OPS[OPS-01]
+  E102 --> E103[E1-03 group]
+  E103 --> E202[E2-02 schedule] & E301[E3-01 challenge scope] & E501[E5-01 deliberation] & E402[E4-02 letters]
+  E104 --> E105[E1-05] & E201[E2-01 activity] & E401[E4-01 preference]
+  E201 --> E302[E3-02 activity 진행] & E204[E2-04]
+  E401 & E201 & E102 --> E403[E4-03 recommendation]
+  E301 --> E303[E3-03 competition]
+  E202 --> E203[E2-03 notification 예약]
+  E501 --> E502[E5-02] --> E503[E5-03 결론·실행]
+  E202 & E301 --> E503
+  E503 --> E504[E5-04 AI] & E702 & E802[E8-02 거버넌스]
+  E601[E6-01 asset] --> E602[E6-02 포인트 이관]:::gate --> E603[E6-03 commerce] --> E801[E8-01 auction]
+  E304 --> E602
+  E700[E7-00 역할·MFA] --> E701[E7-01 moderation] --> E702[E7-02 trial] & E703[E7-03 집행]
+  E403 --> E803[E8-03]
+  TG[T-G platform-web] --> E106[E1-06] & E205[E2-05] & E305[E3-05]
+  E101 & E102 & E103 & E104 --> E106
+  E202 --> E205
+  E301 & E303 --> E305
+  E401 & E402 & E403 --> E404[E4-04 FE]
+  E502 & E503 --> E505[E5-05 FE]
+  E601 & E603 --> E604[E6-04 FE]
+  E701 & E702 & E700 --> E704[E7-04 FE]
+  E801 & E802 --> E804[E8-04 FE]
+  E106 & E205 & E305 & E404 & E505 & E604 & E704 & E804 & E803 & E504 & E703 & E203 & E302 & E105 & E204 --> E9[E9 통합]:::gate --> P14[Phase 14 Production]:::gate
+  classDef gate fill:#fde68a,stroke:#b45309
+```

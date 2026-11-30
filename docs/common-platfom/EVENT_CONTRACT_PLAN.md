@@ -1,0 +1,132 @@
+# Event & API Contract Plan — v3.0
+
+v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"을 다룬다. 이벤트 기술 규칙(CloudEvents, Outbox, Inbox, 파티션 키 등)은 [DEVELOPMENT_STANDARDS](DEVELOPMENT_STANDARDS.md#kafka)를 그대로 따른다. 이벤트 봉투와 기존 스키마 초안은 계약 초안 v0.1.0-draft에 있다(`.ai/cezar/artifacts/c5a31a0c-…/contracts/`, Git 미추적, 리뷰 전).
+
+원칙: **기존 Topic, 이벤트 type, API 경로, Flyway 마이그레이션은 바꾸거나 지우지 않는다.** 바꿔야 하는 경우 새 이름이나 새 버전을 추가하고, 소비자가 옮겨 간 뒤 사용자 승인을 받아 폐기한다.
+
+## 1. 현재 Topic 목록 (코드 기준)
+
+| Topic | 생산자 (코드) | 이벤트 type (코드) | 소비자 (코드) | DLT (코드) |
+|---|---|---|---|---|
+| `auth.account.events` | auth-service | `auth.account.activated.v1` | user-service | user: `USER_PROFILE_DEAD_LETTER_TOPIC` 환경 변수 |
+| `challenge.participation.events` | challenge-service | `challenge.participation.completed.v1` | reward-service, notification-service(`.web` 그룹) | reward: `challenge.participation.events.reward-service.dlt`, notification: 환경 변수 |
+| `reward.level.events` | **없음** | (`reward.level.increased.v1` 소비만 구현) | notification-service | 위와 같음 |
+| `badge.award.events` | **없음** | (`badge.award.granted.v1` 소비만 구현) | notification-service | 위와 같음 |
+| 내부 발송 Topic | notification-service | `{"deliveryId"}` 내부 메시지 | notification-service | `NOTIFICATION_DLT_TOPIC` |
+
+계약 초안에만 있고 코드에 없는 Topic은 `user.profile.events`, `reward.experience.events`, `reward.point.events`, `notification.delivery.events`다. 어느 것도 운영에 배포된 적이 없다. Production 배포 이력은 없다(Phase 14 미착수, OCI 배포 증거 없음).
+
+## 2. v3 Topic 후보와 기존 Topic의 대응
+
+| v3 후보 | 결정 제안 | 이유 |
+|---|---|---|
+| `auth.account.events` | **유지**(기존과 같음) | — |
+| `user.profile.events` | **유지**(초안과 같음) | — |
+| `social.relationship.events`, `social.group.events`, `social.recommendation.events` | 채택(신규) | — |
+| `content.catalog.events`, `content.preference.events` | 채택(신규) | — |
+| `activity.record.events` | 채택(신규) | — |
+| `challenge.participation.events` | **유지**(기존과 같음) | — |
+| `challenge.competition.events` | 채택(신규) | — |
+| `schedule.events` | 채택(신규). `<domain>.<aggregate>.events` 규칙의 예외로 기록 | v3 원문 이름을 존중 |
+| `deliberation.procedure.events`, `deliberation.resolution.events` | 채택(신규) | — |
+| `moderation.report.events`, `moderation.sanction.events` | 채택(신규) | — |
+| `asset.transaction.events` | 채택(신규) | POINT 변동은 여기로 옮긴다 |
+| `commerce.transaction.events`, `commerce.auction.events` | 채택(신규) | — |
+| `reward.grant.events` | 채택(신규). reward → asset 지급 전달 | 사용자 결정 "지급은 Kafka 이벤트" |
+| `notification.events` | 보류. 초안의 `notification.delivery.events`를 유지하자고 제안 | 기존 이름을 함부로 바꾸지 않는다(v3 §9). 필수 소비자가 없어 급하지 않다(D-V3-04) |
+| (v3 목록에 없음) `reward.level.events`, `reward.experience.events` | **유지** | notification이 이미 `reward.level.events`를 소비한다 |
+| (v3 목록에 없음) `badge.award.events` | **유지**. 배포 주체는 reward-service(Badge 모듈)로 바뀌지만 **봉투 식별자는 그대로 둔다**: `source=/badge-service`, `dataschema=urn:team-jegl:contracts:badge-service:event:badge.award.granted.v1`, `subject=award/<awardId>` | notification-service `f8da7ad`의 `WebNotificationEvents.kt`가 `source`와 `dataschema`를 서비스 이름(`badge-service`)과 완전히 일치하는지 검사하고, 다르면 `INVALID_EVENT`로 거부한다. CloudEvents의 `source`는 배포 단위가 아니라 이벤트의 발생 맥락이므로, Badge 모듈의 논리 이름을 유지해도 된다(4.1-4) |
+| (v3 목록에 없음) `reward.point.events` | 생산하지 않고 계약에서 폐기 | 한 번도 발행된 적이 없다. POINT는 asset 소유다 |
+
+## 3. 필수 정책 구현 방식 (v3 §9)
+
+| 정책 | 현재 구현 | 목표 |
+|---|---|---|
+| Transactional Outbox | 서비스별 자체 구현: auth `activation_outbox`, challenge `completion_outbox`, notification `email_request` | 신규 서비스는 공통 테이블 형태(`outbox_event`: id, topic, key, payload, created_at, published_at)를 쓴다. platform-common의 선택형 구현은 T-A 이후 검토 |
+| Inbox | user `profile_inbox`, reward `reward_inbox`, notification `delivery_inbox`·`web_notification.event_id UNIQUE`, challenge `progress_inbox` | 소비자마다 `event_id` Unique. 상태 변경과 같은 트랜잭션에 둔다 |
+| Idempotency | HTTP `Idempotency-Key`(reward 차감, notification 이메일, challenge 요청). 이벤트는 비즈니스 키 Unique | 자산·거래·지급은 비즈니스 멱등 키를 필수로 한다(MIGRATION_PLAN 3장 키 규칙) |
+| Event Versioning | type 접미사 `.vN` | 비호환 변경은 새 버전을 병행 발행한다(4장) |
+| Retry | Spring Kafka 재시도(common-kafka 설정, reward 1초 × 2회, notification 지수 백오프) | 서비스별로 설정하고 비멱등 처리는 재시도하지 않는다 |
+| Dead Letter Queue | 소비자별 DLT(`<topic>.<consumer>.dlt`, reward 구현) | 구현 방식을 표준으로 제안(D-V3-05, 초안 D-C16 대체) |
+| Correlation ID / Causation ID | 봉투 초안에 `correlationid`(권장)와 `causationid`(조건부 필수) 정의 | 모든 신규 이벤트에 `correlationid` 필수. 다른 이벤트나 실행 요청이 원인이면 `causationid` 필수 |
+| Audit Trail | 없음(GAP-23) | 서비스별 `audit_log`(actor PrincipalRef, action, target ResourceRef, correlationid, 시각) + 운영자 행위·제재·자산 이동 전부 기록 |
+| 분산 작업 상태 추적 | 없음 | deliberation Execution 상태(Pending~Failed)와 commerce Settlement를 Saga 상태 테이블로 관리한다. 실패하면 보상 요청 이벤트를 보낸다 |
+
+## 4. 호환성 규칙과 기존 계약 변경 계획
+
+### 4.1 이벤트
+
+1. 기존 v1 type의 필수 필드는 지우거나 의미를 바꾸지 않는다. 선택 필드 추가는 허용한다. 소비자는 모르는 필드와 enum 값을 허용한다(초안 규칙).
+2. `challenge.participation.completed.v1`은 `userId`를 필수로 갖는다. 그룹·전체 참여(PrincipalRef가 GROUP)를 표현하려면 `challenge.participation.completed.v2`(participant: PrincipalRef, contributions[])를 추가한다. 개인 참여는 v1과 v2를 함께 발행한다. reward와 notification이 v2로 옮겨 간 뒤 v1 중단을 따로 승인받는다. 병행 기간에도 같은 완료에 대한 지급과 알림은 한 번만 일어나야 한다. 이를 위해 소비자는 type이 아닌 `completionId` 기반 비즈니스 키로 중복을 막는다. 테스트 기준은 [ROADMAP 4.2](ROADMAP.md#42-작업-표)의 E3-01에 있다.
+3. 보상 스냅샷의 `rewards[].kind`에 `ITEM`을 추가하는 것은 enum 확장이다. 현재 reward 소비자는 모르는 보상 종류를 건너뛰도록 구현돼 있어 v1을 유지할 수 있다(reward README).
+4. **배지 이벤트 봉투 호환(E3-04 선행 조건).** reward-service의 Badge 모듈은 `badge.award.granted.v1`을 기존 봉투 식별자 그대로 발행한다. 값은 `source=/badge-service`, `dataschema=urn:team-jegl:contracts:badge-service:event:badge.award.granted.v1`, `type`·`subject`·`partitionkey` 규칙 모두 계약 초안과 같다. 계약 초안의 `badge-service/events/`는 reward-service 저장소 `contracts/events/`로 옮기되 스키마 `$id`와 `const` 값은 바꾸지 않는다. 다음 계약 테스트를 둔다.
+   - (a) reward 생산자 테스트: 발행 이벤트가 초안 스키마를 통과한다. 또 notification `WebNotificationEvents`와 같은 속성 검사(`source`, `dataschema`, `subject`, `partitionkey`, Kafka key, Topic)를 통과한다.
+   - (b) notification 소비자 회귀 테스트: reward가 만든 예시 픽스처를 notification 테스트에 추가해 `BADGE_AWARDED` 알림 1건이 생성된다.
+   - (c) 음성 테스트: `source=/reward-service`로 바꾼 예시는 현재 소비자가 거부함을 기록한다. 실수로 식별자를 바꾸면 이 테스트가 잡는다.
+   - 나중에 `source`를 `/reward-service`로 바꾸려면 순서를 지킨다. ① notification이 두 값을 모두 받도록 바꿔 먼저 배포하고 양쪽 봉투 테스트를 통과시킨다. ② 그 뒤 생산자를 바꾼다. ③ 옛 값 수용 제거는 별도 승인으로 한다. 이 변경은 v3 범위에서 필요하지 않으므로 계획에 넣지 않는다.
+
+### 4.2 API
+
+| 대상 | 계획 |
+|---|---|
+| 기존 `/api/v1/*` 경로 | 전부 유지. 기능 추가는 새 경로나 선택 필드로 한다 |
+| reward `GET /api/v1/rewards/me`의 `pointBalance` | 쓰기 중지 상태(C5, MIGRATION_PLAN 3.3)에서 asset 기반 호환 조회로 바꾼다. 응답 스키마와 필드 이름은 그대로 둔다. 이후 deprecated로 표시하고, 제거는 소비자 확인과 사용자 승인 뒤에 한다. 현재 이 API를 부르는 서비스는 없다(web-bff는 user-service만 호출). 그래도 계약은 유지한다 |
+| reward `GET /api/v1/point-ledger-entries`(cursor·limit 페이지), `POST /api/v1/point-debits` | 원장 조회는 C5에서 asset 호환 조회로 바꾼다. 기존 응답 형식, 정렬, 커서를 유지한다(asset `sequence` 이어 붙이기, MIGRATION_PLAN 3.4). 차감은 **C6(asset 쓰기 개시)와 같은 시점에** asset 지갑 차감으로 넘긴다. 쓰기 중지(`FROZEN`) 동안에는 503 `POINT_MIGRATION_IN_PROGRESS`를 돌려준다. 멱등 키는 소비되지 않는다. 기존 의미(UUID v7 `Idempotency-Key`, 처리 중 409, 같은 요청 재호출 시 기존 항목, 입력 변경 422, 롤백된 키 재시도 가능)를 유지하며, 검증은 MIGRATION_PLAN 3.5-C로 한다. 새 허용 클라이언트는 등록하지 않는다. deprecated를 거쳐 승인 후 제거한다 |
+| user `GET /api/v1/profiles/me` | 유지. 타인 조회는 `GET /api/v1/profiles/{userId}`, 검색은 `GET /api/v1/profiles?query=`로 추가한다. 공개 범위 필터를 적용한다 |
+| 비호환 변경 | `/api/v2/…`를 병행 운영한 뒤 v1 폐기를 승인받는다 |
+| 서비스 전용 API | 초안 D-C07의 제안(scope로 구분, Nginx 외부 차단)을 유지한다 |
+
+### 4.3 공통 참조 모델 (v3 §7) 스키마 초안
+
+platform-common 계약 산출물로 배포한다(T-A). Enum이 아닌 패턴으로 확장성을 보장한다.
+
+```json
+{
+  "PrincipalRef": {"type": "object", "required": ["type", "id"], "additionalProperties": false,
+    "properties": {"type": {"enum": ["USER", "GROUP", "SYSTEM"]}, "id": {"type": "string", "format": "uuid"}}},
+  "ParticipationScope": {"enum": ["INDIVIDUAL", "GROUP", "GLOBAL"]},
+  "ResourceRef": {"type": "object", "required": ["namespace", "type", "id"], "additionalProperties": false,
+    "properties": {
+      "namespace": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$"},
+      "type": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$"},
+      "id": {"type": "string", "minLength": 1, "maxLength": 128}}}
+}
+```
+
+- `namespace` 예시: `platform`(공통 플랫폼 서비스), `project-c`(외부 프로젝트). `type` 예시: `content`, `group`, `challenge`, `competition`, `schedule`, `collection`, `procedure`, `item`. 새 프로젝트나 리소스 종류가 생겨도 스키마를 바꾸지 않는다.
+- `id`를 UUID로 제한하지 않는 이유는 외부 프로젝트 식별자를 받기 위해서다. 공통 플랫폼 리소스는 UUID v7을 쓴다.
+- 존재 여부, 접근 권한, 실행 가능 여부는 소유 도메인이 검증한다(v3 §7).
+- PrincipalRef의 type은 v3가 USER·GROUP·SYSTEM으로 고정했으므로 enum으로 둔다.
+
+## 5. 신규 Topic의 초기 이벤트 type (계약 작성 대상)
+
+이름은 후보다. 각 Phase의 계약 작업(C-1 등)에서 스키마와 예시를 함께 확정한다.
+
+| Topic | 초기 type | Phase |
+|---|---|---|
+| `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | E1 |
+| `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | E1 |
+| `social.group.events` | `social.group.created.v1`, `social.group.member-joined.v1`, `social.group.member-left.v1`, `social.group.role-changed.v1` | E1 |
+| `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | E1 |
+| `activity.record.events` | `activity.record.created.v1`, `activity.record.verified.v1`, `activity.record.corrected.v1` | E2 |
+| `schedule.events` | `schedule.entry.created.v1`, `schedule.entry.changed.v1`, `schedule.attendance.changed.v1`, `schedule.reminder.due.v1` | E2 |
+| `challenge.competition.events` | `challenge.competition.started.v1`, `challenge.competition.finished.v1` | E3 |
+| `reward.grant.events` | `reward.grant.issued.v1` (kind EXPERIENCE·POINT·BADGE·ITEM, grantId, recipient PrincipalRef, source ResourceRef) | E3(XP·배지), E6(POINT·ITEM) |
+| `content.preference.events` | `content.rating.changed.v1`, `content.ranking.changed.v1`, `content.collection.changed.v1` | E4 |
+| `social.recommendation.events` | `social.letter.sent.v1`, `social.letter.read.v1`, `social.letter.reacted.v1` | E4 |
+| `deliberation.procedure.events` | `deliberation.procedure.opened.v1`, `…stage-changed.v1`, `…closed.v1` | E5 |
+| `deliberation.resolution.events` | `deliberation.resolution.finalized.v1`, `deliberation.execution.requested.v1` | E5 |
+| `asset.transaction.events` | `asset.wallet.credited.v1`, `asset.wallet.debited.v1`, `asset.item.granted.v1`, `asset.transfer.completed.v1`, `asset.reservation.changed.v1` | E6 |
+| `commerce.transaction.events` | `commerce.order.completed.v1`, `commerce.trade.settled.v1`, `commerce.gift.sent.v1` | E6 |
+| `moderation.report.events` | `moderation.report.received.v1`, `moderation.case.opened.v1` | E7 |
+| `moderation.sanction.events` | `moderation.sanction.decided.v1`, `moderation.sanction.lifted.v1` | E7 |
+| `commerce.auction.events` | `commerce.auction.opened.v1`, `commerce.bid.placed.v1`, `commerce.auction.closed.v1` | E8 |
+
+## 6. 실행 요청 (Deliberation Execution) 패턴
+
+v3 §6.9는 승인된 명령과 실행 핸들러만 쓰도록 요구한다. 다음과 같이 제안한다(D-V3-03).
+
+1. `deliberation.execution.requested.v1`에는 `commandType`, `target`(ResourceRef), `parameters`, `resolutionId`, `executionId`를 담는다. `commandType`은 대상 서비스가 계약으로 공개한 목록에 있는 값만 허용한다. 예시는 `schedule.create-entry`, `challenge.create`, `challenge.request-change`, `social.request-rule-change`, `asset.review-item-proposal`, `moderation.review-verdict`, `commerce.request-restoration`이다.
+2. 템플릿에는 commandType 키만 들어간다. URL과 코드는 넣을 수 없다. 템플릿 검증기가 등록되지 않은 키를 거부한다.
+3. 대상 서비스는 권한과 유효성을 스스로 검증한다. 결과는 자기 Topic에 `…execution-accepted/rejected` 이벤트로 보낸다. deliberation은 이를 소비해 Execution 상태를 갱신한다.
+4. 플랫폼 제재와 강제 자산 이전 commandType은 moderation만 발행할 수 있다. 일반 거버넌스 절차는 이를 요청할 수 없다(v3 §6.9 Governance).
