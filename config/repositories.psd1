@@ -12,7 +12,6 @@
         'user-service'         = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'reward-service'       = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'challenge-service'    = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
-        'badge-service'        = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'notification-service' = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'web-bff'              = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'platform-web'         = @{ Role = 'frontend'; Login = 'ggyaal'; Runner = 'antigravity'; Create = $true }
