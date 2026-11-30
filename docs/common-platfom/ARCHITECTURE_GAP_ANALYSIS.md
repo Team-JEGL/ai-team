@@ -38,7 +38,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | PR | HEAD | 내용 | CI | 리뷰 | v3 처리 |
 |---|---|---|---|---|---|
 | user-service #4 | `95d55b6` | 프로필 이미지 업로드·조회 API. 5 MiB, JPEG·PNG·WebP, JPEG는 첫 EOI까지만 저장(`ProfileImages.kt`의 `copyOf(length)`), V2 `image_id` | Build/test/quality, Secret scan 모두 success | 없음(reviewDecision 빈 값) | 유지. 사용자 결정(5MB, 3형식, JPEG 꼬리 잘라내기)과 일치. 독립 리뷰 후 병합 카드 |
-| notification-service #4 | `838a295` | SSE 인스턴스당 연결 상한(기본 100), 429, 재연결 커서 계약 문서화 | 조회 시 Build/test/quality 진행 중, Secret scan success | 없음 | 유지. CI 완료 후 독립 리뷰 |
+| notification-service #4 | `838a295` | SSE 인스턴스당 연결 상한(기본 100), 429, 재연결 커서 계약 문서화 | 최초 조회 시 Build/test/quality 진행 중. 독립 리뷰(02eb37d 기준) 시점에는 success로 확인됨 | 없음 | 유지. CI 완료 후 독립 리뷰 |
 | challenge-service #2 | `f316a17` | 사용하지 않는 MVC FormContentFilter 비활성화(보안) | 모두 success | 없음 | 유지. 독립 리뷰 후 병합 카드 |
 
 닫힌 PR 2건(auth-service #7, reward-service #3)은 각각 #8, #4로 대체돼 병합됐다. 그 밖의 원격 `cez/*` 브랜치는 병합된 PR의 브랜치다. infrastructure의 `review/pr1*`, platform-common의 `pr/1`은 로컬 참조 브랜치다.

@@ -205,7 +205,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
-`badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. `config/repositories.psd1`에는 아직 `Create = $true`로 남아 있으므로 카탈로그 정리를 결정 항목 Q-01로 올렸다([DECISIONS](DECISIONS.md)).
+`badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. `config/repositories.psd1`에는 아직 `Create = $true`로 남아 있다. 그래서 카탈로그 항목 정리를 확인 항목 Q-01로 올렸다([DECISIONS](DECISIONS.md)).
 
 로컬 경로와 계정은 [ARCHITECTURE_GAP_ANALYSIS 7장](ARCHITECTURE_GAP_ANALYSIS.md#7-작업-경로와-계정-매핑)을 따른다. 현행 경로는 `C:\AI\projects\<repository>`다. 백엔드·인프라·ai-team은 42jeelee, 프론트엔드(platform-web)는 ggyaal이며 에이전트와 GitHub 신원은 별개다.
 
@@ -229,7 +229,7 @@ PostgreSQL 단일 인스턴스에 서비스별 DB와 접근 계정을 분리한�
 
 ## 5. 서비스 의존성 그래프
 
-실선은 동기 REST, 점선은 Kafka 이벤트 소비다. 화살표는 "호출하거나 구독하는 쪽 → 대상" 방향이다. 모든 도메인 서비스는 auth-service의 JWKS로 토큰을 검증하므로 auth 의존은 그리지 않았다.
+실선은 동기 REST이며 화살표는 "호출하는 쪽 → 호출받는 서비스" 방향이다. 점선은 Kafka 이벤트이며 화살표는 "발행 서비스 → 구독 서비스", 즉 이벤트가 흐르는 방향이다. 점선의 라벨은 이벤트 종류다. 모든 도메인 서비스는 auth-service의 JWKS로 토큰을 검증하므로 auth 의존은 그리지 않았다.
 
 ```mermaid
 flowchart TB
@@ -269,7 +269,7 @@ flowchart TB
 | moderation-service 신설 | 신고·조사·제재 결정은 플랫폼 전역 권한이 필요하다. 일반 거버넌스 권한과 분리한다 |
 | asset-service 신설 (Item·Inventory·Wallet 단일 서비스) | 포인트와 아이템 교환을 하나의 ACID 트랜잭션으로 처리해야 한다(트랜잭션 일관성, v3 §6.11) |
 | commerce-service 신설 | 주문·입찰·정산 상태는 자산 이동과 수명이 다르다. 최종 이동은 asset 트랜잭션에 위임한다 |
-| badge-service 미생성, reward 흡수 | v3 §8이 Badge를 Reward 소유로 정했다. 저장소가 없어 이관 비용이 없다. ADR 028을 대체하며 사용자 확인 항목 Q-01이다 |
+| badge-service 미생성, reward 흡수 | v3 §8이 Badge를 Reward 소유로 정했다. 저장소가 없어 이관 비용이 없다. v3 지시로 확정됐고 ADR 028을 대체한다. 남은 일은 카탈로그 정리(Q-01)뿐이다 |
 | 포인트 원장 reward → asset 이관 | v3 §8이 Point Balance를 Asset 소유로 정했다. 절차는 [MIGRATION_PLAN 3장](MIGRATION_PLAN.md#3-포인트-원장-reward--asset-이관) |
 | AI Gateway 미분리 | v3 §12에 따라 deliberation 내부 모듈(AI Agent)과 공통 인터페이스로 시작한다 |
 

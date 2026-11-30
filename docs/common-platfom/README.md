@@ -92,6 +92,8 @@ Architecture v3.0 적용을 위한 Assessment Task를 우선 생성한다.
 
 Assessment 이후 계약과 의존성이 명확한 작업부터 개발을 시작한다.
 
+Architecture v3.0의 목적은 기존 개발 결과를 보존하면서 확장 가능하고 일관성 있는 공통 플랫폼으로 발전시키는 것이다.
+
 ## v3.0 다음 단계
 
 Expansion Phase 0 결과는 ROADMAP 5장을 따른다. 먼저 진행 중 PR 3건을 마무리하고(Wave 0), 그다음 첫 병렬 묶음 T-A·T-B·T-C를 시작한다. 사용자 결정은 DECISIONS의 P0 항목(Q-01~Q-06)부터 받는다.

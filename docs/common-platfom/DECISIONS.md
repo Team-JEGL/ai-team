@@ -32,7 +32,7 @@
 | 025 | Development 자동 배포 |
 | 026 | Production 사용자 승인 |
 | 027 | 독립 Challenge Service |
-| 028 | 독립 Badge Service — **v3 ADR 041로 대체(확인 Q-01)** |
+| 028 | 독립 Badge Service — **v3 ADR 041로 대체(v3 §8 확정. 카탈로그 정리만 Q-01)** |
 | 029 | 독립 Reward Service |
 | 030 | XP와 게임 재화 독립 — 유지. v3에서는 XP가 reward, 재화가 asset으로 서비스까지 분리됨 |
 | 031 | XP 기반 레벨 |
@@ -54,7 +54,7 @@ v3 지시 원문에 따른 결정이다. 근거 절은 v3 원문 번호다. 원�
 | 038 | Architecture v3.0을 설계 기준으로 채택. 기존 결과물을 보존하고 확장한다 | §1, §14 | — |
 | 039 | 15개 애플리케이션 서비스(web-bff 포함). infrastructure·platform-common·ai-team·프론트 저장소는 별도 | §5 | ARCHITECTURE 3장 |
 | 040 | 서비스 분리 7개 기준과 서비스 내부 모듈 구조 | §4 | ARCHITECTURE 6장 |
-| 041 | Badge·Achievement·Experience·Level은 reward 소유. badge-service를 만들지 않음 | §5, §8 | ADR 028 대체. 저장소가 없어 이관 비용 없음. 사용자 확인 Q-01 |
+| 041 | Badge·Achievement·Experience·Level은 reward 소유. badge-service를 만들지 않음 | §5, §8 | ADR 028 대체. 저장소가 없어 이관 비용 없음. v3로 확정. `config/repositories.psd1` 정리만 Q-01 |
 | 042 | Item·Inventory·Point Balance는 asset 소유. Item·Inventory·Wallet은 단일 서비스·단일 트랜잭션 경계 | §6.11, §8 | reward POINT 원장 이관(MIGRATION_PLAN 3장) |
 | 043 | 토론·재판·거버넌스는 deliberation 단일 엔진 + 템플릿·정책 | §6.9 | — |
 | 044 | 공통 참조 모델 PrincipalRef·ParticipationScope·ResourceRef. 거대한 공통 구현 라이브러리 금지 | §7 | EVENT_CONTRACT_PLAN 4.3 |
@@ -93,7 +93,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 | D-V3-07 | 그룹·전체 참여 완료는 `challenge.participation.completed.v2`를 추가하고, 개인 참여는 v1과 v2를 함께 발행 | v1에 선택 필드 추가(그룹 완료 시 userId 필수 위반) |
 | D-V3-08 | asset 원장 `UNIQUE(origin, origin_key)`와 MIGRATION_PLAN 3.2의 결정적 키 | 이벤트 ID 기반 중복 제거만 |
 | D-V3-09 | 서비스당 DB 연결 풀 상한 5(개발 3), 서비스 수 증가 시 PgBouncer 검토 | 서비스별 기본값 10 |
-| D-V3-10 | `badge.award.events` Topic·type 유지, 생산자만 reward-service | `reward.badge.events`로 이름 변경(소비자 수정 필요) |
+| D-V3-10 | `badge.award.events` Topic·type과 **봉투 식별자(`source=/badge-service`, badge-service `dataschema` URN)를 유지**하고 배포 주체만 reward-service로 바꾼다. 현재 notification 소비자가 이 두 값을 정확히 검사하기 때문이다(EVENT_CONTRACT_PLAN 4.1-4) | `source=/reward-service`로 변경. 이 경우 notification이 두 값을 모두 받도록 먼저 배포하고 양쪽 계약 테스트를 통과시켜야 함 |
 | D-V3-11 | 신규 서비스 계약 위치는 각 저장소 `contracts/{openapi,events}` | 저장소마다 다른 위치(현행 GAP-13) |
 
 ## 사용자 결정이 필요한 정책
@@ -102,7 +102,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 
 | ID | 우선 | 결정할 것 | 권장안 | 막히는 작업 |
 |---|---|---|---|---|
-| Q-01 | P0 | badge-service 폐지와 reward 흡수(ADR 041) 확인. `config/repositories.psd1`의 badge-service 항목 정리 | 확인. 카탈로그 항목은 별도 ai-team PR로 제거. `badge_db`는 삭제하지 않고 보존 | E3-04, 잘못된 자동 생성 위험(R-11) |
+| Q-01 | P0 | `config/repositories.psd1`에 남은 badge-service 항목(`Create = $true`) 정리 확인. Badge의 reward 소유는 v3 §8로 확정됐으므로 다시 묻지 않는다 | 별도 ai-team PR로 카탈로그 항목 제거(설정 변경이므로 승인 후). `badge_db`는 삭제하지 않고 보존 | 잘못된 자동 생성 위험(R-11) |
 | Q-02 | P0 | 신규 9개 서비스 저장소 생성의 승인 범위와 시점 | Phase 착수 때 해당 서비스만 생성(E1: social, content). 비공개, 42jeelee, 카탈로그 등록 PR과 함께 | E1-02, E1-04 이후 전부 |
 | Q-03 | P0 | platform-web 저장소 생성 시점 | E1과 함께 생성(ggyaal, Antigravity) | T-G, 모든 FE 트랙 |
 | Q-04 | P0 | 프로필 공개 범위 (D-B12 확장: 타인 조회·검색·비로그인 노출) | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE 설정. 검색 노출 끄기 지원. 비로그인 노출 없음 | E1-01, social Privacy |
@@ -118,7 +118,7 @@ v3와의 관계는 [ARCHITECTURE_GAP_ANALYSIS 6장](ARCHITECTURE_GAP_ANALYSIS.md
 | Q-14 | P1 | 탈퇴 데이터 보류의 해제 시점 (증거·원본 보존과 충돌) | E7 착수 전에 결정. 그 전까지 신규 서비스는 익명화가 가능한 구조만 갖춤 | E7-01 |
 | Q-15 | P1 | 게시글·댓글 범위 경계 | 일반 게시판은 계속 제외. 숙의 의견·질문·반론과 활동 피드만 포함 | E4·E5 범위 |
 | Q-16 | P1 | 반복 챌린지 초기화 시각·시간대 (D-B09) | Asia/Seoul 00:00 기본, 챌린지별 설정으로 확장 | E3-02 |
-| Q-17 | P1 | 포인트 이관 S6 쓰기 전환 승인과 시점 | E6-01 완료 후, 운영 상점 개방 2주 전 | E6-02, E6-03 |
+| Q-17 | P1 | 포인트 이관 중 **운영 환경 S6 쓰기 전환**의 실행 승인과 시점. S0~S5b와 개발 환경 리허설은 승인 없이 진행한다 | E6-01 완료와 MIGRATION_PLAN 3.5 리허설 통과 후, 운영 상점 개방 2주 전 | 운영 S6, E6-03 |
 | Q-18 | P1 | 그룹 챌린지 보상 분배 기본 정책 | 기여도 비례 개인 지급 + 최소 기여 기준. 그룹 지갑은 후속 | E3-01, E3-04 |
 | Q-19 | P2 | 재판 정책 값(최소 소명 기간, 심사자 선정, 항소 횟수) | 소명 72시간, 무작위 심사자 5인 + 이해관계 배제, 항소 1회 | E7-02 |
 | Q-20 | P2 | 숙의 AI의 외부 모델 사용 여부, 제공자, 월 예산 **[비용]** | E5 초기에는 공통 인터페이스와 요약만. 외부 모델에는 공개 자료만 보내고 비공개 증거·개인정보는 보내지 않음. 월 예산 상한을 먼저 정함 | E5-04 |
@@ -158,4 +158,5 @@ Approval Status:
 |---|---|---|
 | 2026-11-28 | v1.0.0 명세(ADR 001~037) | 통합 명세 |
 | 2026-11-28 | 계약 초안 v0.1.0-draft와 D-B·D-C·P 목록 | 계약 작업 c5a31a0c |
-| 2026-11-30 | v3.0 결정 038~048, ADR 028 대체 제안, D-V3, Q-01~Q-26 | Expansion Phase 0 Assessment |
+| 2026-11-30 | v3.0 결정 038~048, ADR 028 대체, D-V3, Q-01~Q-26 | Expansion Phase 0 Assessment |
+| 2026-11-30 | 독립 리뷰(Codex, 02eb37d) 반영: D-V3-10 봉투 식별자 유지, 포인트 이관 호환 API·워터마크·롤백 조건, Q-01·Q-17 범위 축소 | PR #8 리뷰 |

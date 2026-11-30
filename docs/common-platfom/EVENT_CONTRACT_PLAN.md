@@ -35,7 +35,7 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 | `reward.grant.events` | 채택(신규). reward → asset 지급 전달 | 사용자 결정 "지급은 Kafka 이벤트" |
 | `notification.events` | 보류. 초안의 `notification.delivery.events`를 유지하자고 제안 | 기존 이름을 함부로 바꾸지 않는다(v3 §9). 필수 소비자가 없어 급하지 않다(D-V3-04) |
 | (v3 목록에 없음) `reward.level.events`, `reward.experience.events` | **유지** | notification이 이미 `reward.level.events`를 소비한다 |
-| (v3 목록에 없음) `badge.award.events` | **유지**. 생산자만 reward-service(Badge 모듈)로 바뀜 | notification 소비 코드를 바꾸지 않아도 된다. `source`는 `/reward-service`가 된다 |
+| (v3 목록에 없음) `badge.award.events` | **유지**. 배포 주체는 reward-service(Badge 모듈)로 바뀌지만 **봉투 식별자는 그대로 둔다**: `source=/badge-service`, `dataschema=urn:team-jegl:contracts:badge-service:event:badge.award.granted.v1`, `subject=award/<awardId>` | notification-service `f8da7ad`의 `WebNotificationEvents.kt`가 `source`와 `dataschema`를 서비스 이름(`badge-service`)과 완전히 일치하는지 검사하고, 다르면 `INVALID_EVENT`로 거부한다. CloudEvents의 `source`는 배포 단위가 아니라 이벤트의 발생 맥락이므로, Badge 모듈의 논리 이름을 유지해도 된다(4.1-4) |
 | (v3 목록에 없음) `reward.point.events` | 생산하지 않고 계약에서 폐기 | 한 번도 발행된 적이 없다. POINT는 asset 소유다 |
 
 ## 3. 필수 정책 구현 방식 (v3 §9)
@@ -57,17 +57,21 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 ### 4.1 이벤트
 
 1. 기존 v1 type의 필수 필드는 지우거나 의미를 바꾸지 않는다. 선택 필드 추가는 허용한다. 소비자는 모르는 필드와 enum 값을 허용한다(초안 규칙).
-2. `challenge.participation.completed.v1`은 `userId`를 필수로 갖는다. 그룹·전체 참여(PrincipalRef가 GROUP)를 표현하려면 `challenge.participation.completed.v2`(participant: PrincipalRef, contributions[])를 추가한다. 개인 참여는 v1과 v2를 함께 발행한다. reward와 notification이 v2로 옮겨 간 뒤 v1 중단을 따로 승인받는다.
+2. `challenge.participation.completed.v1`은 `userId`를 필수로 갖는다. 그룹·전체 참여(PrincipalRef가 GROUP)를 표현하려면 `challenge.participation.completed.v2`(participant: PrincipalRef, contributions[])를 추가한다. 개인 참여는 v1과 v2를 함께 발행한다. reward와 notification이 v2로 옮겨 간 뒤 v1 중단을 따로 승인받는다. 병행 기간에도 같은 완료에 대한 지급과 알림은 한 번만 일어나야 한다. 이를 위해 소비자는 type이 아닌 `completionId` 기반 비즈니스 키로 중복을 막는다. 테스트 기준은 [ROADMAP 4.2](ROADMAP.md#42-작업-표)의 E3-01에 있다.
 3. 보상 스냅샷의 `rewards[].kind`에 `ITEM`을 추가하는 것은 enum 확장이다. 현재 reward 소비자는 모르는 보상 종류를 건너뛰도록 구현돼 있어 v1을 유지할 수 있다(reward README).
-4. `badge.award.events`의 생산자가 바뀌어도 type과 스키마는 유지한다. 계약 초안의 badge-service 폴더는 reward-service 계약으로 옮긴다.
+4. **배지 이벤트 봉투 호환(E3-04 선행 조건).** reward-service의 Badge 모듈은 `badge.award.granted.v1`을 기존 봉투 식별자 그대로 발행한다. 값은 `source=/badge-service`, `dataschema=urn:team-jegl:contracts:badge-service:event:badge.award.granted.v1`, `type`·`subject`·`partitionkey` 규칙 모두 계약 초안과 같다. 계약 초안의 `badge-service/events/`는 reward-service 저장소 `contracts/events/`로 옮기되 스키마 `$id`와 `const` 값은 바꾸지 않는다. 다음 계약 테스트를 둔다.
+   - (a) reward 생산자 테스트: 발행 이벤트가 초안 스키마를 통과한다. 또 notification `WebNotificationEvents`와 같은 속성 검사(`source`, `dataschema`, `subject`, `partitionkey`, Kafka key, Topic)를 통과한다.
+   - (b) notification 소비자 회귀 테스트: reward가 만든 예시 픽스처를 notification 테스트에 추가해 `BADGE_AWARDED` 알림 1건이 생성된다.
+   - (c) 음성 테스트: `source=/reward-service`로 바꾼 예시는 현재 소비자가 거부함을 기록한다. 실수로 식별자를 바꾸면 이 테스트가 잡는다.
+   - 나중에 `source`를 `/reward-service`로 바꾸려면 순서를 지킨다. ① notification이 두 값을 모두 받도록 바꿔 먼저 배포하고 양쪽 봉투 테스트를 통과시킨다. ② 그 뒤 생산자를 바꾼다. ③ 옛 값 수용 제거는 별도 승인으로 한다. 이 변경은 v3 범위에서 필요하지 않으므로 계획에 넣지 않는다.
 
 ### 4.2 API
 
 | 대상 | 계획 |
 |---|---|
 | 기존 `/api/v1/*` 경로 | 전부 유지. 기능 추가는 새 경로나 선택 필드로 한다 |
-| reward `GET /api/v1/rewards/me`의 points | 이관 컷오버 이후 deprecated로 표시하고 같은 값을 유지한다(MIGRATION_PLAN 3장). 제거는 소비자 확인과 사용자 승인 뒤에 한다. 현재 이 API를 부르는 소비자는 없다. web-bff는 user-service만 호출한다 |
-| reward `GET /api/v1/point-ledger-entries`, `POST /api/v1/point-debits` | asset API로 대체한다. 허용 클라이언트가 없으므로(`REWARD_DEBIT_CLIENTS` 기본값 빈 목록) 새 클라이언트를 등록하지 않는다. 경로는 컷오버 후에도 유지하다가 deprecated를 거쳐 승인 후 제거한다 |
+| reward `GET /api/v1/rewards/me`의 `pointBalance` | **쓰기 전환(S6) 전에** 호환 조회로 바꾼다. 응답 스키마와 필드 이름은 그대로 두고 값만 asset 기준으로 바꾼다(MIGRATION_PLAN 3.3 S5b). 이후 deprecated로 표시하고, 제거는 소비자 확인과 사용자 승인 뒤에 한다. 현재 이 API를 부르는 서비스는 없다(web-bff는 user-service만 호출). 그래도 계약은 유지한다 |
+| reward `GET /api/v1/point-ledger-entries`(cursor·limit 페이지), `POST /api/v1/point-debits` | S6 전에 호환 조회·호환 차감으로 바꾼다. 원장 조회는 asset 원장을 기존 응답 형식으로 돌려준다. 전환 전에 발급된 `nextCursor`도 계속 받는다. 차감은 asset 지갑 차감으로 넘기며 기존 의미를 그대로 지킨다: `Idempotency-Key` UUID v7 필수, 같은 호출자·키 처리 중 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS`, 같은 요청 재호출 시 기존 항목 반환, 입력이 달라지면 422, 잔액 부족처럼 롤백된 요청의 키는 재시도 가능. 검증 항목은 MIGRATION_PLAN 3.4-B. 새 허용 클라이언트는 등록하지 않는다(`REWARD_DEBIT_CLIENTS` 기본값 빈 목록). deprecated를 거쳐 승인 후 제거한다 |
 | user `GET /api/v1/profiles/me` | 유지. 타인 조회는 `GET /api/v1/profiles/{userId}`, 검색은 `GET /api/v1/profiles?query=`로 추가한다. 공개 범위 필터를 적용한다 |
 | 비호환 변경 | `/api/v2/…`를 병행 운영한 뒤 v1 폐기를 승인받는다 |
 | 서비스 전용 API | 초안 D-C07의 제안(scope로 구분, Nginx 외부 차단)을 유지한다 |

@@ -114,7 +114,7 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 - 현재 구현: `reward_account`(EXPERIENCE·POINT 잔액), `reward_ledger_entry`(XP_GRANT, POINT_CREDIT, POINT_DEBIT, 양수만 허용), `POST /api/v1/point-debits`(허용 클라이언트 기본값 없음), 레벨 정책 설정 주입, `challenge.participation.completed.v1` 소비. 근거는 PR #1·#2·#4와 V1~V3이다.
 - 발행: 없음. README에 "지급 결과 이벤트 발행 후속"이라고 적혀 있다.
 - v3 변경: Badge·Achievement 모듈 추가(badge-service 흡수). 포인트·아이템 지급은 결정만 하고 `reward.grant.events`로 asset에 전달한다. 기존 POINT 원장은 이관한다.
-- 유지: XP·레벨 원장과 API, `badge.award.events` Topic 이름(생산자만 reward로 바뀜).
+- 유지: XP·레벨 원장과 API, `badge.award.events` Topic 이름과 봉투 식별자(`source=/badge-service`). 배포 주체만 reward로 바뀐다(EVENT_CONTRACT_PLAN 4.1-4).
 - 권장 에이전트: Codex / Claude.
 
 ### notification-service — Extend
