@@ -39,8 +39,8 @@ Get-ProgressNextActions
 
 2026-12-02 읽기 전용 조사에서 Cezar 0.20.0 코드로 확인한 내용이다.
 
-- 원인: 병합 카드의 실행부는 `fetchMergeRequirements()`로 대상 브랜치 보호 규칙을 조회한다. 이 함수는 404("Branch not protected")만 "규칙 없음"으로 처리한다. GitHub Free 조직의 비공개 저장소는 보호 규칙·ruleset 조회에 HTTP 403("Upgrade to GitHub Pro or make this repository public")을 돌려주므로 `readable:false`가 된다. 그 결과 eligibility가 `unknown`(`rules-unknown`), `canMerge=false`가 되고, 카드 실행부(`perform`)는 `overrideRules`를 넘기지 않으므로 409로 실패한다.
-- 적용 범위: Team-JEGL 조직 플랜은 `free`이고 카탈로그의 9개 저장소가 모두 비공개다. 따라서 현재 모든 저장소에서 카드 병합은 실패한다. 같은 원인과 HEAD로 카드를 다시 제안하지 않는다.
+- 원인: 병합 카드의 실행부는 `fetchMergeRequirements()`로 대상 브랜치 보호 규칙을 조회한다. 이 함수는 HTTP 404이면서 메시지가 "Branch not protected", "Required status checks not enabled", "Required pull request reviews not enabled" 중 하나인 경우만 "규칙 없음"으로 처리한다. GitHub Free 조직의 비공개 저장소는 보호 규칙·ruleset 조회에 HTTP 403("Upgrade to GitHub Pro or make this repository public")을 돌려주므로 `readable:false`가 된다. 그 결과 eligibility가 `unknown`(`rules-unknown`), `canMerge=false`가 되고, 카드 실행부(`perform`)는 `overrideRules`를 넘기지 않으므로 409로 실패한다.
+- 적용 범위: Team-JEGL 조직 플랜은 `free`이다. 카탈로그의 12개 저장소 중 조사 시점에 생성되어 있던 9개(ai-team, infrastructure, platform-common, auth/user/reward/challenge/notification-service, web-bff)는 모두 비공개였고, 모두 보호 규칙 조회에서 403을 받았다. 이 저장소들에서는 카드 병합이 실패한다. 미생성 저장소(social-service, content-service, platform-web)는 생성 후 같은 조회로 확인한다. 같은 원인과 HEAD로 카드를 다시 제안하지 않는다.
 - 대체 병합 경로(사용자가 수행): ① cockpit PR 화면의 병합 상자에서 규칙 무시 병합(`overrideRules:true`, `canOverride`가 true) ② GitHub 웹의 Squash and Merge. Manager는 판정 결과와 함께 두 경로를 안내한다.
 - 사용하지 않는 경로: Task·agent의 `gh pr merge`(`--auto` 포함), 승인 API를 스크립트로 호출한 자체 승인, 병합 봇(GitHub Actions)·automation 병합. 모두 Cezar 병합 금지나 권한 경계를 우회하므로 금지한다. `gh pr merge --auto`는 Free 비공개 저장소에서 `allow_auto_merge=false`이고 기능이 지원되지 않아 실패한다. Merge Queue는 비공개 저장소에서 GitHub Enterprise Cloud가 필요하다.
 

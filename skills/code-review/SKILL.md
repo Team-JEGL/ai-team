@@ -47,8 +47,9 @@ without re-reading the review:
 - Security-sensitive change: yes/no; if yes, state that a security-review
   approve on the same HEAD is required
 - Manual-approval items touched (production, auth/secret/security relaxation,
-  destructive or migration, permissions/visibility/protection, cost,
-  architecture or contract major, policy/workflow files): none, or a list
+  destructive work or irreversible migration, permissions/visibility/protection,
+  cost, architecture or contract major, policies/common instructions/workflows
+  or the approval boundaries and merge rules in skills): none, or a list
 
 A review verdict is evidence only. Do not run `gh pr merge` (including
 `--auto`), submit a GitHub approval, or call any merge or approval API.

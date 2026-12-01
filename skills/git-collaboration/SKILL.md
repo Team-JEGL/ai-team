@@ -49,8 +49,9 @@ pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1
   private repositories (`rules-unknown`); do not propose them again.
 - Follow the user-approval list and the auto-merge exclusion list in
   `policies/global-instructions.md` even when the merge conditions are met.
-  Changes to policy, workflow, or skill files themselves always need explicit
-  user approval before merging. Obtain explicit approval for production
+  Changes to the policy files, common instructions, workflows, or the approval
+  boundaries and merge rules in skills always need explicit user approval
+  before merging. Obtain explicit approval for production
   deployment, additional costs, all destructive or irreversible operations,
   security policy or access control changes, repository or organization
   permission changes (including repository settings that affect permissions,
