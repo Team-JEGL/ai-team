@@ -22,7 +22,7 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 |---|---|---|
 | `auth.account.events` | **유지**(기존과 같음) | — |
 | `user.profile.events` | **유지**(초안과 같음) | — |
-| `social.relationship.events`, `social.group.events`, `social.recommendation.events` | 채택(신규) | — |
+| `social.relationship.events`, `social.group.events`, `social.recommendation.events` | 채택(신규). **`social.group.events`는 superseded**(D-V41-07, 8.3) | Group은 community 소유로 확정(2026-12-02) |
 | `content.catalog.events`, `content.preference.events` | 채택(신규) | — |
 | `activity.record.events` | 채택(신규) | — |
 | `challenge.participation.events` | **유지**(기존과 같음) | — |
@@ -106,7 +106,7 @@ platform-common 계약 산출물로 배포한다(T-A). Enum이 아닌 패턴으�
 |---|---|---|
 | `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | E1 |
 | `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | E1 |
-| `social.group.events` | `social.group.created.v1`, `social.group.member-joined.v1`, `social.group.member-left.v1`, `social.group.role-changed.v1` | E1 |
+| ~~`social.group.events`~~ (superseded, D-V41-07) | ~~`social.group.created.v1`, `social.group.member-joined.v1`, `social.group.member-left.v1`, `social.group.role-changed.v1`~~ → `community.space.events`·`community.membership.events`(8.3) | E1 |
 | `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | E1 |
 | `activity.record.events` | `activity.record.created.v1`, `activity.record.verified.v1`, `activity.record.corrected.v1` | E2 |
 | `schedule.events` | `schedule.entry.created.v1`, `schedule.entry.changed.v1`, `schedule.attendance.changed.v1`, `schedule.reminder.due.v1` | E2 |

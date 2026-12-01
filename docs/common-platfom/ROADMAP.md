@@ -132,7 +132,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | ID | 완료 기준 (이 기준을 모두 충족해야 다음 Phase의 필수 선행으로 인정) |
 |---|---|
 | E0 Assessment | 이 문서 세트 병합, Wave 0 PR 처리, P0 결정(Q-01~Q-06) 회신 — 2026-11-30 확정 |
-| E1 Community & Content | user 타인 조회·검색·공개 범위, social 팔로우·차단·그룹·초대, content 카탈로그·카테고리·검색·검수, 각 서비스 계약 테스트·CI, BFF·웹 화면, 프로필 이벤트 발행 |
+| E1 Community & Content | user 타인 조회·검색·공개 범위, social 팔로우·차단, community 그룹(공간)·초대(D-V41-07), content 카탈로그·카테고리·검색·검수, 각 서비스 계약 테스트·CI, BFF·웹 화면, 프로필 이벤트 발행 |
 | E2 Activity & Schedule | 활동 기록·인증·중복 방지·정정, 일정·반복·참석·타임존, 예약 알림, 통합 캘린더 BFF·웹 |
 | E3 Challenge & Competition | 개인·그룹·전체 챌린지, 공동 목표 정책, 기여도, 대결 5유형·측정 방식, Activity 이벤트 진행, reward 배지·XP 지급과 결과 이벤트 |
 | E4 Preference & Recommendation | 개인·카테고리·사용자 정의 순위, 컬렉션, 범용 추천서(모든 발송 조합·복수 리소스·수신 정책), 규칙 기반 추천 |
@@ -220,8 +220,8 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. 승인 때 저장소 생성(ggyaal, Q-31 확정 2026-12-02로 Q-03 대체), 앱 골격, 로그인·프로필 화면 (화면 목록·API 요구사항 문서만 사전 작성 허용) | 프론트 시작 사용자 승인 | 승인 범위 내 화면·Vitest·Playwright (Mock 기반 화면 구현도 승인 전 금지) | — | team-jegl-feature |
 | T-H | ai-team | 진행 자동화의 E 단계 추적 | — | `Read-Roadmap`이 01~14와 E0~E9를 함께 읽고 기존 진행 파일 호환 | — | team-jegl-feature |
 | E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 — **충족**(ai-team #11 HEAD `270c46a`, Codex 독립 재검토 `893495cb` 승인, T-A 1.0.0 기준 검증 PASS, 2026-12-01) | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
-| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07(팔로우 부분 확정 2026-12-02, 차단·뮤트 세부 미확정) | 팔로우(공개 계정 즉시, 비공개 계정 요청·승인)·맞팔로우·차단·뮤트, 차단 시 관계 해제 | `social.relationship.events` | team-jegl-complex-feature |
-| E1-03 | social-service | Group·Membership·Role·Invitation | E1-02, Q-08 | 역할 권한, 초대와 추천 구분 | `social.group.events`, 멤버십 조회 API | team-jegl-feature |
+| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07(팔로우 부분 확정 2026-12-02, 차단·뮤트 세부 미확정) | 확정 정책(D-V41-11): 공개 계정 즉시 팔로우, 비공개 계정 요청·승인, 맞팔로우. 차단·뮤트는 #11 계약 구조만 구현하고, 미확정 세부 효과(차단 시 관계 해제 범위, 재팔로우·조회·검색 제한, 차단 사실 노출, 뮤트 범위)는 완료 기준에서 제외하고 Q-07 결정 전까지 정책 값 없이 예약한다 | `social.relationship.events` | team-jegl-complex-feature |
+| E1-03 | community-service(신규, D-V41-07로 social에서 재배정) | CommunitySpace(CREW/TEAM)·Membership·SpaceRole·Invitation. social에는 Group을 구현하지 않는다 | V41-C1 승인, community 저장소 생성(Q-32), Q-08(SpaceRole 기본값) | 역할 권한, 초대와 추천 구분, PrincipalRef `GROUP`·ResourceRef `group` 호환 | `community.space.events`·`community.membership.events`, 멤버십 조회 API (`social.group.events`는 superseded) | team-jegl-feature |
 | E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리 데이터 확장(코드 변경 없이 추가) | `content.catalog.events` | team-jegl-complex-feature |
 | E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 | 검수 상태 전이, 비공개 접근 차단 | — | team-jegl-feature |
 | E1-06 | web-bff / platform-web | 프로필·팔로우·그룹·콘텐츠 조합 API와 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E1-01·02·03·04 계약 (T-G는 화면 부분에만 선행) | 부분 실패 처리, CSRF, E2E | BFF OpenAPI E1 | team-jegl-feature |
@@ -338,7 +338,7 @@ T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
 - Acceptance Criteria:
   1. T-0의 `tools/validate-contracts.mjs`로 검증해 PASS, FAIL 0이다. 실행 출력을 첨부한다. 최종 검증은 T-A 1.0.0 스키마를 기준으로 한다.
   2. 기존 user API·이벤트에 비호환 변경이 없다.
-  3. 확정된 Q-04(공개 범위)와 Q-05(닉네임 규칙)는 값을 계약에 반영한다. 미확정인 Q-07, Q-08, Q-09는 값을 두지 않고 구조만 예약한 뒤 목록화한다.
+  3. 확정된 Q-04(공개 범위)와 Q-05(닉네임 규칙)는 값을 계약에 반영한다. 미확정인 Q-07, Q-08, Q-09는 값을 두지 않고 구조만 예약한 뒤 목록화한다. (작성 당시 기준. 이후 2026-12-02 Q-07 중 팔로우 승인 기준(공개 계정 즉시, 비공개 계정 요청·승인)은 확정됐다(D-V41-11). 차단·뮤트 세부 효과는 여전히 미확정이다. 확정값은 다음 social 계약 버전에서 반영한다.)
   4. 추천과 초대를 구분하고, 그룹 명의 행위의 실제 실행자 필드를 둔다(v3 §6.3).
   5. 리뷰어가 v3 §6.2~§6.4 항목별 대응표를 확인한다.
 

@@ -95,7 +95,7 @@ Topic 후보:
 - auth.account.events
 - user.profile.events
 - social.relationship.events
-- social.group.events
+- ~~social.group.events~~ (superseded: Group은 community-service 소유로 확정, `community.space.events`·`community.membership.events`로 대체. D-V41-07)
 - social.recommendation.events
 - content.catalog.events
 - content.preference.events
@@ -159,7 +159,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로, `platform-web`은 E1과 함께 ggyaal로 비공개 생성할 계획이다.
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로 비공개 생성할 계획이다. `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -172,7 +172,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | reward-service | 배지, 업적, 경험치, 레벨, 보상 지급 결정 | Extend | 있음 |
 | notification-service | 웹 알림, 이메일, SSE, 예약 알림, 외부 메신저 | Extend | 있음 |
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
-| social-service | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
+| social-service | 관계, 추천서, 소셜 피드, 프라이버시 (그룹·초대는 community-service로 이동, D-V41-07) | New | 없음 |
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
@@ -243,7 +243,7 @@ flowchart TB
 
 | 결정 | 근거 (v3 §4의 7개 기준 중 해당 항목) |
 |---|---|
-| social-service 신설 | 관계·그룹은 user 프로필과 변경 주기가 다르다(변경 응집도). 그룹 권한은 challenge·schedule·deliberation이 공통으로 참조한다(서비스 간 의존성). 소유 데이터: Relationship, Group, Letter |
+| social-service 신설 | 관계·그룹은 user 프로필과 변경 주기가 다르다(변경 응집도). 그룹 권한은 challenge·schedule·deliberation이 공통으로 참조한다(서비스 간 의존성). 소유 데이터: Relationship, Group, Letter. **V4.1 갱신(2026-12-02, D-V41-07): Group은 community-service 소유로 확정됐다. social 소유 데이터는 Relationship, Letter다** |
 | content-service 신설 | 카탈로그와 취향 데이터는 다른 도메인과 트랜잭션을 공유하지 않는다(트랜잭션 일관성). 외부 API 연동 부하를 따로 확장할 수 있다(독립 확장) |
 | recommendation-service 신설 | 읽기 전용 조회 모델과 계산 부하가 원본 도메인과 다르다(독립 확장). 원본 데이터를 소유하지 않는다 |
 | activity-service 신설 | 활동 인증은 content·challenge·schedule이 공통으로 쓰는 사실 기록이다. 각 도메인의 판정 로직과 분리한다(도메인 책임) |

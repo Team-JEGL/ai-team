@@ -74,7 +74,8 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 
 ### social-service — New
 - 모듈: Relationship, Group, Invitation, Recommendation Letter, Social Feed, Privacy (v3 §6.3).
-- 발행: `social.relationship.events`, `social.group.events`, `social.recommendation.events`.
+- **V4.1 갱신(2026-12-02, D-V41-07):** Group·Invitation(그룹 초대)은 community-service 소유로 확정됐다. social에는 구현하지 않는다. 아래 v3 목록의 그룹 항목은 기록으로만 남긴다("V4.1 대응" 장 참조).
+- 발행: `social.relationship.events`, ~~`social.group.events`~~(superseded), `social.recommendation.events`.
 - 소비: `user.profile.events`(표시용 요약), `moderation.sanction.events`(그룹·추천서 제한).
 - 제공 API: 그룹 멤버십·역할 조회. challenge, schedule, deliberation이 권한을 판단할 때 쓴다. 지연을 허용하는 경우에는 이벤트 조회 모델을 쓴다.
 - 권장 에이전트: Codex / Claude.
@@ -193,8 +194,8 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 |---|---|---|---|---|
 | Auth | auth-service | 구현(SAS, PR #1·#6·#8·#9) | "Keycloak/OIDC 연계" 표기는 OIDC 연계 후보로만 기록한다. **인증 서버는 Spring Authorization Server 유지(ADR 009, 2026-12-01 확정)**. 플랫폼 권한(운영 역할)은 E7-00 | D-V41-01, D-B16, Q-13 |
 | User | user-service | 구현(프로필·설정·이미지·프로필 이벤트) | 인간/AI 공개 프로필, 데이터 종류별 공개 기본값. AI 사용자 프로필(actorKind) 확장 | Q-04, Q-05, Q-30 |
-| Community | **없음(신규)**. v3에서는 social의 Group 모듈 | 계약 없음. social 계약(#11)의 그룹 부분이 대상 | ALL/Channel/Crew/Team 공간, 멤버십, 역할, 권한, 공간 정책, 외부 연동. Group 소유 이동 | Q-27, Q-08, Q-32 |
-| Social | social-service(카탈로그 등록, 저장소 없음) | 계약 초안(#11) | 팔로우·관계·추천서·피드 + **게시글·댓글**. Group은 Community로 이동 | Q-07, Q-15, Q-27 |
+| Community | **없음(신규)**. v3에서는 social의 Group 모듈 | 계약 없음. social 계약(#11)의 그룹 부분이 대상 | ALL/Channel/Crew/Team 공간, 멤버십, 역할, 권한, 공간 정책, 외부 연동. Group 소유 이동 | Q-27(확정 D-V41-07), Q-08, Q-32 |
+| Social | social-service(카탈로그 등록, 저장소 없음) | 계약 초안(#11) | 팔로우·관계·추천서·피드 + **게시글·댓글**. Group은 Community로 이동 | Q-07(팔로우 확정 D-V41-11, 차단·뮤트 세부 미확정), Q-15, Q-27(확정) |
 | Content | content-service(카탈로그 등록, 저장소 없음) | 계약 초안(#11) | 카탈로그·좋아요·평가·후기·컬렉션·순위. 공통 공개 계약 필드 반영 | Q-09, Q-30 |
 | Recommendation | recommendation-service(신규, 미착수) | — | 분야별/통합 취향, 유사도, 6축 후보(미확정) | — |
 | Activity | activity-service(신규, 미착수) | — | 활동 기록·인증 + **문제은행·평가·능력 프로필** | Q-10(재정리) |
