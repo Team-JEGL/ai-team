@@ -5,7 +5,7 @@
 - Node.js v26.13.1. YAML 파서는 cezar 패키지에 들어 있는 `yaml`(eemeli/yaml, T-0과 같은 것). 새로 설치한 도구 없음.
 - T-0 검증기: `contracts/common-platform/v0.1.0-draft/tools/validate-contracts.mjs`(수정하지 않음).
 - T-A 기준 스키마: platform-common `origin/main` d59dc34 (`git archive origin/main common-contracts/src/main/resources/schemas`). PR #4는 2026-11-30 병합됐고 head 59a5204와 `common-contracts` 내용이 같다(`git diff 59a5204 origin/main -- common-contracts` 차이 없음). **최종 검증은 이 T-A 1.0.0 기준으로 수행했다.**
-- user-service 기준: `origin/main` 7534006, 이벤트 형식은 PR #5 head 06dfade(OPEN)의 `ProfileOutbox.kt`·`ProfileIntegrationTest.kt`.
+- user-service 기준: `origin/main` 7534006, 이벤트 형식은 PR #5 head 06dfade(병합 커밋 `1ea3c23`)의 `ProfileOutbox.kt`·`ProfileIntegrationTest.kt`.
 
 ## 1. T-0 검증기 (ROADMAP T-C AC 1)
 

@@ -151,7 +151,11 @@ paths:
     get:
       operationId: searchTags
       summary: 태그 자동완성
-      description: 태그 생성 권한·정규화(대소문자·공백) 규칙은 E1-D05(미확정). 확정 전에는 콘텐츠에 붙은 값만 돌려준다
+      description: |
+        호출자가 조회할 수 있는 콘텐츠에 붙은 태그만 후보에 넣으며 `usageCount`도 해당 콘텐츠만 센다.
+        공개·검수 상태와 등록자 본인 및 검수 권한 조건을 콘텐츠 조회와 동일하게 적용한다.
+        다른 등록자의 콘텐츠는 호출자의 검수 권한 범위에 있거나 APPROVED이면서 PUBLIC인 경우에만 집계한다.
+        태그 생성 권한·정규화(대소문자·공백) 규칙은 E1-D05(미확정)다.
       x-pending-decision:
         - E1-D05
       security:
@@ -783,6 +787,7 @@ components:
               tag:
                 $ref: "#/components/schemas/Tag"
               usageCount:
+                description: 호출자가 조회할 수 있으며 이 태그가 붙은 콘텐츠 수
                 type: integer
                 minimum: 0
             additionalProperties: false

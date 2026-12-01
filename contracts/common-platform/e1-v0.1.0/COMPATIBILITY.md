@@ -2,7 +2,7 @@
 
 비교 기준은 두 가지다.
 - 계약: `contracts/common-platform/v0.1.0-draft/user-service/` (이 PR은 이 폴더를 **수정하지 않는다**)
-- 구현: user-service `origin/main` 7534006(PR #4 병합)과 진행 중인 PR #5(head 06dfade, OPEN)
+- 구현: user-service `origin/main` 7534006(PR #4 병합)과 병합된 PR #5(head 06dfade, 병합 커밋 `1ea3c23`)
 
 기계 검사는 `tools/check-e1.mjs`의 D·E 항목이다. 아래 표의 "의도된 차이"만 허용하고 나머지 차이는 FAIL로 잡는다.
 
@@ -11,9 +11,9 @@
 | API | 상태 | e1 계약 |
 |---|---|---|
 | `GET /api/v1/profiles/me` (`getMyProfile`) | 구현됨 | operation·scope·응답 코드·`Profile`·`Preferences`·`Growth` 스키마 동일 |
-| `PATCH /api/v1/profiles/me` (`updateMyProfile`) | 구현됨 | operation·scope·응답 코드 동일. 요청 `nickname`에만 Q-05 규칙 적용(아래 2) |
+| `PATCH /api/v1/profiles/me` (`updateMyProfile`) | 구현됨 | operation·scope·응답 코드 동일. 요청 `nickname`에만 Q-05 규칙 적용(아래 2). 200 응답의 `ETag` 선언 |
 | `PUT /api/v1/profiles/me/image` | 구현됨(PR #4, `docs/profile-images.openapi.yaml`) | 처음으로 공통 계약에 옮김. 경로·scope·상태 코드는 구현 그대로 |
-| `GET /api/v1/profiles/{userId}/image` | 구현됨(PR #4) | 경로·scope·응답 형식 그대로. Q-04 적용으로 숨긴 이미지는 이미 정의된 404로 응답(아래 2) |
+| `GET /api/v1/profiles/{userId}/image` | 구현됨(PR #4) | 경로·scope·응답 형식 그대로. 200 응답 헤더 `Cache-Control: no-store` 및 `X-Content-Type-Options: nosniff` 선언. Q-04 적용으로 숨긴 이미지는 이미 정의된 404로 응답(아래 2) |
 
 ## 2. 의도된 차이 (확정 결정 반영)
 
@@ -44,7 +44,7 @@ user-service PR #5(06dfade, `ProfileOutbox.kt`)는 개인정보를 이벤트에 
 
 **버전 처리.**
 - type은 **`v1`을 유지한다.** `user.profile.created.v1`은 운영에 배포·발행된 적이 없고(EVENT_CONTRACT_PLAN §1) 초안의 `x-consumers`도 비어 있어 깨질 소비자가 없다. PR #5가 이미 `v1`로 발행한다.
-- 스키마 `$id`(= `dataschema`)는 type 규칙상 초안과 같은 `urn:team-jegl:contracts:user-service:event:user.profile.created.v1`이다. **e1-v0.1.0 계약 세트가 v0.1.0-draft의 이 스키마를 대체한다.** 초안 파일은 기록으로 남기고 수정하지 않는다. 두 세트를 한 레지스트리에 함께 올리지 않는다(같은 `$id`).
+- 스키마 `$id`(= `dataschema`)는 type 규칙상 초안과 같은 `urn:team-jegl:contracts:user-service:event:user.profile.created.v1`이다. **e1-v0.1.0 계약 세트가 v0.1.0-draft의 이 스키마를 대체한다.** 초안 파일은 기록으로 남기고 수정하지 않는다. 같은 `$id`를 가진 두 스키마의 동일 레지스트리 동시 등록은 금지한다.
 - 필드를 뺀 것은 CONVENTIONS §5 기준 비호환 변경이지만, 위 이유로 `.v2` 병행 발행 대신 계약 세트 버전(e1-v0.1.0)으로 처리한다. 운영 발행이 시작된 뒤의 같은 종류 변경은 `.v2` 병행 규칙을 따른다.
 - user-service 저장소로 옮길 때(D-V3-11 `contracts/events`) e1-v0.1.0 스키마를 원본으로 쓴다.
 

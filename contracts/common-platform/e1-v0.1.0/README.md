@@ -11,7 +11,7 @@
 |---|---|
 | 계약 형식·검증기 | `contracts/common-platform/v0.1.0-draft/` (T-0, ai-team 7d21bf9). 이 폴더는 수정하지 않았다 |
 | 공통 참조 모델·봉투·Problem | platform-common `common-contracts` **1.0.0** = `origin/main` d59dc34 (PR #4 병합, head 59a5204와 내용 동일) |
-| user 구현 기준 | user-service `origin/main` 7534006, 프로필 이벤트는 PR #5 head 06dfade(OPEN)의 발행 형식 |
+| user 구현 기준 | user-service `origin/main` 7534006, 프로필 이벤트는 PR #5 head 06dfade(병합 커밋 `1ea3c23`)의 발행 형식 |
 
 ## 구성
 
@@ -64,7 +64,7 @@ T-0 검증기는 type이 Topic 접두어(`<topic>`에서 `.events`를 뺀 값)�
 - 이벤트 스키마는 봉투·PrincipalRef를 `$id`(URN)로 참조한다. user는 `…:cloudevent-envelope:1.0.0`, social·content는 `…:cloudevent-envelope:1.1.0`(platform-common 릴리스 전까지 제안 사본)이다.
 - OpenAPI는 자체 완결이다. 공통 컴포넌트는 `common-components.yaml` 복사본이고, PrincipalRef·ResourceRef는 `x-schema-id`가 붙은 T-A 사본이다(드리프트는 검증기·보조 검사가 FAIL로 잡는다).
 - 예시의 `Q07_*`·`Q08_*` 값은 미확정 정책 자리의 픽스처다. 정책 값이 아니다.
-- `user.profile.created.v1`은 v0.1.0-draft와 `$id`가 같다. 두 계약 세트를 한 스키마 레지스트리에 함께 올리지 않는다(COMPATIBILITY §4).
+- `user.profile.created.v1`은 v0.1.0-draft와 `$id`가 같다. 같은 `$id`를 가진 두 버전의 스키마를 동일 레지스트리에 동시에 등록하는 것은 금지한다(COMPATIBILITY §4).
 
 ## 검증
 

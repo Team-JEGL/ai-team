@@ -640,6 +640,9 @@ paths:
     get:
       operationId: listGroupMembers
       summary: 그룹 구성원 (멤버만 조회)
+      description: 조회 대상 그룹의 현재 구성원인 사용자만 접근할 수 있다. 역할별 세부 조회 권한은 Q-08에서 정한다.
+      x-pending-decision:
+        - Q-08
       security:
         - platformOidc:
             - social.group:read
@@ -678,7 +681,11 @@ paths:
       summary: 멤버십·역할 조회 (사용자 또는 서비스)
       description: |
         challenge·schedule·deliberation이 그룹 권한을 판단할 때 쓰는 동기 조회다(SERVICE_OWNERSHIP social "제공 API").
-        지연을 허용하는 소비자는 `social.group.events` 조회 모델을 쓴다. 멤버가 아니면 404 `SOCIAL_GROUP_MEMBERSHIP_NOT_FOUND`.
+        사용자 호출은 구성원 목록(`listGroupMembers`)과 같은 접근 조건을 적용한다. `social.group:read` scope와
+        대상 그룹의 현재 구성원 자격이 모두 필요하다. 조회할 사용자 ID가 본인이어도 같은 조건을 적용한다.
+        서비스 호출은 `social.membership:read` scope와 auth scope 카탈로그의 허용 클라이언트 등록이 모두 필요하다.
+        허용 목록이 비어 있으면 서비스 호출을 허용하지 않는다. 접근 조건을 충족하지 못하면 403을 반환한다.
+        지연을 허용하는 소비자는 `social.group.events` 조회 모델을 쓴다. 조회 대상 멤버십이 없으면 404 `SOCIAL_GROUP_MEMBERSHIP_NOT_FOUND`.
         역할이 가진 권한의 의미는 Q-08 확정 후 이 계약에 권한 목록으로 추가한다.
       x-pending-decision:
         - Q-08
