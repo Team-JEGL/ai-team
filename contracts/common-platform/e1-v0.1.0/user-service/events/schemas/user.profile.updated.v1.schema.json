@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:user-service:event:user.profile.updated.v1",
+  "title": "user.profile.updated.v1 — 프로필 변경됨",
+  "description": "프로필 쓰기(PATCH의 실제 변경, 이미지 교체, E1-01 공개 범위 변경)가 일어남. 개인정보 비포함 설계(T-E)에 따라 data는 사용자 ID와 시각만 담는다. 무엇이 바뀌었는지·현재 값·공개 범위(Q-04)는 담지 않으므로 소비자는 user-service API로 조회하고 그 응답의 공개 범위 규칙을 따른다. reward 성장 조회 모델 갱신으로는 발행하지 않는다.",
+  "x-topic": "user.profile.events",
+  "x-producer": "user-service",
+  "x-consumers": [],
+  "x-partition-key": "/data/userId",
+  "x-implemented-in": "user-service PR #5 (06dfade) ProfileOutbox",
+  "x-supersedes": "v0.1.0-draft 예약 type(스키마 없음)",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.0.0"
+    }
+  ],
+  "required": [
+    "correlationid"
+  ],
+  "properties": {
+    "type": {
+      "const": "user.profile.updated.v1"
+    },
+    "source": {
+      "const": "/user-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^profile/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:user-service:event:user.profile.updated.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "userId",
+        "updatedAt"
+      ],
+      "properties": {
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "envelope time 과 같은 값(생산자 보장)"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}
