@@ -42,23 +42,29 @@ function Read-Roadmap {
     param([string]$Roadmap)
     $file = Get-Item -LiteralPath $Roadmap -ErrorAction Stop
     $content = [IO.File]::ReadAllBytes($file.FullName)
-    $rows = [regex]::Matches([Text.Encoding]::UTF8.GetString($content), '(?m)^\|\s*(\d{2})\s+([^|\r\n]+)\|\s*([^|\r\n]+)\|\s*([^|\r\n]+)\|')
-    if (!$rows.Count) { throw 'ROADMAP Phase 표를 찾을 수 없습니다.' }
+    $markdown = [Text.Encoding]::UTF8.GetString($content)
+    $legacyRows = [regex]::Matches($markdown, '(?m)^\|\s*(\d{2})\s+([^|\r\n]+)\|\s*([^|\r\n]+)\|\s*([^|\r\n]+)\|')
+    $expansionRows = [regex]::Matches($markdown, '(?m)^\|[ \t]*(E[0-9])[ \t]+([^|\r\n]+)\|([^|\r\n]+)\|[ \t]*\r?$')
+    if (!$legacyRows.Count -and !$expansionRows.Count) { throw 'ROADMAP Phase 표를 찾을 수 없습니다.' }
     $previous = @()
     $seen = @{}
-    $phases = foreach ($row in $rows) {
+    $phases = foreach ($row in (@($legacyRows) + @($expansionRows))) {
         $id = $row.Groups[1].Value
+        $expansion = $id.StartsWith('E')
+        # Existing phases can depend on work in Expansion, so E0 starts its own chain.
+        if ($expansion -and $previous -notlike 'E*') { $previous = @() }
         if ($seen.ContainsKey($id)) { throw "중복 Phase: $id" }
         $seen[$id] = $true
+        $criteria = if ($expansion) { $row.Groups[3].Value.Trim() } else { $row.Groups[4].Value.Trim() }
         @{
             id = $id
             name = $row.Groups[2].Value.Trim()
-            work = $row.Groups[3].Value.Trim()
+            work = if ($expansion) { $null } else { $row.Groups[3].Value.Trim() }
             dependsOn = $previous
             dependencyNote = $null
             status = 'pending'
             tasks = @()
-            acceptance = @($row.Groups[4].Value.Trim() -split ',\s+' | ForEach-Object {
+            acceptance = @($criteria -split ',\s+' | ForEach-Object {
                 @{ text = $_; status = 'pending'; evidence = $null }
             })
         }
@@ -312,11 +318,17 @@ function Register-ProgressTick {
 
 function Update-ProgressRoadmap {
     param([string]$Program = 'common-platform', [Parameter(Mandatory)][int]$Revision,
-          [string]$Roadmap = (Get-TeamJeglSpecification ROADMAP.md))
+          [string]$Roadmap = (Get-TeamJeglSpecification ROADMAP.md),
+          [switch]$AddExpansionPhases)
     $plan = Read-Roadmap $Roadmap
     Update-ProgressState $Program $Revision 'roadmap reconciled' {
         param($state)
-        if (($state.phases.id -join ',') -ne ($plan.phases.id -join ',')) {
+        $added = @($plan.phases | Select-Object -Skip $state.phases.Count)
+        $retained = @($plan.phases | Select-Object -First $state.phases.Count)
+        $canAppendExpansion = $AddExpansionPhases -and $added.Count -gt 0 -and
+            !($state.phases.id -like 'E*') -and !($added.id -notlike 'E*')
+        if (($state.phases.id -join ',') -ne ($retained.id -join ',') -or
+            ($added.Count -gt 0 -and !$canAppendExpansion)) {
             throw 'Phase 추가·삭제·재정렬은 기존 상태를 백업하고 별도 이행 계획으로 처리하세요.'
         }
         foreach ($phase in $state.phases) {
@@ -328,6 +340,7 @@ function Update-ProgressRoadmap {
                 if ($phase.status -eq 'done') { $phase.status = 'in_progress' }
             }
         }
+        $state.phases = @($state.phases) + $added
         $state.roadmap = $plan.roadmap
     }
 }

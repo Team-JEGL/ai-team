@@ -245,6 +245,34 @@ if (original) {
     $state = Update-ProgressRoadmap -Revision $state.revision -WarningAction SilentlyContinue
     Assert ((Get-ProgressNextActions).dispatch.task.id -eq 'e') 'ROADMAP 대조 후 재개'
     Write-Host 'PASS: ROADMAP 상태 복원, 동시 제한, 중복 배정 방지, 차단, Phase 증거 및 다음 Phase'
+
+    $mixed = Initialize-ProgressState -Program 'mixed-roadmap' -Roadmap "$root/docs/common-platfom/ROADMAP.md"
+    $expectedIds = @((1..14 | ForEach-Object { '{0:00}' -f $_ })) + @(0..9 | ForEach-Object { "E$_" })
+    Assert (($mixed.phases.id -join ',') -ceq ($expectedIds -join ',')) '실제 ROADMAP의 기존 Phase와 Expansion ID 및 순서'
+    Assert ($mixed.phases[14].name -eq 'Assessment' -and $mixed.phases[14].dependsOn.Count -eq 0) 'E0 이름과 독립 시작'
+    Assert ($mixed.phases[15].dependsOn -ceq 'E0' -and $mixed.phases[15].acceptance[0].text -eq 'user 타인 조회·검색·공개 범위') 'E1 선행 단계와 완료 기준'
+
+    @'
+| ID | 완료 기준 |
+|---|---|
+| E0 Assessment | 검토, 승인 |
+| E1 Community | 검증 |
+| E1-01 | service | task | condition |
+| E2 Other table | unrelated | extra |
+'@ | Add-Content "$spec/ROADMAP.md"
+    $preserved = Get-ProgressState -WarningAction SilentlyContinue
+    Assert ($preserved.roadmapChanged -and $preserved.phases.Count -eq 2) '기존 진행 파일은 명시적 대조 전까지 그대로 읽힘'
+    $rejected = $false
+    try { Update-ProgressRoadmap -Revision $state.revision -WarningAction SilentlyContinue | Out-Null }
+    catch { $rejected = $_.Exception.Message -like 'Phase 추가·삭제·재정렬*' }
+    Assert ($rejected) '명시적 요청 없는 단계 추가 차단'
+    $state = Update-ProgressRoadmap -Revision $state.revision -AddExpansionPhases -WarningAction SilentlyContinue
+    $reloaded = Get-ProgressState
+    Assert (($reloaded.phases.id -join ',') -ceq '01,02,E0,E1' -and !$reloaded.roadmapChanged) 'Expansion 추가 및 이후 읽기'
+    Assert ($reloaded.schemaVersion -eq 1 -and $reloaded.revision -eq ($preserved.revision + 1)) '진행 파일 스키마 및 revision 호환'
+    Assert (($reloaded.phases[0..1] | ConvertTo-Json -Depth 30 -Compress) -ceq
+        ($preserved.phases | ConvertTo-Json -Depth 30 -Compress)) '기존 단계·작업·검증 증거 보존'
+    Write-Host 'PASS: Expansion 단계 읽기 및 기존 진행 파일 대조'
 } finally {
     Set-Variable HOME $originalHome -Force
     foreach ($name in $envNames) {
