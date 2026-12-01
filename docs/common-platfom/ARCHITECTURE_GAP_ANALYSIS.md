@@ -257,12 +257,12 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 - 결정: 사용자가 2026-12-02에 **Community로 시작(안 A)**을 확정했다(DECISIONS D-V41-07, Q-27). 아래 근거·선택지는 기록으로 남긴다.
 
-- 근거: V4.1 §4 "Group→Community". §5에는 "기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다"라고 적혀 있다.
+- 근거: V4.1 §4 "Group→Community". §5에는 "기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다"라고 적혀 있다(V4.1 원문 보존 인용. 처리는 D-V41-07에 따라 처음부터 Community로 시작).
 - 현재 상태
-  - **구현과 데이터는 없다.** social-service 저장소가 없고 그룹 테이블과 운영 데이터도 없다.
-  - **계약 초안만 있다.** ai-team #11(`contracts/common-platform/e1-v0.1.0/social-service/`)에 들어 있는 그룹 관련 계약은 다음과 같다.
+  - **구현과 데이터는 없다.** social-service 저장소가 없고 그룹 테이블과 운영 데이터도 없다(Group은 D-V41-07로 community 소유).
+  - **계약 초안만 있다.** ai-team #11(`contracts/common-platform/e1-v0.1.0/social-service/`)에 들어 있는 그룹 관련 계약(superseded 대상)은 다음과 같다.
     - 그룹 API: `/api/v1/groups`, `/api/v1/me/groups`, `/groups/{groupId}`, members, join-requests, invitations, `/api/v1/me/invitations`
-    - `social.group.events` 5종: created, member-joined, member-left, role-changed, invitation-created
+    - `social.group.events` 5종: created, member-joined, member-left, role-changed, invitation-created (superseded 대상)
     - Q-08 예약 구조(`GroupRoleKey`, `joinPolicy`, `memberLimit`)
     - `ActorContext.authority{groupId, role}`
   - **공통 계약은 GROUP을 그대로 둔다.** common-contracts 1.0.0의 PrincipalRef `GROUP`, ResourceRef `type=group`은 V4.1 §11("기존 PrincipalRef(USER/GROUP/SYSTEM) … 계약 유지")에 따라 유지된다.
@@ -270,8 +270,8 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
   - 카탈로그(ai-team #13): `social-service`가 `Create = $true`로 등록됐다. `community-service` 항목은 없다.
   - infrastructure #7: 프로비저닝 DB 9개에 `community`가 없다. Topic 선언에서 `social.group.events`는 `candidate`다.
   - 로드맵
-    - E1-03(social Group)은 E2-02 schedule, E3-01 challenge scope, E4-02 추천서, E5-01 deliberation의 선행이다.
-    - E1 완료 기준(2.1)에 "social … 그룹·초대"가 있다.
+    - (확정 전 영향 기록, superseded) E1-03(social Group)은 E2-02 schedule, E3-01 challenge scope, E4-02 추천서, E5-01 deliberation의 선행이다.
+    - (확정 전 영향 기록, superseded) E1 완료 기준(2.1)에 "social … 그룹·초대"가 있었다. 2026-12-02 community로 갱신했다.
     - challenge V2의 GROUP 참여 주체도 그룹 소유 서비스의 멤버십 조회 API에 의존한다.
 - 선택지
 

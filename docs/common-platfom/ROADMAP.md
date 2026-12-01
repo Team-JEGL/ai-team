@@ -238,7 +238,7 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | E3-04 | reward-service | Badge·Achievement, `badge.award.events` 발행, `reward.grant.events`(XP·BADGE) | T-B | **badge 봉투 호환 테스트**(EVENT_CONTRACT_PLAN 4.1-4) | `badge.award.granted.v1`, `reward.grant.issued.v1` | team-jegl-feature |
 | E3-05 | web-bff / platform-web | 챌린지·대결 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E3-01, E3-03 (T-G는 화면 부분에만 선행) | 개인·그룹·전체 참여 화면 | BFF OpenAPI E3 | team-jegl-feature |
 | E4-01 | content-service | 좋아요·평점·순위·컬렉션·관심 | E1-04 | 순위 재정렬 동시성 | `content.preference.events` | team-jegl-feature |
-| E4-02 | social-service | 범용 추천서 | E1-03, T-A | 개인·그룹 4개 조합, 복수 ResourceRef, 그룹 명의 실행자 기록, 수신 정책, 수신만으로 가입·참석 확정 안 됨 | `social.recommendation.events` | team-jegl-complex-feature |
+| E4-02 | social-service | 범용 추천서 (그룹 멤버십은 community API 사용, D-V41-07) | E1-03, T-A | 개인·그룹 4개 조합, 복수 ResourceRef, 그룹 명의 실행자 기록, 수신 정책, 수신만으로 가입·참석 확정 안 됨 | `social.recommendation.events` | team-jegl-complex-feature |
 | E4-03 | recommendation-service | 저장소 + 규칙 기반 추천, 취향 일치율 | E4-01, E2-01, E1-02 | 허용된 관계만 사용, 비공개 데이터 제외 | 추천 API | team-jegl-complex-feature |
 | E4-04 | web-bff / platform-web | 콘텐츠 순위·컬렉션·추천서·추천 피드 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E4-01, E4-02, E4-03 계약 (T-G는 화면 부분에만 선행) | 추천서 보낸·받은 목록, 읽음·반응 | BFF OpenAPI E4 | team-jegl-feature |
 | E5-01 | deliberation-service | 절차 엔진·템플릿 버전·단계·전이·예약 진행 | E1-03 | 진행 중 절차의 템플릿 버전 고정 | `deliberation.procedure.events` | team-jegl-complex-feature |
@@ -333,7 +333,7 @@ T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
 **T-C · E1 계약 초안 (user 확장, social, content)** — 작성 Claude(Architect), 리뷰 Codex
 - 범위:
   - T-0 형식을 따른다(OpenAPI 3.1 자체 완결, 이벤트 스키마와 예시, `x-pending-decision`).
-  - 대상: user-service 확장, social-service(Relationship·Group·Invitation 최소 범위), content-service(Catalog·Category·Tag·Search·등록 검수).
+  - 대상: user-service 확장, social-service(Relationship·Group·Invitation 최소 범위. 작성 당시 원문 보존. Group·Invitation 부분은 D-V41-07에 따라 superseded, community 계약으로 이전), content-service(Catalog·Category·Tag·Search·등록 검수).
   - 산출 위치는 ai-team `contracts/common-platform/e1-v0.1.0/`이다. 저장소가 생기면 각 저장소 `contracts/`로 옮긴다.
 - Acceptance Criteria:
   1. T-0의 `tools/validate-contracts.mjs`로 검증해 PASS, FAIL 0이다. 실행 출력을 첨부한다. 최종 검증은 T-A 1.0.0 스키마를 기준으로 한다.
@@ -495,7 +495,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
   2. V4.1 §5 항목별 대응표가 있다.
      - CommunitySpace(type, parentId, rootChannelId, ownerRef, status DRAFT/SCHEDULED/ACTIVE/CLOSED/ARCHIVED, policyVersion), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding
      - 개설권 흐름(Asset 예약 → Community 생성 대기 → Asset 확정 → 활성화, 실패 시 해제, 같은 요청 재처리 안전)
-  3. #11 social 그룹 계약의 기능(역할, 가입 방식, 가입 신청, 초대, 그룹 명의 실행자 기록)을 100% 대응시킨다. PrincipalRef `GROUP`과 ResourceRef `group`을 계속 받는다.
+  3. #11 social 그룹 계약(superseded 대상)의 기능(역할, 가입 방식, 가입 신청, 초대, 그룹 명의 실행자 기록)을 100% 대응시킨다. PrincipalRef `GROUP`과 ResourceRef `group`을 계속 받는다.
   4. 공통 공개 계약(ownerRef, homeSpaceRef, visibility, audienceScopeRef, policyVersion)과 Q-04 매핑(C-06a)을 platform-common 변경 요청 문서로 낸다. platform-common은 고치지 않는다.
   5. 미결 정책(채널 직속 팀·상위 가입 규칙, 보존기간, Discord 동기화, 공개 기본값)은 `x-pending-decision`으로 구조만 예약한다. 값을 정하지 않는다.
   6. V4.1 §13 첫 항목을 계약 테스트 목록으로 적는다. 대상은 다른 채널·크루·팀 리소스의 ID 직접 조회 거부, ALL·검색·추천·첨부·캐시·알림·AI·외부 연동 누출 방지, 권한 변경 반영, 플랫폼·채널 관리자 권한 격리다.

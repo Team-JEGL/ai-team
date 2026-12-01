@@ -71,7 +71,8 @@ ResourceRef는 서비스 간 리소스 참조를 위한 계약이다.
 |---|---|
 | Account, Authentication | Auth |
 | User Profile | User |
-| Relationship, Group, Letter | Social |
+| Relationship, Letter | Social |
+| Group(CommunitySpace CREW/TEAM), Membership, Invitation | Community (D-V41-07. v3 원문은 Social 소유였으나 superseded) |
 | Content, Rating, Personal Ranking | Content |
 | System Recommendation | Recommendation |
 | Activity Record | Activity |
@@ -216,23 +217,26 @@ PostgreSQL 단일 인스턴스에 서비스별 DB와 접근 계정을 분리한�
 
 ```mermaid
 flowchart TB
-  BFF[web-bff] --> USER & SOCIAL & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
+  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
   AUTH[auth] -. account .-> USER
   USER -. profile .-> SOCIAL
   CONTENT -. catalog .-> ACT
   ACT -. activity .-> CHAL & REC & SCHED
-  SOCIAL -. group/relationship .-> CHAL & SCHED & DELIB & REC
+  SOCIAL -. relationship .-> CHAL & SCHED & DELIB & REC
+  COMMU -. community.space/community.membership .-> CHAL & SCHED & DELIB & REC & SOCIAL
   CONTENT -. preference .-> REC
   CHAL -. participation/competition .-> REW & SCHED & NOTI & REC
-  DELIB -. resolution 실행 요청 .-> SCHED & CHAL & SOCIAL & MOD & ASSET & COM
+  DELIB -. resolution 실행 요청 .-> SCHED & CHAL & SOCIAL & COMMU & MOD & ASSET & COM
   MOD -. trial 요청 .-> DELIB
-  MOD -. sanction .-> AUTH & SOCIAL & CONTENT & ASSET & COM & CHAL
+  MOD -. sanction .-> AUTH & SOCIAL & COMMU & CONTENT & ASSET & COM & CHAL
   REW -. reward.grant .-> ASSET
   COM -->|예약·확정 REST| ASSET
   ASSET -. asset.transaction .-> COM & NOTI
   SCHED -. schedule .-> NOTI
-  SOCIAL & DELIB & MOD & COM & REW -. 알림 대상 이벤트 .-> NOTI
+  SOCIAL & COMMU & DELIB & MOD & COM & REW -. 알림 대상 이벤트 .-> NOTI
 ```
+
+V4.1 갱신(2026-12-02, D-V41-07): 그룹(공간)·멤버십 이벤트의 발행자는 Social이 아니라 Community다(`community.space.events`, `community.membership.events`). Social은 관계(`social.relationship.events`)와 추천서만 발행한다. `social.group.events`는 superseded다.
 
 순환 구조는 두 곳이다. 각 방향의 통신 수단을 다르게 정해 결합을 끊는다.
 

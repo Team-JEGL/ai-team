@@ -22,7 +22,8 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 |---|---|---|
 | `auth.account.events` | **유지**(기존과 같음) | — |
 | `user.profile.events` | **유지**(초안과 같음) | — |
-| `social.relationship.events`, `social.group.events`, `social.recommendation.events` | 채택(신규). **`social.group.events`는 superseded**(D-V41-07, 8.3) | Group은 community 소유로 확정(2026-12-02) |
+| `social.relationship.events`, `social.recommendation.events` | 채택(신규) | — |
+| ~~`social.group.events`~~ | **대체됨(community.* 로 이전)**. v3 당시 채택 후보였으나 D-V41-07(2026-12-02)에 따라 `community.space.events`·`community.membership.events`로 옮겼다(8.3). 발행 이력 없음 | 이력으로만 남김 |
 | `content.catalog.events`, `content.preference.events` | 채택(신규) | — |
 | `activity.record.events` | 채택(신규) | — |
 | `challenge.participation.events` | **유지**(기존과 같음) | — |

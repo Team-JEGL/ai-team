@@ -180,7 +180,7 @@ E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
 
 ## 5. Group → Community (V4.1 §5·§11, 2026-12-01)
 
-**전제(확인).** 그룹 구현과 데이터가 아직 없다. social-service 저장소가 없고, 그룹 테이블과 운영 데이터도 없다. 2026-12-01 `gh repo list`로 확인했다. 그룹은 ai-team #11의 계약 초안에만 있다. 따라서 V4.1 §5의 "기존 Group 데이터/ID 계약 보존"이 지켜야 할 대상은 **데이터가 아니라 계약**이다. 대상은 PrincipalRef `GROUP`, ResourceRef `type=group`, 계약 초안의 `groupId` 의미다.
+**전제(확인).** 그룹 구현과 데이터가 아직 없다. social-service 저장소가 없고, 그룹 테이블과 운영 데이터도 없다(Group은 D-V41-07로 community 소유). 2026-12-01 `gh repo list`로 확인했다. 그룹은 ai-team #11의 계약 초안에만 있다. 따라서 V4.1 §5의 "기존 Group 데이터/ID 계약 보존"이 지켜야 할 대상은 **데이터가 아니라 계약**이다. 대상은 PrincipalRef `GROUP`, ResourceRef `type=group`, 계약 초안의 `groupId` 의미다.
 
 이관 방식은 **안 A(Community로 시작)로 확정됐다**(Q-27, 사용자 결정 2026-12-02, DECISIONS D-V41-07). 절차는 다음과 같다(ARCHITECTURE_GAP_ANALYSIS C-02).
 
@@ -192,7 +192,7 @@ E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
 | G3 | ID 호환: PrincipalRef `GROUP`의 `id`와 ResourceRef `group`의 `id`는 CREW/TEAM 공간 ID로 해석한다. community는 `type=group` ResourceRef를 계속 받는다 | 계약 테스트: `group` 참조로 멤버십 조회가 된다 | — |
 | G4 | 소비 서비스(challenge V2, schedule, deliberation, social 추천서)는 멤버십 조회를 community API로 한다 | 각 작업의 계약 테스트 | — |
 
-**운영 데이터가 생긴 뒤에 옮기게 되면**(안 B, 또는 안 A 결정 전에 social에 그룹을 구현한 경우) 1장 원칙과 3장의 방식을 따른다. 그때의 계획은 다음과 같다. 실행 전에 따로 승인을 받는다.
+**운영 데이터가 생긴 뒤에 옮기게 되면**(안 B, 또는 안 A 결정 전에 social에 그룹을 구현한 경우. D-V41-07로 안 A가 확정돼 현재는 해당 없음, superseded) 1장 원칙과 3장의 방식을 따른다. 그때의 계획은 다음과 같다. 실행 전에 따로 승인을 받는다.
 1. community에 같은 ID로 백필한다.
 2. 대사를 한다(공간 수, 멤버십 수, 역할별 수, 다이제스트).
 3. 쓰기 중지 전환 또는 호환 API로 옮긴다.

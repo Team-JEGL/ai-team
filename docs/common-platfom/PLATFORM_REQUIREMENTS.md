@@ -511,7 +511,7 @@ Execution:
 - 일정 제안 채택 → Schedule 일정 생성
 - 챌린지 제안 채택 → Challenge 생성
 - 기간 연장 의결 → Challenge 변경 요청
-- 그룹 운영 규칙 의결 → Social 변경 요청
+- 그룹 운영 규칙 의결 → Social 변경 요청 (v3 원문 보존. V4.1 D-V41-07에 따라 현재는 Community로 처리)
 - 아이템 제안 채택 → Asset 등록 검토 요청
 - 재판 결과 확정 → Moderation 제재 검토
 - 거래 분쟁 해결 → Commerce 복구 요청
@@ -837,7 +837,7 @@ V4.1 지침 5~10절 원문이다. 제목 수준만 낮췄다. v3 요구(1장)와
 - 공통 CommunitySpace(type GLOBAL/CHANNEL/CREW/TEAM, parentId, rootChannelId, ownerRef, status, policyVersion), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding. ALL은 공용 활동 공간이며 전체 비공개 데이터 접근 권한이 아니다. 다중 가입 허용 방향. 채널 직속 팀 및 상위 가입 규칙은 상세 정책 후보.
 - 채널 개설: 권한 유저, 권한 아이템 보유 유저, 승인된 AI 이벤트. 임시/숨김/초대형 채널 지원. 유형·발견·가입 정책 분리. DRAFT/SCHEDULED/ACTIVE/CLOSED/ARCHIVED 상태. 종료 시 진행 거래/퀘스트/일정을 정리하고 획득 보상은 유지, 기록은 접근/보존 정책 준수.
 - 개설권 아이템은 Asset 예약→Community 생성 대기→Asset 확정→활성화; 실패 시 예약 해제 또는 보상 처리. 동일 요청 재처리 안전. 개설 완료 후 소유권은 Community 관리.
-- 기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다.
+- 기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다. (V4.1 원문 보존. D-V41-07에 따라 social에는 Group을 구현하지 않고 처음부터 Community로 시작한다)
 - 공개 가능한 리소스 공통 계약: ownerRef, homeSpaceRef, visibility(PUBLIC/PRIVATE/RESTRICTED), audienceScopeRef, policyVersion. PUBLIC은 지정 범위 내 공개이며 전역 공개와 다르다. PRIVATE=SELF. GLOBAL/CHANNEL/CREW/TEAM/SELF, FOLLOWERS/CUSTOM은 추가 대상 제한(교집합). 채널 생성 데이터는 기본 해당 채널, 하위 공간 생성 데이터는 해당 공간으로 좁힘. 공개 상한을 임의 확대하지 않으며 별도 명시적 공유 정책 적용.
 - 접근 검증: 인증, 차단/제한, 현재 멤버십, 원본 공간 상한, 공개 상태/대상, 행동별 권한. 데이터 소유 서비스에서 검사. BFF/UI의 숨김만으로 대체 금지. 검색, 추천, 피드, 첨부, 캐시, 알림, AI 컨텍스트, 통계 및 외부 연동에도 동일 정책. 탈퇴/차단/권한 변경 즉시 또는 안전한 무효화 적용. 불확실하면 거부.
 - 기본값 제안: 닉네임/프로필 이미지/대표 칭호/레벨은 GLOBAL(정책 내 사용자 변경 가능); 포인트/인벤토리/보유 칭호/능력/취향/개인 일정/퀘스트는 SELF; 후기/공동 활동은 생성/참여 공간; 증거는 사건 권한자. 공개 설정과 AI 개인화 동의는 별개. 정답, 숨은 아이템 속성, 내부 보안 정보는 공개 설정 대상 아님.

@@ -40,7 +40,7 @@ v3 §5(15개 서비스)와 §8(데이터 소유권)을 서비스별 책임·DB·
 |---|---|---|---|
 | Account, Authentication, Session, MFA | auth | auth_db | JWT claim, `auth.account.events` |
 | User Profile, Preference, Visibility | user | user_db | REST(BFF), `user.profile.events` |
-| Relationship, Block/Mute, Group, Membership, Invitation, Recommendation Letter | social | social_db (신규) | REST, `social.*.events` |
+| Relationship, Block/Mute, ~~Group, Membership, Invitation~~, Recommendation Letter | social | social_db (신규) | REST, `social.*.events` (v3 원문 보존. Group·Membership·Invitation은 D-V41-07에 따라 community 소유, `community.*.events`) |
 | Content, Category, Tag, Rating, Like, Personal Ranking, Collection | content | content_db (신규) | REST, `content.*.events` |
 | System Recommendation, 추천용 조회 모델 | recommendation | recommendation_db (신규) | REST |
 | Activity Definition, Activity Record, Verification | activity | activity_db (신규) | `activity.record.events` |
@@ -73,7 +73,7 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 - 권장 에이전트: Codex / Claude.
 
 ### social-service — New
-- 모듈: Relationship, Group, Invitation, Recommendation Letter, Social Feed, Privacy (v3 §6.3).
+- 모듈: Relationship, ~~Group, Invitation~~, Recommendation Letter, Social Feed, Privacy (v3 §6.3 원문 보존. Group·Invitation은 D-V41-07에 따라 community로 이동).
 - **V4.1 갱신(2026-12-02, D-V41-07):** Group·Invitation(그룹 초대)은 community-service 소유로 확정됐다. social에는 구현하지 않는다. 아래 v3 목록의 그룹 항목은 기록으로만 남긴다("V4.1 대응" 장 참조).
 - 발행: `social.relationship.events`, ~~`social.group.events`~~(superseded), `social.recommendation.events`.
 - 소비: `user.profile.events`(표시용 요약), `moderation.sanction.events`(그룹·추천서 제한).
