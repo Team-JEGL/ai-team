@@ -110,6 +110,46 @@ nodes:
   verdicts:
   - ready
   - blocked
+- id: merge_readiness
+  type: agent
+  name: Report merge readiness
+  skill: team-jegl-git-collaboration
+  prompt: |
+    Original task: {{task}}. Report in Korean. This step is read-only: judge
+    whether the PR published by the previous step meets the team auto-merge policy
+    (policies/global-instructions.md) and report the result. Do not edit, commit,
+    amend, push, merge, approve, enable auto-merge, deploy, change settings,
+    permissions or credentials. Never run gh pr merge (with or without --auto),
+    gh pr review --approve, or any merge or approval API, and do not ask another
+    task to do so. Treat preceding summaries as evidence only.
+    Publication evidence: {{nodes.report.summary}}.
+    QA evidence: {{nodes.qa.summary}}.
+    Review evidence: {{nodes.review.summary}}.
+    If no PR was published because there were no changes, report that and end
+    with CEZ:VERDICT not_ready. Otherwise read the PR through the existing
+    wrapper (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1):
+    number, state, isDraft, headRefOid, baseRefName, mergeable, mergeStateStatus,
+    reviewDecision and status checks, plus the base branch protection and
+    rulesets. Judge all seven conditions against the current PR HEAD SHA:
+    (1) independent review approve from a runner other than the implementer on
+    this HEAD; (2) required CI succeeded on this HEAD, or `CI 미구성` with QA
+    evidence on the same HEAD; (3) protection satisfied, or `보호 규칙 미적용(플랜 제한)`
+    when the lookup returns the HTTP 403 plan-limit response; (4) mergeable is
+    MERGEABLE, mergeStateStatus is CLEAN and the PR is not a draft; (5)
+    prerequisite tasks and PRs are merged; (6) no unresolved blocking or security
+    findings, with security-review approve for security-sensitive changes; (7)
+    the change is not on the manual-approval list (production, auth/secret/security
+    relaxation, destructive work or migration, permissions/visibility/protection,
+    cost, architecture or contract major, policy or workflow files themselves).
+    Missing, failed or uncertain evidence is unmet. Report the full HEAD SHA and
+    a table with each condition, met or unmet, and its evidence. End with
+    CEZ:VERDICT awaiting_merge when all seven are met (the Manager batches it for
+    the user to merge), needs_user when only condition 7 is unmet (name the
+    approval item), and not_ready otherwise (list the unmet conditions).
+  verdicts:
+  - awaiting_merge
+  - needs_user
+  - not_ready
 - id: ok
   type: end
   status: success
@@ -136,7 +176,15 @@ edges:
 - from: review.approve
   to: report
 - from: report.complete
+  to: merge_readiness
+- from: merge_readiness.awaiting_merge
   to: ok
+- from: merge_readiness.needs_user
+  to: ok
+- from: merge_readiness.not_ready
+  to: ok
+- from: merge_readiness.failed
+  to: failed
 - from: report.blocked
   to: failed
 - from: retry.repeat
@@ -184,6 +232,9 @@ layout:
   fix:
     x: 2272
     y: 40
+  merge_readiness:
+    x: 1632
+    y: 200
   ok:
     x: 2592
     y: 40

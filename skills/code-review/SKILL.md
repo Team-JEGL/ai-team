@@ -25,6 +25,7 @@ description: Review code changes for correctness, regressions, maintainability, 
 - Explanation and suggested corrections
 - Test gaps
 - Review recommendation
+- Merge-judgment evidence (see below)
 
 Do not approve a change solely because its author
 reported successful implementation.
@@ -33,3 +34,21 @@ the team auto-merge policy only for that HEAD and only when the reviewing
 runner differs from the implementing runner. Report unresolved security
 findings at every severity and all other unresolved Critical or High
 findings as merge blockers. Reviewers do not merge pull requests.
+
+## Merge-Judgment Evidence
+Report these lines so the Manager can judge auto-merge condition 1 and 6
+without re-reading the review:
+
+- Reviewed HEAD: full SHA (and PR number when one exists)
+- Reviewer runner / implementer runner (must differ for condition 1)
+- Verdict: `approve` or `changes`
+- Unresolved blocking findings: none, or a list with severity and file
+- Unresolved security findings (any severity): none, or a list
+- Security-sensitive change: yes/no; if yes, state that a security-review
+  approve on the same HEAD is required
+- Manual-approval items touched (production, auth/secret/security relaxation,
+  destructive or migration, permissions/visibility/protection, cost,
+  architecture or contract major, policy/workflow files): none, or a list
+
+A review verdict is evidence only. Do not run `gh pr merge` (including
+`--auto`), submit a GitHub approval, or call any merge or approval API.
