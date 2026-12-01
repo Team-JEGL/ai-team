@@ -159,7 +159,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. 그래서 카탈로그에 있는 저장소만 이 표에 둔다(PR #10의 badge-service 제거 반영 기준 10개). 이번 Assessment는 카탈로그를 바꾸지 않았다.
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로, `platform-web`은 E1과 함께 ggyaal로 비공개 생성할 계획이다.
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -172,14 +172,14 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | reward-service | 배지, 업적, 경험치, 레벨, 보상 지급 결정 | Extend | 있음 |
 | notification-service | 웹 알림, 이메일, SSE, 예약 알림, 외부 메신저 | Extend | 있음 |
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
+| social-service | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
+| content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
-**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 9개는 v3 §5로 확정된 서비스다. Q-02(2026-11-30 확정)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 만든다. 생성할 때 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
+**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 7개는 v3 §5로 확정된 서비스다. Q-02(2026-11-30 확정)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 만든다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
 
 | 계획 서비스 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
-| `social-service` | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
-| `content-service` | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | `recommendation-service` | 시스템 추천 | New | 없음 |
 | `activity-service` | 활동 기록과 인증 | New | 없음 |
 | `schedule-service` | 통합 일정과 참석 | New | 없음 |
@@ -188,7 +188,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | `asset-service` | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
 | `commerce-service` | 상점, 거래, 경매, 정산 | New | 없음 |
 
-`badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. `config/repositories.psd1`에는 아직 `Create = $true`로 남아 있다. Q-01(2026-11-30 확정)에 따라 카탈로그 정리는 별도 PR로 하고 `badge_db`는 보존한다([DECISIONS](DECISIONS.md)).
+`badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. Q-01(2026-11-30 확정)에 따라 PR #10에서 카탈로그 항목을 제거했으며 `badge_db`는 보존한다([DECISIONS](DECISIONS.md)).
 
 로컬 경로와 계정은 [ARCHITECTURE_GAP_ANALYSIS 7장](ARCHITECTURE_GAP_ANALYSIS.md#7-작업-경로와-계정-매핑)을 따른다. 현행 경로는 `C:\AI\projects\<repository>`다. 백엔드·인프라·ai-team은 42jeelee, 프론트엔드(platform-web)는 ggyaal이며 에이전트와 GitHub 신원은 별개다.
 
