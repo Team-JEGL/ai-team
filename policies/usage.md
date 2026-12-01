@@ -24,12 +24,12 @@
 
 ## 병합 단계
 
-- 7개 workflow의 모든 노드는 병합하지 않으며 노드 지시의 병합 금지 문구를 유지한다. 병합은 workflow가 끝난 뒤 Manager가 [자동 병합 정책](global-instructions.md#자동-병합-정책)의 조건을 PR 현재 HEAD 기준으로 판정하는 별도 단계다. 자동 병합을 실행하는 workflow 노드, 스크립트, GitHub Action은 두지 않는다.
+- 7개 workflow의 모든 노드는 병합하지 않으며 노드 지시의 병합 금지 문구를 유지한다. 게시 workflow 5종(feature, bugfix, quick-task, complex-feature, devops)은 게시 뒤 읽기 전용 `merge_readiness` 노드가 7개 조건의 판정 표를 보고하고 `awaiting_merge`, `needs_user`, `not_ready` 중 하나로 끝난다. 이 판정은 증거일 뿐이며, 병합은 workflow가 끝난 뒤 Manager가 [자동 병합 정책](global-instructions.md#자동-병합-정책)의 조건을 PR 현재 HEAD 기준으로 판정하는 별도 단계다. 자동 병합을 실행하는 workflow 노드, 스크립트, GitHub Action은 두지 않는다.
 - quick-task 게시 경로에는 리뷰 노드가 없다. 독립 리뷰 조건을 위해 게시된 PR에 다른 runner의 team-jegl-review 작업을 배정하고 그 verdict를 같은 HEAD의 증거로 쓴다. feature·bugfix는 workflow의 코드 리뷰, complex-feature·devops는 코드·보안 리뷰 결과를 쓴다. 리뷰를 수행한 runner가 구현 runner와 같으면 별도 독립 리뷰를 배정한다.
 - CI 실패나 리뷰 반려는 같은 브랜치에서 수정 작업을 배정하고, 새 HEAD에 대해 QA와 리뷰를 다시 받는다. 같은 문제의 자동 수정은 2회까지다.
 - 병합 후 래퍼로 PR의 `MERGED` 상태와 병합 커밋 SHA를 확인한다. 확인한 뒤 진행 상태를 갱신하고 후속 작업을 시작한다. 이미 열린 종속 PR은 병합된 base와 현재 HEAD를 기준으로 의존성, 충돌, 리뷰, 필수 CI·테스트 및 보호 규칙을 다시 판정한다.
 - Dependabot PR은 team-jegl-qa(읽기 전용)로 PR 브랜치의 빌드·테스트를, team-jegl-review로 변경 내용·호환성·보안 영향을 확인한 뒤 일반 PR과 같은 조건으로 판정한다. 주요 버전 변경이 승인된 프로젝트 요구사항 또는 아키텍처의 중대한 변경에 해당하면 사용자 승인 필수 사항으로 처리한다.
-- Cezar 0.20.0의 현재 실행 수단: 매니저의 `cez manager merge`는 사용자가 승인하는 카드를 제안할 뿐이고(설치본 `dist/managers/prompts.js`), 매니저가 만든 task에는 병합 금지 시스템 프롬프트가 고정된다(`dist/managers/engine.js`의 `MANAGER_TASK_SYSTEM_PROMPT`). 카드 실행은 `dist/server/forge/github.js`의 `mergePullRequest`가 병합 가능 상태를 다시 조회한 뒤 `PUT repos/<owner>/<repo>/pulls/<n>/merge`를 호출하는 구조이며, GitHub Free 비공개 저장소에서는 실행에 실패했다. 실패 원인은 보호 규칙 조회가 플랜 제한으로 거부되어 병합 가능 판정을 받지 못한 것으로 추정되나 미검증이다. 실행 수단이 마련되기 전에는 병합을 사용자가 수행한다.
+- Cezar 0.20.0의 현재 실행 수단: 매니저의 `cez manager merge`는 사용자가 승인하는 카드를 제안할 뿐이고(설치본 `dist/managers/prompts.js`), 매니저가 만든 task에는 병합 금지 시스템 프롬프트가 고정된다(`dist/managers/engine.js`의 `MANAGER_TASK_SYSTEM_PROMPT`). 카드 실행은 `dist/server/forge/github.js`의 `mergePullRequest`가 병합 가능 상태를 다시 조회한 뒤 `PUT repos/<owner>/<repo>/pulls/<n>/merge`를 호출하는 구조이며, GitHub Free 비공개 저장소에서는 실행에 실패했다. 실패 원인은 2026-12-02 조사에서 코드로 확인했다. 보호 규칙 조회가 플랜 제한(HTTP 403)으로 거부되어 `rules-unknown`이 되고, 카드는 `overrideRules` 없이 실행되어 409로 실패한다([대체 병합 경로](../docs/autonomous-operations.md#병합-카드-실패-원인과-대체-병합-경로)). 실행 수단이 마련되기 전에는 병합을 사용자가 수행한다.
 
 ## Cezar v0.20.0 배정과 재개
 
