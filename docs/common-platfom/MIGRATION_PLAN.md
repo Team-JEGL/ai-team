@@ -177,3 +177,35 @@ E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
 | notification-service | V5 | `web_notification.category` CHECK를 신규 카테고리를 포함한 새 제약으로 교체한다. 다른 방법은 참조 테이블로 바꾸는 것이다 | 조건부. 직전 버전이 모르는 카테고리 행을 읽으면 실패할 수 있다. 롤백 전에 신규 카테고리 생산을 먼저 멈춘다 |
 | auth-service | V7 | `account_restriction`(제재 집행 상태, 출처 sanction id, 기간) | 호환 |
 | 신규 9개 서비스 | V1 | 각자 DB에서 시작한다. Outbox·Inbox·audit_log 테이블을 포함한다 | 해당 없음 |
+
+## 5. Group → Community (V4.1 §5·§11, 2026-12-01)
+
+**전제(확인).** 그룹 구현과 데이터가 아직 없다. social-service 저장소가 없고, 그룹 테이블과 운영 데이터도 없다. 2026-12-01 `gh repo list`로 확인했다. 그룹은 ai-team #11의 계약 초안에만 있다. 따라서 V4.1 §5의 "기존 Group 데이터/ID 계약 보존"이 지켜야 할 대상은 **데이터가 아니라 계약**이다. 대상은 PrincipalRef `GROUP`, ResourceRef `type=group`, 계약 초안의 `groupId` 의미다.
+
+이관 방식은 Q-27로 결정한다. 권장안 A(ARCHITECTURE_GAP_ANALYSIS C-02)의 절차는 다음과 같다.
+
+| 단계 | 내용 | 확인 | 되돌리기 |
+|---|---|---|---|
+| G0 | Q-27 결정과 community-service 저장소 생성 승인(Q-02 방식, Q-32) | 결정 기록 | — |
+| G1 | community 계약 초안 작성(V41-C1). CommunitySpace(type GLOBAL/CHANNEL/CREW/TEAM), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding. #11 그룹 계약의 기능(역할·가입 방식·초대·가입 신청·그룹 명의 실행자)을 모두 대응시킨 표를 넣는다 | 대응표 누락 0, 계약 검증 PASS | 계약 PR 미병합 |
+| G2 | #11 social 계약의 그룹 부분에 `x-status: superseded`와 대체 계약 링크를 추가한다(파일 삭제 없음). Topic 선언에서 `social.group.events`를 `superseded`로 바꾸고 `community.space.events`·`community.membership.events`를 추가한다 | 선언 일관성 검사(infrastructure CI) | 선언 되돌리기(발행 이력이 없으므로 영향 없음) |
+| G3 | ID 호환: PrincipalRef `GROUP`의 `id`와 ResourceRef `group`의 `id`는 CREW/TEAM 공간 ID로 해석한다. community는 `type=group` ResourceRef를 계속 받는다 | 계약 테스트: `group` 참조로 멤버십 조회가 된다 | — |
+| G4 | 소비 서비스(challenge V2, schedule, deliberation, social 추천서)는 멤버십 조회를 community API로 한다 | 각 작업의 계약 테스트 | — |
+
+**운영 데이터가 생긴 뒤에 옮기게 되면**(안 B, 또는 안 A 결정 전에 social에 그룹을 구현한 경우) 1장 원칙과 3장의 방식을 따른다. 그때의 계획은 다음과 같다. 실행 전에 따로 승인을 받는다.
+1. community에 같은 ID로 백필한다.
+2. 대사를 한다(공간 수, 멤버십 수, 역할별 수, 다이제스트).
+3. 쓰기 중지 전환 또는 호환 API로 옮긴다.
+4. 롤백 경계를 정한다.
+
+기존 그룹을 임의로 GLOBAL로 공개하지 않는다(V4.1 §5). 백필되는 공간의 공개 범위는 원래 그룹의 가입 방식에서 더 넓히지 않는 값으로 정한다.
+
+## 6. V4.1 추가 이관 항목 (2026-12-01)
+
+| 항목 | 내용 | 계획 | 상태 |
+|---|---|---|---|
+| POINT → 다중 재화 | V4.1 §7.1: 공통 P를 기본 재화로 삼고 채널·크루·팀·이벤트 전용 재화로 확장 | 3장(쓰기 중지 전환, D-V3-12)을 그대로 쓴다. C0에서 asset에 `CurrencyDefinition` 공통 P를 만들고, 레거시 POINT 원장을 그 `currencyId`로 백필한다. manifest·대사(3.5)에 `currencyId`를 추가한다. 활성 잔액 원본은 C6 전에는 reward, 후에는 asset으로 언제나 하나다 | 계획. E6-01 설계 PR에서 확정 |
+| 공개·공간 없는 기존 레코드 | V4.1 §11 "기존 공개/공간 없는 레코드 안전 기본값 백필" | 대상 후보: user 프로필(이미 Q-04 공개 범위가 있음), challenge(공개 목록 존재), notification(개인 소유). 백필 기본값은 **현재 노출 범위를 넘지 않는 값**으로 정한다. 예: 공개 챌린지는 PUBLIC+GLOBAL, 개인 데이터는 PRIVATE(SELF). 각 서비스의 Expand 마이그레이션(nullable 추가 → 백필 → 기본값·제약)으로 한다 | 계획. 서비스별 값은 Q-30 결정 후 정한다 |
+| AI actorKind | V4.1 §11 "AI actorKind 호환 확장" | PrincipalRef enum(USER/GROUP/SYSTEM)은 바꾸지 않는다. AI 사용자는 USER + `actorKind=AI`로 표현하자고 제안한다(Q-29와 함께 결정) | 제안 |
+
+운영 데이터 자동 삭제는 하지 않는다(V4.1 §11). 삭제·보관(C7 등)은 기존대로 사용자 승인 대상이다.

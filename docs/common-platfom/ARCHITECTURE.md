@@ -283,3 +283,9 @@ v3 §7("거대한 공통 구현 라이브러리 종속 금지")에 따라 다음
 - 공통 계약은 JSON Schema와 OpenAPI 컴포넌트 산출물로 배포한다. 여기에는 CloudEvent 봉투, Problem, PrincipalRef, ResourceRef, ParticipationScope가 포함된다. 서비스는 스키마로 계약을 검증하며 Kotlin 타입 공유를 강제하지 않는다. 이는 계약 초안 P1·D-C11을 이어받은 것이다.
 - 구현 모듈(common-web, common-kafka 등)은 선택해서 쓴다. 현재 6개 서비스는 platform-common에 의존하지 않는다. 이 상태와 Phase 03 완료 기준의 차이는 GAP-03이다.
 - GitHub Packages, SemVer, BOM과 Version Catalog 원칙은 유지한다. 서비스별 API·이벤트 계약은 각 서비스 저장소의 `contracts/`가 원본이다.
+
+## 9. V4.1 반영 메모 (2026-12-01)
+
+- V4.1 서비스 구성(18개 논리 서비스)과 소유권 원문은 [SERVICE_OWNERSHIP](SERVICE_OWNERSHIP.md)의 V4.1 절에 있다. 논리 서비스는 물리 배포 단위와 같지 않다.
+- V4.1 기술 기준의 "Keycloak/OIDC/JWT" 표기: 인증 서버는 Spring Authorization Server를 유지한다(ADR 009, D-V41-01, 2026-12-01 사용자 확정). Keycloak은 OIDC 연계 후보로만 기록한다.
+- 그 밖의 기술 기준(Kotlin/Spring Boot, PostgreSQL/Flyway, Kafka, React/TypeScript/Vite, Docker/Nginx, GitHub Actions, TDD/Testcontainers)은 7장과 같다. 실제 버전은 7장 기준이다.

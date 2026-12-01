@@ -94,3 +94,7 @@ v3 §13의 규칙 17·18에 따른 추정이다. **아래 서비스 수치는 �
 | 콘텐츠 외부 API 유료 요금제 | Q-09 |
 | GitHub Team(보호 규칙·필수 리뷰) | Q-24 |
 | 관리형 Kafka·DB 등 매니지드 서비스 | 현재 계획 없음 |
+
+### V4.1 자원 기준 (2026-12-01)
+
+V4.1 §4는 운영 기준을 OCI ARM 2 vCPU / 12GB로 제시했다. 이 값은 지침에 적힌 사용자 제공값이다. 서버에 접근해 확인하지는 않았다. 위 추정에 V4.1 신규 논리 서비스 3개(community, adventure, ai-agent)를 더하면 운영 상한은 약 15.9 GiB로 12GB를 넘는다. 그래서 전체 동시 구동을 가정하지 않고 단계별로 배포한다(D1 약 7.7 GiB, D2 약 10.4 GiB, D3 초과). 단계표, 선택지, 비용 표시는 [ARCHITECTURE_GAP_ANALYSIS C-03](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 실측 작업은 OPS-01a(ROADMAP 7.3 B-2)이고, 결정은 Q-28이다.
