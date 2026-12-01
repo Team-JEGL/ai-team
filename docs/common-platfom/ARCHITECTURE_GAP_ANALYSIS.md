@@ -80,7 +80,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | GAP-13 | 계약 초안: 각 저장소 `contracts/`로 이식 | reward는 `contracts/openapi`, challenge는 `contracts/`, web-bff는 `docs/contracts`, user PR #4는 `docs/`. auth와 notification은 계약 파일 없음 | 각 저장소 파일 목록 | 신규 서비스는 `contracts/{openapi,events}`로 통일, 기존 서비스는 수정 시 점진 이동 |
 | GAP-14 | Phase 08: 게시, 시스템 이벤트 진행, 반복형 | 게시는 내부 포트만 있음. 입력 Topic 계약이 없음(D-C25). 반복형은 400 | challenge README | E3에서 Activity 이벤트 입력으로 해소 |
 | GAP-15 | Phase 12 Nginx·HTTPS·모니터링 | 없음 | infrastructure 파일 목록 | OPS 횡단 트랙 |
-| GAP-16 | platform-web | 저장소 없음 | gh 조회 | E1과 함께 생성(Q-03 확정, ggyaal) |
+| GAP-16 | platform-web | 저장소 없음 | gh 조회 | ~~E1과 함께 생성(Q-03 확정, ggyaal)~~ **V4.1 §3 게이트로 보류(Q-31). 프론트 시작 사용자 승인 전 생성·착수 금지(`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`, ROADMAP 7.4)** |
 | GAP-17 | DEVELOPMENT_STANDARDS: 독립 리뷰 필수, 보호 규칙 | GitHub Free 조직이라 비공개 저장소에 필수 리뷰·보호 규칙을 쓸 수 없음. 열린 PR 3건 모두 reviewDecision 없음 | `docs/autonomous-operations.md` | 사용자 병합 카드 + 독립 AI 리뷰 기록을 유지. GitHub Team 전환은 비용(Q-24) |
 | GAP-18 | 서비스별 DB 추가 | `postgres-init.sh`는 빈 볼륨 최초 기동 때만 실행됨. 기존 볼륨에는 새 DB가 생기지 않음 | `compose.data.yaml` 초기화 방식 | 멱등 프로비저닝 스크립트(T-D) |
 | GAP-19 | autonomous-operations 진행 파일 | `.ai/team-jegl/progress/common-platform.json` 없음. `Read-Roadmap` 정규식은 두 자리 숫자 Phase만 인식해 E 단계를 추적하지 못함 | `scripts/TeamJegl.Progress.psm1` 45행 | ROADMAP의 기존 표는 그대로 두고 E 단계 추적은 ai-team 스크립트 후속 작업(T-H) |
@@ -180,14 +180,14 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 ### 9.1 저장소 목록
 
-`gh repo list Team-JEGL` 결과는 ai-team, infrastructure, platform-common, auth-service, user-service, notification-service, reward-service, challenge-service, web-bff 9개다. 모두 비공개다. React 저장소(platform-web 등)와 social-service, content-service 저장소는 **없다**. social·content는 카탈로그에 등록만 됐다(ai-team #13, `Create = $true`).
+`gh repo list Team-JEGL` 결과는 ai-team, infrastructure, platform-common, auth-service, user-service, notification-service, reward-service, challenge-service, web-bff 9개다. 모두 비공개다. React 저장소(platform-web 등)와 social-service, content-service 저장소는 **없다**. social·content는 카탈로그에 등록만 됐다(ai-team #13, `Create = $true`). `config/repositories.psd1:19`의 `platform-web`도 기존 설정상 `Create = $true`로 남아 있으나 자동 실행 경로는 없으며, V4.1 §3 게이트 승인 전에는 `Initialize-Project.ps1 -Apply`로 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토, AGENTS "프론트엔드 승인 상태").
 
 ### 9.2 main HEAD와 CI
 
 | 저장소 | main HEAD (최신 CI 기준) | 최신 main CI | 11-30 이후 병합된 PR |
 |---|---|---|---|
 | ai-team | `2b3533b` | 워크플로 실행 기록 없음(`gh run list` 빈 결과) | #8 v3 문서, #9 T-0, #10 badge 카탈로그 정리, #11 T-C E1 계약, #12 T-H 진행 자동화, #13 E1 카탈로그 |
-| infrastructure | `7fe2ebc` | Infrastructure checks **진행 중**(조회 시점), mail/storage checks success. 직전 `e426600`의 Infrastructure checks success | #7 T-D 멱등 DB 프로비저닝(9개 DB), Topic·DLT 선언(`config/kafka/topic-contracts.json`) |
+| infrastructure | `7fe2ebc` | Infrastructure checks success, mail/storage checks success | #7 T-D 멱등 DB 프로비저닝(9개 DB), Topic·DLT 선언(`config/kafka/topic-contracts.json`) |
 | platform-common | `d59dc34` | Foundation CI success | #4 T-A `common-contracts` 1.0.0 |
 | auth-service | `543b4ac` | Auth service CI success | #8 관리자 TOTP MFA, #9 미바인딩 인가 거부·세션 폐기 검증 |
 | user-service | `1ea3c23` | User Service CI success | #4 프로필 이미지 API, #5 T-E 프로필 이벤트 발행·reward 성장 조회 모델 |
@@ -211,8 +211,8 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | Wave 0 (user #4, notification SSE, challenge #2, T-0) | 완료 | 위 표 |
 | T-A 공통 계약 1.0.0 | 완료 | platform-common #4 |
 | T-B reward 결과 이벤트 | 완료 | reward #5. Topic 선언에서 `reward.level.events`·`reward.experience.events`가 `producer-implemented` |
-| T-C E1 계약 | 병합됨. 계약 README의 상태 표기는 "초안(독립 리뷰 전, 미승인)" 그대로다 | ai-team #11 |
-| T-D 프로비저닝 | 병합됨. 최신 main CI는 조회 시점에 진행 중 | infrastructure #7 |
+| T-C E1 계약 | 완료·병합됨. Codex 태스크 `893495cb`가 HEAD `270c46a`를 독립 재검토해 승인(2026-12-01 12:24 UTC)했고, T-A 1.0.0(`d59dc34`) 기준 검증(PASS 292/118, FAIL 0)도 통과했다. `e1-v0.1.0/README.md` 상태 표기를 실제 상태로 갱신했다 | ai-team #11(병합 `30e9f99`), PR #14 재검증 |
+| T-D 프로비저닝 | 병합됨. 최신 main CI(`7fe2ebc`) success | infrastructure #7 |
 | T-E user 프로필 이벤트 | 완료 | user #5 |
 | T-H 진행 자동화 E 단계 | 완료 | ai-team #12. `tests/Test-ProjectAutomation.ps1`이 실제 ROADMAP의 01~14·E0~E9를 검사 |
 | T-G platform-web | **미착수. V4.1 §3 게이트로 차단** | 저장소 없음(9.1) |
@@ -290,27 +290,28 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 - 근거
   - V4.1 §4: "기존 OCI ARM 2 vCPU / 12GB 기준으로 부하 측정 후 단계별 배포; 전체 JVM 동시 구동을 가정하지 않는다."
-  - 기존 추정(INFRASTRUCTURE 자원 예산, 실측 아님): 15개 서비스 메모리 상한 합 약 8.6 GiB, 운영 인프라 약 5.5 GiB, 합계 약 14 GiB, 평시 상주 10~11 GiB.
+  - 단위 참고: 지침은 `12GB`로 적혀 있어 십진 `12 GB`(약 `11.18 GiB`)인지 이진 `12 GiB`(`12,288 MiB`)인지 단위가 명시되지 않았다(OCI Ampere A1은 보통 `GiB` 단위 할당). 아래 표는 서비스·인프라 추정을 `GiB`로 합산하고, 두 기준을 함께 판정한다.
+  - 기존 추정(INFRASTRUCTURE 자원 예산, 실측 아님): 15개 서비스 메모리 상한 합 약 8.6 GiB, 운영 인프라 약 5.5 GiB(SeaweedFS `0.5 GiB` 포함 시; OCI Object Storage 사용 시 `0.5 GiB` 제외), 합계 약 14 GiB, 평시 상주 10~11 GiB.
   - shape 값 2 vCPU / 12GB는 지침에 적힌 사용자 제공값이다. **이번 작업에서 서버에 접근해 확인하지는 않았다.** OCI ARM의 OCPU와 vCPU 대응도 미확인이다.
 - 계산 (추정, 같은 근거)
   - 18개 서비스 상한 합 ≈ 8.6 GiB + community 512 MiB + adventure 640 MiB + ai-agent 640 MiB ≈ **10.4 GiB**.
   - 여기에 인프라 5.5 GiB를 더하면 ≈ **15.9 GiB**다. 12GB에 들어가지 않는다.
   - CPU 상한 합은 9.5 이상이다. 2 vCPU에서 JVM 18개를 동시에 기동하면 기동 시간과 GC 경합이 커진다.
-- 단계별 배포안 (비용 없음, 스택 변경 없음). 수치는 모두 추정이며 OPS-01a 실측 후 고친다.
+- 단계별 배포안 (비용 없음, 스택 변경 없음). 수치는 모두 추정이며 OPS-01a 실측 후 고친다. 아래 인프라 `≈ 4.3 GiB`에는 SeaweedFS(`0.5 GiB`)가 빠져 있다(Kafka 1.5, PostgreSQL 2.0, Redis 0.25, Nginx 0.06, Prometheus만 0.5). 비용 없는 SeaweedFS를 운영에 포함하면 인프라는 `≈ 4.8 GiB`다.
 
-  | 단계 | 대상 (V4.1 Phase) | 서비스 | 서비스 상한 합 | 인프라 | 합계 (OS 약 1 GiB 별도) | 판정 |
+  | 단계 | 대상 (V4.1 Phase) | 서비스 | 서비스 상한 합 | 인프라 (SeaweedFS 0.5 제외 / 포함) | 합계 (OS 약 1 GiB 포함 시) | 판정 |
   |---|---|---|---|---|---|---|
-  | D1 | 현재 MVP (Phase 1) | auth, user, challenge, reward, notification, web-bff | ≈ 3.4 GiB | Kafka 1.5, PostgreSQL 2, Redis 0.25, Nginx 0.06, 모니터링 최소(Prometheus만 ≈ 0.5) ≈ 4.3 GiB | ≈ 7.7 GiB | 12GB 안. 여유 약 3 GiB |
-  | D2 | Phase 2 | D1 + community, social, content, activity, schedule | ≈ 6.1 GiB | ≈ 4.3 GiB | ≈ 10.4 GiB | 빠듯하다. 실측으로 상한을 낮추고(작은 서비스 384 MiB) 모니터링을 최소로 유지해야 한다 |
-  | D3 | Phase 3 이후 | D2 + asset, commerce, 이후 AI Agent, Adventure, Recommendation, Deliberation, Moderation | 10 GiB 이상 | ≈ 4.3 GiB | 14 GiB 이상 | **12GB 초과.** 아래 선택이 필요하다 |
+  | D1 | 현재 MVP (Phase 1) | auth(768), user(512), challenge(512), reward(512), notification(640), web-bff(512) | `3,456 MiB` (`≈ 3.4 GiB`) | `≈ 4.3 GiB` / `≈ 4.8 GiB` | `≈ 7.7~8.2 GiB` (OS 포함 `≈ 8.7~9.2 GiB`) | `11.18 GiB`(12 GB)·`12 GiB` 모두 여유 |
+  | D2 | Phase 2 | D1 + community(512), social(512), content(640), activity(512), schedule(512) | `6,144 MiB` (`6.0 GiB`) | `≈ 4.3 GiB` / `≈ 4.8 GiB` | `≈ 10.3~10.8 GiB` (OS 포함 `≈ 11.3~11.8 GiB`) | **실측 전 초과 가능.** OS·SeaweedFS 포함 `≈ 11.8 GiB`로 십진 12 GB(`≈ 11.18 GiB`)를 넘고, `12 GiB` 기준도 여유가 거의 없다. OPS-01a 실측으로 상한 축소(작은 서비스 384 MiB 등)와 최소 모니터링 유지가 필수다 |
+  | D3 | Phase 3 이후 | D2 + asset, commerce, 이후 AI Agent, Adventure, Recommendation, Deliberation, Moderation | 10 GiB 이상 | `≈ 4.3 GiB` / `≈ 4.8 GiB` | 14 GiB 이상 | **12GB 초과.** 아래 선택이 필요하다 |
 
-- D3 초과 시 선택지
+- D3(및 D2 한계 도달) 초과 시 선택지
   - (a) 실측 기반 상한 축소: SerialGC, `MaxRAMPercentage`, CDS·AOT 캐시. 비용은 없지만 효과는 실측 전에는 알 수 없다.
   - (b) 물리 통합 배포: 부하가 낮은 논리 서비스 여러 개를 하나의 배포 단위로 묶는다. 데이터 소유(스키마·DB 계정)는 분리한 채로 둔다. V4.1 §4 "논리 서비스 개수와 물리 배포 개수는 동일하지 않다"에 맞는 방향이다. 다만 ADR 002·003(MSA·Polyrepo)의 배포 단위 해석이 바뀌므로 **사용자 결정**이 필요하다.
   - (c) 선택 기능 서비스(AI Agent, Adventure, Recommendation)는 feature flag로 끄거나 필요할 때만 기동한다.
   - (d) **[비용]** OCI shape 증설이나 추가 인스턴스. Always Free 한도 안에서 가능한지는 미확인이다. 한도를 넘으면 과금된다(Q-25).
-  - (e) **[비용 가능]** 운영 SeaweedFS 대신 OCI Object Storage를 쓰면 약 0.5 GiB를 줄인다. 무료 한도를 넘으면 과금된다.
-- 권장안: D1·D2는 비용 없이 진행한다. D2 배포 전에 OPS-01a로 실측하고 결과에 따라 (a)를 먼저 적용한다. D3 전에 (b)·(c)·(d) 중에서 사용자가 정한다. **비용이 생기는 (d)·(e)는 별도 승인 없이 진행하지 않는다.**
+  - (e) **[비용 가능]** 비용 없는 운영 SeaweedFS(`0.5 GiB`, 포함 시 인프라 `4.8 GiB`) 대신 OCI Object Storage를 쓰면 그 `0.5 GiB`를 줄여 `4.3 GiB` 쪽으로 낮춘다. 무료 한도를 넘으면 과금된다.
+- 권장안: D1은 비용 없이 진행한다. D2는 실측 전 초과 가능성이 있으므로 D2 배포 전에 OPS-01a로 실측하고 결과에 따라 (a)를 먼저 적용한다. D2 실측 후에도 부족하거나 D3 전에 (b)·(c)·(d)·(e) 중에서 사용자가 정한다. **비용이 생기는 (d)·(e)는 별도 승인 없이 진행하지 않는다.**
 
 ### C-04 이벤트 envelope와 Topic 이름 — 결정 대기(Q-29)
 
@@ -370,11 +371,11 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 
 | PR | 상태 | V4.1 영향 | 조치 |
 |---|---|---|---|
-| ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 결정 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. 계약 README 상태가 "독립 리뷰 전, 미승인"이다 | 계약 파일은 이번에 고치지 않는다. Q-27·Q-30 결정 후 다음 계약 버전(또는 community 계약)으로 갱신한다. 독립 리뷰 기록이 필요하다 |
+| ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01, `30e9f99`) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 결정 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. HEAD `270c46a`는 Codex `893495cb` 독립 재검토 승인을 받았고 T-A 1.0.0 기준 검증(PASS 292/118, FAIL 0)을 통과했다. `e1-v0.1.0/README.md` 상태 표기도 실제 상태로 갱신했다 | 계약 본문은 이번에 고치지 않는다. Q-27·Q-30 결정 후 다음 계약 버전(또는 community 계약)으로 갱신한다 |
 | ai-team #12 T-H 진행 자동화 | 병합 | ROADMAP의 E0~E9 행을 읽는다. V4.1 Phase(0~8)를 새 행으로 추가하면 자동화 Phase 목록과 테스트 기대값(01~14, E0~E9)이 바뀐다 | V4.1 Phase는 E 행으로 추가하지 않고 ROADMAP 7장에 대응표로만 둔다(Q-35). 문서 갱신 후 `tests/Test-ProjectAutomation.ps1`을 다시 실행해 확인했다(PR 본문) |
 | ai-team #13 E1 카탈로그 | 병합 | social·content는 `Create = $true`이고 community는 없다 | 안 A로 결정되면 community-service 추가 PR을 낸다. social은 relationship 범위로 그대로 유효하다 |
 | platform-common #5 봉투 1.1.0 | **열림**, CI success, 리뷰 없음 | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29 결정은 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
-| infrastructure #7 T-D | 병합. 최신 main CI 진행 중(조회 시점) | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 결정 후 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
+| infrastructure #7 T-D | 병합. 최신 main CI(`7fe2ebc`) success | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 결정 후 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
 
 ## 13. 진행 가능한 작업과 차단 작업 (2026-12-01)
 
@@ -383,7 +384,7 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 | 작업 | 저장소 | 근거 |
 |---|---|---|
 | platform-common #5 독립 리뷰와 병합 카드 | platform-common | CI success. V4.1과 충돌 없음 |
-| E1-01 user 타인 조회·검색·공개 범위 | user-service | T-C 병합, Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다 |
+| E1-01 user 타인 조회·검색·공개 범위 | user-service | T-C 승인 충족(#11 HEAD `270c46a` Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 검증 PASS 292/118), Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다 |
 | E1-08 auth 안정화(일반 MFA 확인, Back-Channel Logout, `registered.v1`) | auth-service | V4.1 Phase 1 "Auth 안정화". 결정 불필요 |
 | E3-04a reward Badge 모듈과 `badge.award.events` 발행(봉투 호환) | reward-service | T-B 완료. V4.1 §8 Reward 소유. 칭호(TITLE)는 별도 Task로 분리한다(정책 미결) |
 | OPS-01a 서비스별 메모리·기동 시간 실측과 컨테이너 상한 | infrastructure | C-03 해소에 필요. 비용 없음, 운영 배포 없음 |

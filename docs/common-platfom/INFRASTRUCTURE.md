@@ -97,4 +97,4 @@ v3 §13의 규칙 17·18에 따른 추정이다. **아래 서비스 수치는 �
 
 ### V4.1 자원 기준 (2026-12-01)
 
-V4.1 §4는 운영 기준을 OCI ARM 2 vCPU / 12GB로 제시했다. 이 값은 지침에 적힌 사용자 제공값이다. 서버에 접근해 확인하지는 않았다. 위 추정에 V4.1 신규 논리 서비스 3개(community, adventure, ai-agent)를 더하면 운영 상한은 약 15.9 GiB로 12GB를 넘는다. 그래서 전체 동시 구동을 가정하지 않고 단계별로 배포한다(D1 약 7.7 GiB, D2 약 10.4 GiB, D3 초과). 단계표, 선택지, 비용 표시는 [ARCHITECTURE_GAP_ANALYSIS C-03](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 실측 작업은 OPS-01a(ROADMAP 7.3 B-2)이고, 결정은 Q-28이다.
+V4.1 §4는 운영 기준을 OCI ARM 2 vCPU / 12GB(십진 `12 GB ≈ 11.18 GiB`, 이진 `12 GiB = 12,288 MiB`, 지침상 단위 미명시)로 제시했다. 이 값은 지침에 적힌 사용자 제공값이다. 서버에 접근해 확인하지는 않았다. 위 추정에 V4.1 신규 논리 서비스 3개(community, adventure, ai-agent)를 더하면 운영 상한은 약 15.9 GiB로 12GB를 넘는다. 그래서 전체 동시 구동을 가정하지 않고 단계별로 배포한다(D1 서비스·인프라 약 7.7~8.2 GiB / OS 포함 약 8.7~9.2 GiB, D2 서비스 `6.0 GiB`·실측 전 초과 가능 — SeaweedFS·OS 포함 약 11.8 GiB, D3 초과). 단계표(SeaweedFS 0.5 GiB 포함/제외 구분), 선택지, 비용 표시는 [ARCHITECTURE_GAP_ANALYSIS C-03](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 실측 작업은 OPS-01a(ROADMAP 7.3 B-2)이고, 결정은 Q-28이다.

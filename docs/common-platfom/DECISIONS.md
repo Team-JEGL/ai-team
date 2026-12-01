@@ -86,7 +86,7 @@ ADR 047의 "포인트 환전" 제외와 V4.1 §7.1의 관계: V4.1도 "현금 �
 |---|---|---|---|
 | C-01 | V4.1 Keycloak 표기 ↔ ADR 009(SAS) | SAS 유지 | **확정(D-V41-01, 2026-12-01)** |
 | C-02 | Group 소유 Social → Community ↔ E1 social 계약(#11) 그룹 부분, 카탈로그(#13), infrastructure 선언(#7), E1-03 선행 관계 | 안 A: social에 Group을 구현하지 않고 community로 시작. 데이터가 없어 계약만 이관 | 결정 대기(Q-27) |
-| C-03 | OCI ARM 2 vCPU / 12GB ↔ 18개 서비스(추정 상한 약 15.9 GiB, 기존 15개 기준 약 14 GiB) | D1·D2 단계 배포(비용 없음), 실측 후 D3 방식 결정. 비용 선택은 별도 승인 | 결정 대기(Q-28) |
+| C-03 | OCI ARM 2 vCPU / 12GB(단위 미명시: `12 GB ≈ 11.18 GiB` vs `12 GiB`) ↔ 18개 서비스(추정 상한 약 15.9 GiB, 기존 15개 기준 약 14 GiB) | D1은 비용 없이 배포. D2는 서비스 6.0 GiB로 OS·SeaweedFS 포함 시 약 11.8 GiB(실측 전 초과 가능)이므로 OPS-01a 실측 후 상한 축소를 먼저 적용하고, D3 방식은 실측 후 결정. 비용 선택은 별도 승인 | 결정 대기(Q-28) |
 | C-04 | V4.1 envelope 필드 후보·Topic 후보 ↔ CloudEvents 봉투 1.0.0·1.1.0, 기존 Topic | CloudEvents 유지 + 매핑, actorRef는 `data.actor`, `adventure.events`는 예외 기록 또는 분리 | 결정 대기(Q-29) |
 | C-05 | V4.1 §2 작업 경로 ↔ Q-06 | 현행 `C:\AI\projects\<repository>` 유지 | 해소(Q-06 확정 유지) |
 | C-06a | V4.1 공개 모델 ↔ Q-04 값(PUBLIC·FOLLOWERS·PRIVATE) | Q-04 유지 + 매핑, 공통 필드는 선택 필드로 확장 | 결정 대기(Q-30) |
@@ -142,7 +142,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. 확정 내용은 �
 |---|---|---|---|---|
 | Q-01 | 확정 2026-11-30 | badge-service 폐지와 reward 흡수 | **확정:** badge-service를 만들지 않고 reward가 흡수한다. `config/repositories.psd1` 카탈로그 정리는 별도 PR로 한다. `badge_db`는 보존한다 | 카탈로그 정리 PR(별도) |
 | Q-02 | 확정 2026-11-30 | 신규 서비스 저장소 생성 범위와 시점 | **확정:** 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 생성한다. 첫 대상은 social-service와 content-service(E1)다. 계정은 42jeelee | E1-02, E1-04부터 적용 |
-| Q-03 | 확정 2026-11-30 | platform-web 저장소 생성 시점 | **확정:** E1과 함께 생성한다. 계정은 ggyaal | T-G, FE 트랙 |
+| Q-03 | ~~확정 2026-11-30~~ **V4.1 게이트로 보류(Q-31)** | platform-web 저장소 생성 시점 | ~~확정: E1과 함께 생성한다. 계정은 ggyaal~~ **V4.1 §3 프론트 게이트에 따라 보류(Q-31, 2026-12-01). 프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 전까지 저장소를 생성하지 않는다(`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`). 계정은 ggyaal 유지** | T-G, FE 트랙 |
 | Q-04 | 확정 2026-11-30 | 프로필 공개 범위 (D-B12 확장) | **확정:** 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개한다. 항목별로 PUBLIC·FOLLOWERS·PRIVATE를 설정할 수 있고, 검색 노출을 끌 수 있다. 비로그인 사용자에게는 노출하지 않는다 | E1-01, social Privacy |
 | Q-05 | 확정 2026-11-30 | 닉네임 규칙 (D-B15) | **확정:** 2~20자, 한글·영문·숫자·밑줄만 허용한다. 중복을 허용한다. 30일에 한 번 변경할 수 있다 | E1-01 검색 |
 | Q-06 | 확정 2026-11-30 | v3 §3 작업 경로 해석 | **확정:** 현행 `C:\AI\projects\<repository>` 구조를 유지한다 | — |
@@ -167,7 +167,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. 확정 내용은 �
 | Q-25 | P1 | OCI 운영 서버 자원 확인과 증설 **[비용 가능]** | 현재 shape(OCPU·메모리·디스크)를 먼저 제공받아 E1 개발 배포 전에 검증 | OPS-01, E9 |
 | Q-26 | P2 | 아이템 희귀도 체계, 운영 상점 가격, 재화 정식 명칭(D-B02) | E6 착수 전 별도 경제 설계 문서로 결정 | E6 |
 | Q-27 | **V4.1-P0** | Group을 Social에서 Community로 옮기는 방식(C-02) | 안 A: social에 Group을 구현하지 않고 community-service로 시작한다. #11 그룹 계약은 superseded로 표시하고 community 계약으로 옮긴다. PrincipalRef `GROUP`·ResourceRef `group`은 유지한다. 데이터가 없어 이관 비용이 없다(MIGRATION_PLAN 5장) | E1-03 대체 작업, E2-02, E3-01, E4-02, E5-01, V41-C1 승인 |
-| Q-28 | V4.1-P1 (D2 배포 전) | 12GB 기준 물리 배포 방식(C-03) **[비용 선택 포함]** | D1·D2는 비용 없이 단계 배포. OPS-01a 실측 후 상한 축소를 먼저 적용. D3 전에 물리 통합 배포 / 선택 서비스 flag 기동 / **[비용]** 증설 중에서 고른다 | D3 배포 |
+| Q-28 | V4.1-P1 (D2 배포 전) | 12GB(`12 GB = 11.18 GiB` vs `12 GiB`) 기준 물리 배포 방식(C-03) **[비용 선택 포함]** | D1은 비용 없이 배포. D2는 실측 전 초과 가능(OS·SeaweedFS 포함 약 11.8 GiB)이므로 OPS-01a 실측 후 상한 축소를 먼저 적용. D2 부족 시 또는 D3 전에 물리 통합 배포 / 선택 서비스 flag 기동 / **[비용]** 증설·Object Storage 대체 중에서 고른다 | D2(실측 후 확인), D3 배포 |
 | Q-29 | **V4.1-P0** | envelope 매핑과 actorRef 위치, 봉투 `source` 허용 목록 방식, `adventure.events` 이름(C-04) | CloudEvents 유지 + 매핑(EVENT_CONTRACT_PLAN 8.1). actorRef는 `data.actor`(PrincipalRef + actorKind). 허용 목록 대신 패턴 + 서비스 목록 대조 테스트. `adventure.events`는 D-V3-06과 같은 예외로 기록 | 봉투 1.2.0, V41-C1 이벤트, 신규 생산자 |
 | Q-30 | **V4.1-P0** | 공개 모델 매핑(C-06a): Q-04 값과 V4.1 visibility·audience·policyVersion | Q-04 유지. PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF). 공통 필드는 선택 필드로 추가 | V41-C1 승인, E1-05, 공개 백필(MIGRATION_PLAN 6장) |
 | Q-31 | **V4.1-P0** | Q-03(E1과 함께 platform-web 생성)과 V4.1 프론트 게이트(C-06b) | 게이트 우선. 저장소 생성도 프론트 승인 시점으로 미룬다 | T-G |
@@ -236,7 +236,7 @@ Approval Status:
 | 2026-11-30 | 독립 리뷰(Codex, 02eb37d) 반영: D-V3-10 봉투 식별자 유지, 포인트 이관 호환 API·워터마크·롤백 조건, Q-01·Q-17 범위 축소 | PR #8 리뷰 |
 | 2026-11-30 | 재검토(208b3b7) 반영: 포인트 이관을 쓰기 중지 전환으로 변경(D-V3-12), Q-17 갱신, 계약 초안 해시를 원본·정제본으로 분리 | PR #8 재검토 |
 | 2026-11-30 | 사용자 P0 결정 Q-01~Q-06 확정 반영 | 사용자 결정 |
-| 2026-12-01 | V4.1 반영: D-V41-01~06, 충돌 목록 C-01~C-08, Q-27~Q-36, 기존 Q 항목 갱신, 프론트 게이트 상태. C-01(인증 서버 SAS 유지, Keycloak은 OIDC 연계 후보)은 사용자 확정 | V4.1 지침, 사용자 결정 2026-12-01 |
+| 2026-12-01 | V4.1 반영: D-V41-01~06, 충돌 목록 C-01~C-08, Q-27~Q-36, 기존 Q 항목 갱신, 프론트 게이트 상태. C-01(인증 서버 SAS 유지, Keycloak은 OIDC 연계 후보)은 사용자 확정. PR #14 검토 반영(프론트 게이트 충돌 문구 정비·Q-03 보류 표시, T-C 승인 근거 정정, D2 산식 6.0 GiB 및 GB/GiB·SeaweedFS 정합화) | V4.1 지침, 사용자 결정 2026-12-01, PR #14 독립 검토 `2f7fec12` |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 

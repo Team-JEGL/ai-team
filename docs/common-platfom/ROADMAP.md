@@ -125,6 +125,8 @@ Phase 04 이전에 최소 이메일 전달 기능을 확보하고 Phase 10에서
 
 Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행한다.
 
+> **V4.1 §3에 따라 바로 위 문장의 프론트엔드 부분은 무효다(2026-12-01).** 기준은 7.4와 [AGENTS "프론트엔드 승인 상태"](AGENTS.md)다. 서버 측 Web BFF API·OpenAPI·DTO·계약 테스트만 백엔드와 병렬로 진행한다. 사용자용 화면과 Admin Console UI는 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`이다. 사용자가 범위를 명시해 승인하기 전에는 시작하지 않는다. 백엔드 계약 승인은 프론트 승인이 아니다. 위 문장은 v3 원문이므로 지우지 않고 남긴다.
+
 ### 2.1 Expansion Phase 완료 기준
 
 | ID | 완료 기준 (이 기준을 모두 충족해야 다음 Phase의 필수 선행으로 인정) |
@@ -140,6 +142,11 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | E8 Advanced Features | 거래 시장, 경매·입찰·연장, 시세, 공동체 거버넌스, 고급 숙의 템플릿, 고급 추천 |
 | E9 Integration | 전체 통합 E2E, 운영 환경(OCI) 검증, 성능·보안·동시성·장애 복구, Discord·카카오톡, Project-C 연동 계약 |
 
+**V4.1 §3 적용(2026-12-01).** 위 완료 기준의 웹 화면 항목(E1 "BFF·웹 화면", E2 "통합 캘린더 BFF·웹" 등)은 다음처럼 나눈다.
+- 서버 측 BFF 부분은 그대로 완료 기준이다.
+- 웹 화면 부분은 프론트 시작 사용자 승인 전에는 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`로 표시한다. 이 상태가 다음 Phase의 백엔드 작업을 막지 않는다.
+- 화면 작업을 시작하거나 위임하는 근거로 쓰지 않는다.
+
 ## 3. 기존 Phase 04부터 14까지의 이관
 
 기존 번호(01~14)는 1장 표에 그대로 남긴다. 아래 표는 각 Phase에 남은 작업이 Expansion Roadmap의 어디로 가는지를 보여 준다. 기존 Phase는 새 Expansion 작업이 모두 끝나야 완료로 판정한다.
@@ -154,7 +161,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | Phase 05 User | 이미지 API | Wave 0 (user-service PR #4) |
 | Phase 05 User | 프로필 이벤트, 레벨 조회 모델 | Wave 2 T-E |
 | Phase 05 User | 타인 조회·검색·공개 범위 | E1 (E1-01) |
-| Phase 06 Web | BFF 조합, platform-web | E1부터 각 Phase의 BFF·FE 병행 트랙 (E*-BFF, E*-FE) |
+| Phase 06 Web | BFF 조합, platform-web | E1부터 각 Phase의 서버 측 BFF 트랙(E*-BFF). **FE 병행 트랙과 platform-web은 V4.1 §3에 따라 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`**(7.4) |
 | Phase 07 Reward | 결과 이벤트 발행 | Wave 1 T-B |
 | Phase 07 Reward | 관리자 조정 | E7 착수 전 (D-B16, 음수 정정 제외 유지) |
 | Phase 07 Reward | 포인트 | E6 (이관) |
@@ -163,7 +170,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | Phase 10 Notification | SSE 상한 | Wave 0 (notification-service PR #4) |
 | Phase 10 Notification | 예약 알림·수신 정책·신규 카테고리 | E2 (이후 각 Phase에서 카테고리 추가) |
 | Phase 10 Notification | Discord·카카오톡 | E9 |
-| Phase 11 Admin | 관리 API·화면 | 각 E Phase의 관리 기능 + E7. 권한 매트릭스 D-B16 필수 |
+| Phase 11 Admin | 관리 API·화면 | 각 E Phase의 관리 기능(서버 측 Admin API) + E7. 권한 매트릭스 D-B16 필수. **관리 화면(Admin Console UI)은 V4.1 §3에 따라 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`** |
 | Phase 12 Operations | Nginx·HTTPS·Secret·모니터링·배포·백업 | OPS 횡단 트랙(E1~E9 병행), 완료 검증은 E9 |
 | Phase 13 Integration | 통합·보안·성능·OCI 자원 | E9 |
 | Phase 14 Production | OCI 배포 | E9 이후 별도 게이트. 기존 번호를 유지하고 사용자 승인 필수 |
@@ -206,52 +213,52 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | T-0 | ai-team | 계약 초안 `v0.1.0-draft` 이관 | — | 4.1 고정값 일치, 검증 스크립트 PASS·FAIL 0 출력 첨부, 로컬 경로·로그 제외 | `contracts/common-platform/v0.1.0-draft/` | team-jegl-quick-task |
 | T-A | platform-common | 공통 계약 산출물 모듈 | T-0 | 5장 Wave 1 참조 | `common-contracts` 1.0.0 스키마와 `$id` | team-jegl-feature |
 | T-B | reward-service | XP·레벨 결과 이벤트 Outbox 발행 | T-0 | 5장 Wave 1 참조 | `reward.experience.granted.v1`, `reward.level.increased.v1` 발행 | team-jegl-feature |
-| T-C | ai-team (계약) | E1 계약 초안: user 확장, social, content | 작성: T-0. **최종 검증·승인: T-A 병합** | 5장 Wave 1 참조 | `contracts/common-platform/e1-v0.1.0/` | team-jegl-complex-feature |
+| T-C | ai-team (계약) | E1 계약 초안: user 확장, social, content | 작성: T-0. **최종 검증·승인: T-A 병합** | 5장 Wave 1 참조. **완료(2026-12-01): #11 병합, Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 기준 검증 PASS** | `contracts/common-platform/e1-v0.1.0/` | team-jegl-complex-feature |
 | T-D | infrastructure | 멱등 DB·계정 프로비저닝, Topic·DLT 선언 목록 | — | 기존 볼륨에 신규 DB 추가 재실행 테스트, 기존 6개 DB 무변경, CI 스모크 | Topic·DB 선언 파일 | team-jegl-devops |
 | T-E | user-service | 프로필 이벤트 발행, 레벨·XP 조회 모델 | T-B | `user.profile.created/updated.v1` 생산자 테스트, reward 이벤트 재수신 멱등 | `user.profile.events` | team-jegl-feature |
 | T-F | auth-service | `account_restriction` 골격 | Q-11 | E7로 연기 가능 | — | (E7) |
-| T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. E1과 함께 저장소 생성(ggyaal, Q-03 확정) 후 앱 골격, 로그인·프로필 화면 | 프론트 시작 사용자 승인 | BFF 계약 Mock 기반 화면, Vitest·Playwright | — | team-jegl-feature |
+| T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. 승인 후 저장소 생성(ggyaal, Q-03은 Q-31로 보류), 앱 골격, 로그인·프로필 화면 (화면 목록·API 요구사항 문서만 사전 작성 허용) | 프론트 시작 사용자 승인 | 승인 범위 내 화면·Vitest·Playwright (Mock 기반 화면 구현도 승인 전 금지) | — | team-jegl-feature |
 | T-H | ai-team | 진행 자동화의 E 단계 추적 | — | `Read-Roadmap`이 01~14와 E0~E9를 함께 읽고 기존 진행 파일 호환 | — | team-jegl-feature |
-| E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
+| E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 — **충족**(ai-team #11 HEAD `270c46a`, Codex 독립 재검토 `893495cb` 승인, T-A 1.0.0 기준 검증 PASS, 2026-12-01) | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
 | E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07 | 팔로우·요청·맞팔로우·차단·뮤트, 차단 시 관계 해제 | `social.relationship.events` | team-jegl-complex-feature |
 | E1-03 | social-service | Group·Membership·Role·Invitation | E1-02, Q-08 | 역할 권한, 초대와 추천 구분 | `social.group.events`, 멤버십 조회 API | team-jegl-feature |
 | E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리 데이터 확장(코드 변경 없이 추가) | `content.catalog.events` | team-jegl-complex-feature |
 | E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 | 검수 상태 전이, 비공개 접근 차단 | — | team-jegl-feature |
-| E1-06 | web-bff / platform-web | 프로필·팔로우·그룹·콘텐츠 조합 API와 화면 | E1-01·02·03·04 계약, T-G | 부분 실패 처리, CSRF, E2E | BFF OpenAPI E1 | team-jegl-feature |
+| E1-06 | web-bff / platform-web | 프로필·팔로우·그룹·콘텐츠 조합 API와 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E1-01·02·03·04 계약 (T-G는 화면 부분에만 선행) | 부분 실패 처리, CSRF, E2E | BFF OpenAPI E1 | team-jegl-feature |
 | E1-07 | auth-service | 외부 계정 연결(Google·Kakao·Discord) | 외부 앱 등록 | 소유권 양쪽 인증, 이메일 자동 병합 금지 | — | team-jegl-complex-feature |
 | E1-08 | auth-service | 일반 MFA 확인, Back-Channel Logout, `registered.v1` | — | D-C19 반영, 세션 폐기 전파 테스트 | `auth.account.registered.v1` | team-jegl-feature |
 | E2-01 | activity-service | 정의·기록·수동 인증·중복 방지·정정·이벤트 | E1-04, Q-10 | 동일 활동 중복 거부, 정정 이력 보존 | `activity.record.events` | team-jegl-complex-feature |
 | E2-02 | schedule-service | 일정·반복·종일·참석·인원·타임존·공개 범위 | E1-03 | 타임존·DST 경계, 인원 초과 동시성 | `schedule.events`, commandType `schedule.create-entry` | team-jegl-complex-feature |
 | E2-03 | notification-service | 예약 알림, 수신 정책, 카테고리 확장(V5) | E2-02 | 수신 거부 존중, 직전 버전 롤백 절차 | — | team-jegl-feature |
 | E2-04 | activity-service | 외부 API 인증 | E2-01, 제공자 결정 | 인증 수준·출처 기록 | — | team-jegl-feature |
-| E2-05 | web-bff / platform-web | 통합 캘린더, 다가오는 일정 | E2-02, T-G | 일·주·월 조회, 타임존 표시 | BFF OpenAPI E2 | team-jegl-feature |
+| E2-05 | web-bff / platform-web | 통합 캘린더, 다가오는 일정 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E2-02 (T-G는 화면 부분에만 선행) | 일·주·월 조회, 타임존 표시 | BFF OpenAPI E2 | team-jegl-feature |
 | E3-01 | challenge-service | ParticipationScope·PrincipalRef 참여(V2), 공동 목표 정책, 기여도 | E1-03 | 4개 공동 목표 정책, v1·v2 병행 발행(아래) | `challenge.participation.completed.v2`, commandType `challenge.create`·`challenge.request-change` | team-jegl-complex-feature |
 | E3-02 | challenge-service | Activity 이벤트 진행 입력, 게시 API, 반복형 | E2-01, Q-16 | 활동 재수신 멱등, 도메인 유효성 검증 | — | team-jegl-feature |
 | E3-03 | challenge-service | Competition 모듈, `challenge.competition.events` | E3-01 | 5유형·6측정 방식 판정 테스트 | `challenge.competition.events` | team-jegl-complex-feature |
 | E3-04 | reward-service | Badge·Achievement, `badge.award.events` 발행, `reward.grant.events`(XP·BADGE) | T-B | **badge 봉투 호환 테스트**(EVENT_CONTRACT_PLAN 4.1-4) | `badge.award.granted.v1`, `reward.grant.issued.v1` | team-jegl-feature |
-| E3-05 | web-bff / platform-web | 챌린지·대결 화면 | E3-01, E3-03, T-G | 개인·그룹·전체 참여 화면 | BFF OpenAPI E3 | team-jegl-feature |
+| E3-05 | web-bff / platform-web | 챌린지·대결 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E3-01, E3-03 (T-G는 화면 부분에만 선행) | 개인·그룹·전체 참여 화면 | BFF OpenAPI E3 | team-jegl-feature |
 | E4-01 | content-service | 좋아요·평점·순위·컬렉션·관심 | E1-04 | 순위 재정렬 동시성 | `content.preference.events` | team-jegl-feature |
 | E4-02 | social-service | 범용 추천서 | E1-03, T-A | 개인·그룹 4개 조합, 복수 ResourceRef, 그룹 명의 실행자 기록, 수신 정책, 수신만으로 가입·참석 확정 안 됨 | `social.recommendation.events` | team-jegl-complex-feature |
 | E4-03 | recommendation-service | 저장소 + 규칙 기반 추천, 취향 일치율 | E4-01, E2-01, E1-02 | 허용된 관계만 사용, 비공개 데이터 제외 | 추천 API | team-jegl-complex-feature |
-| E4-04 | web-bff / platform-web | 콘텐츠 순위·컬렉션·추천서·추천 피드 | E4-01, E4-02, E4-03 계약 | 추천서 보낸·받은 목록, 읽음·반응 | BFF OpenAPI E4 | team-jegl-feature |
+| E4-04 | web-bff / platform-web | 콘텐츠 순위·컬렉션·추천서·추천 피드 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E4-01, E4-02, E4-03 계약 (T-G는 화면 부분에만 선행) | 추천서 보낸·받은 목록, 읽음·반응 | BFF OpenAPI E4 | team-jegl-feature |
 | E5-01 | deliberation-service | 절차 엔진·템플릿 버전·단계·전이·예약 진행 | E1-03 | 진행 중 절차의 템플릿 버전 고정 | `deliberation.procedure.events` | team-jegl-complex-feature |
 | E5-02 | deliberation-service | 참여자·역할·모집, 문서·제출·버전·접근 권한 | E5-01, Q-21 | 본 진행 전 제출, 원본 보존 | — | team-jegl-complex-feature |
 | E5-03 | deliberation-service | 토론·투표·결론·소수 의견, 실행 요청 | E5-02, **E2-02**(schedule commandType), **E3-01**(challenge commandType) | 등록되지 않은 commandType 거부, 실행 상태 추적 | `deliberation.resolution.events` | team-jegl-complex-feature |
 | E5-04 | deliberation-service | AI 참여·요약 | E5-03, Q-20 | AI 의견 구분, 외부 전송 데이터 범위 테스트 | — | team-jegl-complex-feature |
-| E5-05 | web-bff / platform-web | 숙의 목록·진행·문서 제출·투표 화면 | E5-02, E5-03 계약 | 역할별 화면 권한 | BFF OpenAPI E5 | team-jegl-feature |
+| E5-05 | web-bff / platform-web | 숙의 목록·진행·문서 제출·투표 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E5-02, E5-03 계약 (T-G는 화면 부분에만 선행) | 역할별 화면 권한 | BFF OpenAPI E5 | team-jegl-feature |
 | E6-01 | asset-service | 저장소 + Item·Inventory·Wallet·Reservation·Ledger | T-A, T-D | 중복 지급·결제·판매, 복제, 음수 잔액 방지 동시성 테스트 | asset API, `asset.transaction.events` | team-jegl-complex-feature |
 | E6-02 | reward-service / asset-service | 포인트 이관 C0~C6(쓰기 중지 전환) | E6-01, E3-04, MIGRATION_PLAN 3.8 미해결 항목 결정. 운영 실행 시에만 Q-17 | MIGRATION_PLAN 3.6 리허설 전 항목 통과, C4 대사 0건, 3.5-B·C 통과 | 호환 조회·차감 API | team-jegl-complex-feature |
 | E6-03 | commerce-service | 저장소 + Shop·Order·Gift·Exchange·Transfer | E6-02 C6 완료 | 예약→확정 원자성, 실패 시 해제 | `commerce.transaction.events` | team-jegl-complex-feature |
-| E6-04 | web-bff / platform-web | 인벤토리·지갑·상점 화면 | E6-01, E6-03 계약 | 잔액·이력·구매 흐름 E2E | BFF OpenAPI E6 | team-jegl-feature |
+| E6-04 | web-bff / platform-web | 인벤토리·지갑·상점 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E6-01, E6-03 계약 (T-G는 화면 부분에만 선행) | 잔액·이력·구매 흐름 E2E | BFF OpenAPI E6 | team-jegl-feature |
 | E7-00 | auth-service | 역할 부여·roles claim, MODERATOR MFA | D-B16, Q-13 | 역할 변경 시 세션 폐기 | roles claim | team-jegl-feature |
 | E7-01 | moderation-service | 저장소 + 신고·조사·사건·증거 보존 | E7-00, Q-14 | 신고 횟수만으로 제재 안 함 | `moderation.report.events` | team-jegl-complex-feature |
 | E7-02 | deliberation / moderation | 재판 템플릿 필수 정책, 소명, 평결, 항소 | E5-03, E7-01, Q-19 | 일반 사용자가 필수 정책 제거 불가 | `moderation.sanction.events` | team-jegl-complex-feature |
 | E7-03 | 각 소유 서비스 | 제재 집행 | E7-01 | 소유 서비스별 집행·해제 | — | team-jegl-feature × 서비스 |
-| E7-04 | web-bff / platform-web | 신고·사건·재판·제재 관리 화면 | E7-01, E7-02 계약, E7-00 | 운영자 MFA·권한별 화면 | BFF OpenAPI E7 | team-jegl-feature |
+| E7-04 | web-bff / platform-web | 신고·사건·재판·제재 관리 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E7-01, E7-02 계약, E7-00 (T-G는 화면 부분에만 선행) | 운영자 MFA·권한별 화면 | BFF OpenAPI E7 | team-jegl-feature |
 | E8-01 | commerce-service | Marketplace·Auction·Bid·연장·Price History | E6-03, Q-23 | 마감 경합, 연장 정책 | `commerce.auction.events` | team-jegl-complex-feature |
 | E8-02 | deliberation-service | 공동체 거버넌스·고급 템플릿 | E5-03 | 일반 권한으로 제재·강제 이전 불가 | — | team-jegl-feature |
 | E8-03 | recommendation-service | 고급 추천 | E4-03, 데이터 축적 | 오프라인 평가 지표 | — | team-jegl-feature |
-| E8-04 | web-bff / platform-web | 거래 시장·경매장·시세·거버넌스 화면 | E8-01, E8-02 계약 | 입찰·마감 표시 E2E | BFF OpenAPI E8 | team-jegl-feature |
+| E8-04 | web-bff / platform-web | 거래 시장·경매장·시세·거버넌스 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E8-01, E8-02 계약 (T-G는 화면 부분에만 선행) | 입찰·마감 표시 E2E | BFF OpenAPI E8 | team-jegl-feature |
 | E9-01 | 전체 | 통합 E2E·성능·보안·장애 복구·OCI 자원 검증 | E1~E8 | 핵심 흐름, 실측 자원표 갱신 | — | team-jegl-qa |
 | E9-02 | notification-service | Discord·카카오톡 연동 | Q-22 | 공식 API, 수신 동의 | — | team-jegl-feature |
 | E9-03 | ai-team (계약) | Project-C 연동 계약 | T-A | ResourceRef namespace `project-c` | Project-C 계약 | team-jegl-complex-feature |
@@ -267,7 +274,7 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 배정 원칙은 `policies/global-instructions.md`를 따른다.
 - 백엔드 구현: Codex(1순위)
 - 설계와 리뷰: Claude
-- 프론트엔드: Antigravity(ggyaal 계정)
+- 프론트엔드: Antigravity(ggyaal 계정). **V4.1 §3에 따라 사용자 승인 범위 안에서만 배정한다. 승인 전에는 프론트 Task를 위임하지 않는다**
 
 구현과 리뷰는 같은 AI에게 맡기지 않는다. 동시 실행은 3개다. `docs/autonomous-operations.md`에 따르면 PR 대기 작업도 슬롯을 차지한다.
 
@@ -342,10 +349,10 @@ T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
 | 1 | T-D infrastructure 프로비저닝 | Codex / Claude | 계약 불필요 |
 | 2 | T-E user 프로필 이벤트·레벨 조회 모델 | Codex / Claude | T-B 병합 후 |
 | 3 | T-H 진행 자동화 E 단계 지원 | Codex / Claude | ai-team |
-| 4 | E1-01, E1-02, E1-04 | Codex / Claude | T-C 승인 + social·content 저장소 생성(Q-02 확정) 후 동시 3개 |
-| 5 | T-G, E1-06 | Antigravity / Claude | E1과 함께 platform-web 생성(Q-03 확정) 후 백엔드와 병행 |
+| 4 | E1-01, E1-02, E1-04 | Codex / Claude | T-C 승인(2026-12-01 충족) + social·content 저장소 생성(Q-02 확정) 후 동시 3개 |
+| 5 | ~~T-G, E1-06~~ **V4.1 §3에 따라 무효(2026-12-01).** T-G와 E1-06 화면은 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(7.4, Q-31). E1-06의 서버 측 BFF API만 진행할 수 있다 | Codex / Claude (BFF API) | 원래 내용: "Antigravity / Claude, E1과 함께 platform-web 생성(Q-03 확정) 후 백엔드와 병행". 화면과 platform-web 생성은 프론트 시작 사용자 승인 후 |
 
-BFF·FE 병행 트랙은 E1-06, E2-05, E3-05, E4-04, E5-05, E6-04, E7-04, E8-04다. 각 작업은 해당 Phase 백엔드 계약이 승인되면 Mock으로 시작한다. 실서비스 E2E는 백엔드 병합 뒤에 한다(v3 §11, §13 규칙 7).
+~~BFF·FE 병행 트랙은 E1-06, E2-05, E3-05, E4-04, E5-05, E6-04, E7-04, E8-04다. 각 작업은 해당 Phase 백엔드 계약이 승인되면 Mock으로 시작한다.~~ **V4.1 §3에 따라 무효(2026-12-01).** 이 작업들의 화면 부분은 백엔드 계약 승인으로 시작하지 않는다. Mock 기반 화면 구현도 프론트 구현이므로 시작하지 않는다. 사용자가 범위와 Figma 프레임을 명시해 승인한 범위만 시작한다(7.4, AGENTS "프론트엔드 승인 상태"). 같은 작업의 서버 측 BFF API·OpenAPI·DTO·계약 테스트는 해당 Phase 백엔드 계약이 승인되면 진행한다. 실서비스 E2E는 백엔드 병합 뒤, 화면 E2E는 프론트 승인 뒤에 한다(v3 §11, §13 규칙 7 중 프론트 부분은 V4.1 §3으로 대체).
 
 Expansion Phase 사이에서도 선행이 충족된 작업은 다음 Phase 것이라도 빈 슬롯에 당겨 쓴다. 같은 저장소의 작업은 디렉터리가 겹치지 않을 때만 병렬로 돌린다.
 
@@ -386,6 +393,7 @@ flowchart LR
   E701 & E702 & E700 --> E704[E7-04 FE]
   E801 & E802 --> E804[E8-04 FE]
   E106 & E205 & E305 & E404 & E505 & E604 & E704 & E804 & E803 & E504 & E703 & E203 & E302 & E105 & E204 --> E9[E9 통합]:::gate --> P14[Phase 14 Production]:::gate
+  GATE[프론트 시작 사용자 승인 — V4.1 §3]:::gate -.화면 부분 선행.-> TG & E106 & E205 & E305 & E404 & E505 & E604 & E704 & E804
   classDef gate fill:#fde68a,stroke:#b45309
 ```
 
@@ -461,7 +469,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
 묶음 시작 전에 platform-common #5(봉투 1.1.0) 독립 리뷰를 짧은 리뷰 작업으로 처리한다. 리뷰 대기도 슬롯을 차지하기 때문이다(`docs/autonomous-operations.md`). 구현과 리뷰는 서로 다른 AI가 맡는다.
 
 **B-1 · E1-01 user-service 타인 프로필 조회·검색·공개 범위** — 구현 Codex, 리뷰 Claude
-- 소유 도메인: User. 의존: T-C 계약(#11 user 0.2.0-draft), Q-04·Q-05(확정). 변경 파일: user-service `src/`, 새 Flyway 버전 파일, `contracts/`.
+- 소유 도메인: User. 의존: T-C 계약(#11 user 0.2.0-draft) — **승인 충족**(PR #11 HEAD `270c46a`, Codex 태스크 `893495cb` 독립 재검토 승인, 2026-12-01 병합). platform-common `common-contracts` 1.0.0(`d59dc34`) 기준 재검증은 T-0 검증기 PASS 292 / FAIL 0, `check-e1` PASS 118 / FAIL 0이다(PR #14에서 재실행). Q-04·Q-05는 확정이다. 변경 파일: user-service `src/`, 새 Flyway 버전 파일, `contracts/`.
 - Acceptance Criteria:
   1. `GET /api/v1/profiles/{userId}`와 `GET /api/v1/profiles?query=`가 #11 user OpenAPI를 통과한다(계약 테스트).
   2. 공개 범위 테스트(Q-04): 로그인 사용자 기본 공개, 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 요청 거부. FOLLOWERS 항목은 팔로우 관계 조회 수단(social)이 생기기 전까지 **본인 외에는 노출하지 않는다**(V4.1 §5 "불확실하면 거부").
@@ -477,7 +485,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
   1. D1 서비스 6개(auth, user, challenge, reward, notification, web-bff)와 인프라에 대해 컨테이너 메모리 상한과 JVM 옵션(`MaxRAMPercentage` 등)을 개발용 overlay로 둔다. 기존 Compose 기본 동작은 바뀌지 않는다.
   2. CI(GitHub Actions)에서 각 서비스의 기동 시간, idle RSS, 스모크 요청 후 RSS를 측정한다. 결과 표를 CI 아티팩트로 남긴다. 측정 환경(x86 runner)을 명시하고, ARM(OCI) 실측은 미실행으로 보고한다.
   3. 측정값과 INFRASTRUCTURE 자원 예산 추정치를 비교한 표를 PR 본문에 적는다. D2 적재 가능 여부(12GB 기준)를 판정한다.
-  4. 운영 배포, OCI 설정 변경, 비용이 생기는 작업은 하지 않는다.
+  4. 운영 배포, OCI 설정 변경, 비용이 생기는 작업은 하지 않는다. GitHub Actions는 비공개 저장소에서 플랜의 무료 분(minutes)을 소모한다. 착수 전에 남은 분과 한도 초과 시 과금 여부를 확인한다. 측정 워크플로는 수동 실행(`workflow_dispatch`)이나 PR 한정으로 두고, 예상 소모 분을 PR에 적는다. 한도를 넘을 가능성이 있으면 실행하지 않고 보고한다 **[비용 가능]**.
   5. Infrastructure CI success와 독립 리뷰 기록.
 
 **B-3 · V41-C1 Community/Privacy 계약 초안** — 작성 Claude(Architect), 리뷰 Codex

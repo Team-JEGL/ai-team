@@ -152,7 +152,7 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 ### web-bff — Extend
 - 현재 구현: OIDC 로그인, Redis 세션, CSRF, 로그아웃, 본인 프로필 프록시. 근거는 PR #1·#2다.
 - v3 추가: 통합 대시보드, 캘린더, 피드, 챌린지, 그룹, 숙의, 인벤토리·지갑, 상점·경매장, 알림 조합 API. 도메인 로직은 두지 않는다.
-- 권장 에이전트: Codex / Claude. 화면 계약은 platform-web(Antigravity, ggyaal 계정)과 함께 정한다.
+- 권장 에이전트: Codex / Claude. **V4.1 §3 게이트(ROADMAP 7.4)에 따라 `platform-web` 저장소 생성·화면 구현은 사용자 승인 전까지 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`이다. 승인 전에는 서버 측 BFF API·OpenAPI·DTO·계약 테스트만 먼저 진행한다.** (v3 원문: 화면 계약은 platform-web(Antigravity, ggyaal 계정)과 함께 정한다.)
 
 ## V4.1 아키텍처 및 서비스 소유권 (원문, 2026-12-01)
 
