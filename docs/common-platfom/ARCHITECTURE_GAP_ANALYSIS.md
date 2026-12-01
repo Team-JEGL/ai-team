@@ -186,7 +186,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 | 저장소 | main HEAD (최신 CI 기준) | 최신 main CI | 11-30 이후 병합된 PR |
 |---|---|---|---|
-| ai-team | `2b3533b` | 워크플로 실행 기록 없음(`gh run list` 빈 결과) | #8 v3 문서, #9 T-0, #10 badge 카탈로그 정리, #11 T-C E1 계약, #12 T-H 진행 자동화, #13 E1 카탈로그 |
+| ai-team | `c2ae9df` (2026-12-02 갱신, 작성 당시 `2b3533b`) | 워크플로 실행 기록 없음(`gh run list` 빈 결과) | #8 v3 문서, #9 T-0, #10 badge 카탈로그 정리, #11 T-C E1 계약, #12 T-H 진행 자동화, #13 E1 카탈로그, #14 V4.1 갭 분석(`1301f58`), #15 자동 병합 정책 문서화(`c2ae9df`) |
 | infrastructure | `7fe2ebc` | Infrastructure checks success, mail/storage checks success | #7 T-D 멱등 DB 프로비저닝(9개 DB), Topic·DLT 선언(`config/kafka/topic-contracts.json`) |
 | platform-common | `d59dc34` | Foundation CI success | #4 T-A `common-contracts` 1.0.0 |
 | auth-service | `543b4ac` | Auth service CI success | #8 관리자 TOTP MFA, #9 미바인딩 인가 거부·세션 폐기 검증 |
@@ -201,8 +201,9 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | PR | HEAD | 내용 | CI | 리뷰 |
 |---|---|---|---|---|
 | platform-common #5 | `564d2f3` | CloudEvent 봉투 1.1.0 추가. `source`에 `/social-service`·`/content-service`, `type` 접두어에 `social`·`content` 허용. 1.0.0 유지 | Build/test/quality success, Secret scan success | 없음(reviewDecision 빈 값) |
+| user-service #6 (2026-12-02 추가) | `e5a3d9b` | E1-01 타인 프로필 조회·검색·공개 범위·닉네임 규칙. Flyway V4 추가 전용 | Build, test and quality success, Secret scan success (mergeStateStatus CLEAN) | 없음. 독립 리뷰 태스크 `f81a5828`(Claude)은 생성됐으나 `queued` 상태로 실행되지 않았다 |
 
-다른 저장소에는 열린 PR이 없다. 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
+다른 저장소에는 열린 PR이 없다(2026-12-02 재조회 기준, 위 user-service #6 포함). 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
 
 ### 9.4 v3 Wave의 실제 진행 (ROADMAP 5장 대비)
 
@@ -216,7 +217,8 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | T-E user 프로필 이벤트 | 완료 | user #5 |
 | T-H 진행 자동화 E 단계 | 완료 | ai-team #12. `tests/Test-ProjectAutomation.ps1`이 실제 ROADMAP의 01~14·E0~E9를 검사 |
 | T-G platform-web | **미착수. V4.1 §3 게이트로 차단** | 저장소 없음(9.1) |
-| E1-01~E1-08 | 미착수 | 저장소·코드 없음 |
+| E1-01 (V4.1 B-1) | **구현 완료·PR 게시, 독립 리뷰 대기**(2026-12-02 갱신) | user-service #6, HEAD `e5a3d9b`, CI success. Codex 태스크 `7bd925ba`가 사용 한도로 한 번 멈췄고(12-01 12:52 UTC), Antigravity 복구 태스크 `8ece3160`은 Individual quota 초과로 실패했다. 이후 `7bd925ba`가 재개돼 PR을 게시했고, 종료 시점에 `codex app-server exited with code 1`로 실패 처리됐다. 로컬 통합 테스트는 Docker 부재로 미실행, PR CI에서 통과 |
+| E1-02~E1-08 | 미착수 | social·content 저장소 미생성, 코드 없음 |
 
 진행 파일 `.ai/team-jegl/progress/common-platform.json`은 이 worktree에 없다. 운영 진행 상태는 Cezar 쪽 상태 디렉터리 기준이며, 이번 작업에서는 확인하지 않았다.
 
