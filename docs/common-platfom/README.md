@@ -44,7 +44,7 @@ V4.1 지침 15절 3번이 요구한 문서도 같은 방식으로 기존 파일�
 | EVENT_CONTRACT_PLAN.md | EVENT_CONTRACT_PLAN.md | V4.1 원문(§11)과 봉투·Topic 호환 대조(8장) |
 | MIGRATION_PLAN.md | MIGRATION_PLAN.md | Group→Community, 공개·공간 백필(5장 이후) |
 | EXPANSION_ROADMAP.md | ROADMAP.md | V4.1 원문(§12·§13), V4.1 Phase ↔ E Phase 대응, 첫 병렬 묶음, 프론트 차단 Task |
-| DECISION_LOG.md | DECISIONS.md | V4.1 결정(D-V41), 충돌 목록, 새 결정 대기 항목(Q-27~) |
+| DECISION_LOG.md | DECISIONS.md | V4.1 결정(D-V41, 2026-12-02 확정 D-V41-07~12 포함), 충돌 목록, V4.1 결정 항목(Q-27~) |
 | 프론트 승인 상태 기록 | AGENTS.md | `FRONTEND_IMPLEMENTATION_APPROVED = false`, `FIGMA_HANDOFF_STATUS = IN_PROGRESS`, `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` |
 
 V4.1 원문 위치: 머리말·§1·§2·§15는 이 README 끝, §3은 AGENTS, §4는 SERVICE_OWNERSHIP, §5~§10은 PLATFORM_REQUIREMENTS, §11은 EVENT_CONTRACT_PLAN, §12·§13은 ROADMAP, §14는 DECISIONS. 원문은 줄이거나 바꾸지 않았고 제목 수준만 낮췄다.

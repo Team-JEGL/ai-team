@@ -217,10 +217,10 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | T-D | infrastructure | 멱등 DB·계정 프로비저닝, Topic·DLT 선언 목록 | — | 기존 볼륨에 신규 DB 추가 재실행 테스트, 기존 6개 DB 무변경, CI 스모크 | Topic·DB 선언 파일 | team-jegl-devops |
 | T-E | user-service | 프로필 이벤트 발행, 레벨·XP 조회 모델 | T-B | `user.profile.created/updated.v1` 생산자 테스트, reward 이벤트 재수신 멱등 | `user.profile.events` | team-jegl-feature |
 | T-F | auth-service | `account_restriction` 골격 | Q-11 | E7로 연기 가능 | — | (E7) |
-| T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. 승인 후 저장소 생성(ggyaal, Q-03은 Q-31로 보류), 앱 골격, 로그인·프로필 화면 (화면 목록·API 요구사항 문서만 사전 작성 허용) | 프론트 시작 사용자 승인 | 승인 범위 내 화면·Vitest·Playwright (Mock 기반 화면 구현도 승인 전 금지) | — | team-jegl-feature |
+| T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. 승인 때 저장소 생성(ggyaal, Q-31 확정 2026-12-02로 Q-03 대체), 앱 골격, 로그인·프로필 화면 (화면 목록·API 요구사항 문서만 사전 작성 허용) | 프론트 시작 사용자 승인 | 승인 범위 내 화면·Vitest·Playwright (Mock 기반 화면 구현도 승인 전 금지) | — | team-jegl-feature |
 | T-H | ai-team | 진행 자동화의 E 단계 추적 | — | `Read-Roadmap`이 01~14와 E0~E9를 함께 읽고 기존 진행 파일 호환 | — | team-jegl-feature |
 | E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 — **충족**(ai-team #11 HEAD `270c46a`, Codex 독립 재검토 `893495cb` 승인, T-A 1.0.0 기준 검증 PASS, 2026-12-01) | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
-| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07 | 팔로우·요청·맞팔로우·차단·뮤트, 차단 시 관계 해제 | `social.relationship.events` | team-jegl-complex-feature |
+| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07(팔로우 부분 확정 2026-12-02, 차단·뮤트 세부 미확정) | 팔로우(공개 계정 즉시, 비공개 계정 요청·승인)·맞팔로우·차단·뮤트, 차단 시 관계 해제 | `social.relationship.events` | team-jegl-complex-feature |
 | E1-03 | social-service | Group·Membership·Role·Invitation | E1-02, Q-08 | 역할 권한, 초대와 추천 구분 | `social.group.events`, 멤버십 조회 API | team-jegl-feature |
 | E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리 데이터 확장(코드 변경 없이 추가) | `content.catalog.events` | team-jegl-complex-feature |
 | E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 | 검수 상태 전이, 비공개 접근 차단 | — | team-jegl-feature |
@@ -436,13 +436,13 @@ V4.1 Phase는 **새 Phase 행으로 추가하지 않는다.**
 - 1장의 기존 Phase 표(01~14)와 2.1의 E0~E9 표는 `Read-Roadmap`이 읽는다. `tests/Test-ProjectAutomation.ps1`은 실제 ROADMAP의 Phase ID가 01~14, E0~E9 순서인지 검사한다.
 - V4.1 Phase를 새 행으로 넣으면 자동화 상태와 테스트 기대값이 바뀐다.
 - V4.1 §1은 "기존 실행 규칙은 유지하되 신규 설계와 충돌하는 순서는 본 문서로 갱신"이라고 했다. 그래서 순서는 아래 대응표와 Task 선행 관계(4.2, 7.3~7.5)로 반영한다.
-- 이 방식은 Q-35로 확인받는다. 이 장의 표는 행이 두 자리 숫자나 `E<숫자> `로 시작하지 않게 썼다.
+- 이 방식은 사용자가 2026-12-02 확정했다(Q-35, DECISIONS D-V41-12: 단계 표를 추가하지 않음). 이 장의 표는 행이 두 자리 숫자나 `E<숫자> `로 시작하지 않게 썼다.
 
 | V4.1 Phase | 기존 E Phase·Task 대응 | 순서 변화 |
 |---|---|---|
 | Phase 0 현황·갭 분석 | E0(완료) + 이 문서 갱신(V4.1 Assessment) | — |
 | Phase 1 기존 Auth/User/Challenge/Reward 안정화, Community/Privacy 계약, Admin 인증/감사/feature flags | E1-01, E1-08, E3-04a(배지), V41-C1, V41-C2, E7-00(역할·roles claim, 결정 후) | E7-00과 감사 계약이 E7에서 Phase 1로 당겨진다 |
-| Phase 2 Community, Social, Content, Activity, Schedule, Notification 기반, 문제은행/인증 | E1-02~E1-05, community(신규), E2-01~E2-04, V41-AC1(문제은행) | Group은 E1-03(social)에서 community로 바뀐다(Q-27) |
+| Phase 2 Community, Social, Content, Activity, Schedule, Notification 기반, 문제은행/인증 | E1-02~E1-05, community(신규), E2-01~E2-04, V41-AC1(문제은행) | Group은 E1-03(social)에서 community로 바뀐다(Q-27 확정 2026-12-02) |
 | Phase 3 Reward 칭호, Asset 원장 이전, 다중 재화, 인벤토리/권한 아이템/귀속/잠금, Commerce 기본 | V41-R1(칭호), E6-01(확장), E6-02, E6-03 | 경제(E6)가 챌린지 확장(E3-01·E3-03)보다 앞선다 |
 | Phase 4 AI Gateway 사용량/예산/큐, AI 유저 생성·테스트, 정보관 | 신규(V41-AI1~2). v3 E5-04의 AI 요약은 Gateway 위로 옮긴다 | ADR 048 변경(Q-33) |
 | Phase 5 Adventure 규칙/퀘스트, 임시 채널/아이템 변화 E2E, 이벤트 제작 API | 신규(V41-ADV1~2) | — |
@@ -452,11 +452,11 @@ V4.1 Phase는 **새 Phase 행으로 추가하지 않는다.**
 
 V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성 단위 출시"에 따라, Phase 경계를 기다리지 않는다. 선행이 충족된 Task는 빈 슬롯에 먼저 넣는다(5장 규칙 유지).
 
-### 7.2 Task 선행 관계 변경 (V4.1 반영, 결정 대기 포함)
+### 7.2 Task 선행 관계 변경 (V4.1 반영, 2026-12-02 결정 반영)
 
 | Task | v3 선행 | V4.1 반영 후 |
 |---|---|---|
-| E1-03 그룹 | E1-02, Q-08 | **community-service로 재배정 제안**(Q-27). 선행: V41-C1 승인, community 저장소 생성, Q-08(SpaceRole 기본값으로 재정의) |
+| E1-03 그룹 | E1-02, Q-08 | **community-service로 재배정 확정**(Q-27, 2026-12-02). 선행: V41-C1 승인, community 저장소 생성, Q-08(SpaceRole 기본값으로 재정의) |
 | E2-02, E3-01, E4-02, E5-01 | E1-03 | community 멤버십 조회 API(위 E1-03 대체 작업) |
 | E6-01 asset | T-A, T-D | + V4.1 §7 구조(다중 재화·잠금·귀속·Entitlement) 설계 PR. 미결 수치·정책은 미정 인터페이스로 격리한다 |
 | E3-04 reward | T-B | E3-04a(배지·`badge.award.events`)와 V41-R1(칭호, 사용자 간 부여 flag OFF)로 나눈다 |
@@ -476,7 +476,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
   3. 다른 사용자의 PRIVATE 항목이 ID 직접 조회, 검색 결과, 캐시 응답 어디에서도 나오지 않는다(V4.1 §13 첫 항목 중 user 해당분).
   4. 닉네임 규칙(Q-05): 2~20자, 허용 문자, 중복 허용, 30일 제한 시 409 `USER_NICKNAME_CHANGE_TOO_SOON`.
   5. 기존 `/api/v1/profiles/me`와 `user.profile.*` 이벤트에 회귀가 없다. 이미 적용된 Flyway 파일은 고치지 않고 새 버전만 추가한다(Expand 전용, 직전 이미지 재배포로 롤백 가능).
-  6. V4.1 공개 계약 필드(`homeSpaceRef`, `audienceScopeRef`, `policyVersion`)는 Q-30 결정 전에는 API에 노출하지 않는다. 저장 구조는 나중에 컬럼을 추가해 확장할 수 있게 둔다.
+  6. V4.1 공개 계약 필드(`homeSpaceRef`, `audienceScopeRef`, `policyVersion`)는 이 Task에서 API에 노출하지 않는다. Q-30은 2026-12-02 "기존 값(Q-04) 유지 + 매핑, 공통 필드는 선택 필드"로 확정됐으므로 노출은 다음 user 계약 버전에서 한다. 저장 구조는 나중에 컬럼을 추가해 확장할 수 있게 둔다.
   7. User Service CI success(ktlint, detekt, Kover 80%, Secret 스캔)와 독립 리뷰 기록.
 
 **B-2 · OPS-01a 서비스 자원 실측과 컨테이너 상한** — 구현 Codex, 리뷰 Claude
@@ -489,7 +489,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
   5. Infrastructure CI success와 독립 리뷰 기록.
 
 **B-3 · V41-C1 Community/Privacy 계약 초안** — 작성 Claude(Architect), 리뷰 Codex
-- 소유 도메인: Community(계약), 공통 공개 계약(platform-common 변경 요청). 의존: common-contracts 1.0.0. **작성은 지금 시작하고, 승인은 Q-27·Q-30 결정 후에 한다**(T-C와 같은 방식). 변경 파일: ai-team `contracts/common-platform/community-v0.1.0/`.
+- 소유 도메인: Community(계약), 공통 공개 계약(platform-common 변경 요청). 의존: common-contracts 1.0.0. **Q-27(Community로 시작)·Q-30(기존 값 유지 + 매핑)은 2026-12-02 확정됐다. 작성·독립 리뷰 후 승인한다**(T-C와 같은 방식). 변경 파일: ai-team `contracts/common-platform/community-v0.1.0/`.
 - Acceptance Criteria:
   1. T-0 형식(OpenAPI 3.1 자체 완결, 이벤트 스키마·valid/invalid 예시)이고, T-0 검증기와 보조 검사가 PASS, FAIL 0이다. 실행 출력을 첨부한다.
   2. V4.1 §5 항목별 대응표가 있다.
@@ -523,18 +523,18 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 | E8-04 | 거래 시장·경매장·시세·거버넌스 화면 | BFF API |
 | Admin Console | 별도 Admin 앱 전체(V4.1 §10) | BFF 내부 Admin API 모듈 |
 
-해제 조건: 사용자가 승인할 화면 범위와 Figma 프레임 `node-id` 링크를 명시적으로 준다. 승인된 범위만 해제한다(V4.1 §3.3). 이 표의 T-G 차단은 Q-03(E1과 함께 생성)과 부딪힌다. 처리는 Q-31이다.
+해제 조건: 사용자가 승인할 화면 범위와 Figma 프레임 `node-id` 링크를 명시적으로 준다. 승인된 범위만 해제한다(V4.1 §3.3). T-G의 저장소 생성 시점은 Q-31로 확정됐다(2026-12-02): 게이트를 유지하고 프론트 승인 때 생성한다. 승인 전에는 생성하지 않는다(Q-03 대체).
 
 ### 7.5 V4.1로 새로 생기는 Task (계획, 미착수)
 
 | ID | 저장소 | 작업 | 선행 | 핵심 완료 기준 |
 |---|---|---|---|---|
-| V41-C1 | ai-team(계약) | Community/Privacy 계약 | — (승인은 Q-27·Q-30) | 7.3 B-3 |
+| V41-C1 | ai-team(계약) | Community/Privacy 계약 | — (Q-27·Q-30 확정 2026-12-02, 독립 리뷰 후 승인) | 7.3 B-3 |
 | V41-C2 | ai-team(계약) | Admin 감사 기록·feature flag 공통 계약 | — | 감사 필드(actor/target/reason/time/before-after/requestId), 민감 원문 최소화, flag 기본 OFF 규칙 |
 | OPS-01a | infrastructure | 자원 실측·컨테이너 상한 | T-D | 7.3 B-2 |
 | E3-04a | reward-service | 배지 모듈·`badge.award.events` 발행 | T-B | EVENT_CONTRACT_PLAN 4.1-4 봉투 호환 테스트 |
 | V41-R1 | reward-service | 칭호(TITLE), 대표 칭호, 사용자 간 부여 구조(flag OFF) | E3-04a | 사용자 간 칭호 부여 API 기본 OFF 테스트(V4.1 §13) |
-| V41-CM1 | community-service(신규) | 공간·멤버십·역할·정책 | V41-C1 승인, Q-27, 저장소 생성 | V4.1 §13 접근 AC |
+| V41-CM1 | community-service(신규) | 공간·멤버십·역할·정책 | V41-C1 승인, Q-27(확정), 저장소 생성(Q-32) | V4.1 §13 접근 AC |
 | V41-AC1 | activity-service | 문제은행·평가·능력 추정 | E2-01 | 인증 실패와 부정행위 구분, 문항 무효·재채점(V4.1 §13) |
 | V41-S1 | schedule-service | 개인 중요도 override·투영 고유키 | E2-02 | 공용 일정과 개인 중요도 격리, 반복 회차, 알림 중복(V4.1 §13) |
 | V41-A1 | asset-service | 다중 재화·Entitlement·User/System Lock·귀속 | E6-01 설계 | V4.1 §13 자산 AC 전부 |

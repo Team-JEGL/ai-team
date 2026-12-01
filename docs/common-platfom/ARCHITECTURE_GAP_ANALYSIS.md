@@ -80,7 +80,7 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 | GAP-13 | 계약 초안: 각 저장소 `contracts/`로 이식 | reward는 `contracts/openapi`, challenge는 `contracts/`, web-bff는 `docs/contracts`, user PR #4는 `docs/`. auth와 notification은 계약 파일 없음 | 각 저장소 파일 목록 | 신규 서비스는 `contracts/{openapi,events}`로 통일, 기존 서비스는 수정 시 점진 이동 |
 | GAP-14 | Phase 08: 게시, 시스템 이벤트 진행, 반복형 | 게시는 내부 포트만 있음. 입력 Topic 계약이 없음(D-C25). 반복형은 400 | challenge README | E3에서 Activity 이벤트 입력으로 해소 |
 | GAP-15 | Phase 12 Nginx·HTTPS·모니터링 | 없음 | infrastructure 파일 목록 | OPS 횡단 트랙 |
-| GAP-16 | platform-web | 저장소 없음 | gh 조회 | ~~E1과 함께 생성(Q-03 확정, ggyaal)~~ **V4.1 §3 게이트로 보류(Q-31). 프론트 시작 사용자 승인 전 생성·착수 금지(`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`, ROADMAP 7.4)** |
+| GAP-16 | platform-web | 저장소 없음 | gh 조회 | ~~E1과 함께 생성(Q-03 확정, ggyaal)~~ **V4.1 §3 게이트 유지, 프론트 승인 때 생성(Q-31 확정 2026-12-02). 프론트 시작 사용자 승인 전 생성·착수 금지(`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`, ROADMAP 7.4)** |
 | GAP-17 | DEVELOPMENT_STANDARDS: 독립 리뷰 필수, 보호 규칙 | GitHub Free 조직이라 비공개 저장소에 필수 리뷰·보호 규칙을 쓸 수 없음. 열린 PR 3건 모두 reviewDecision 없음 | `docs/autonomous-operations.md` | 사용자 병합 카드 + 독립 AI 리뷰 기록을 유지. GitHub Team 전환은 비용(Q-24) |
 | GAP-18 | 서비스별 DB 추가 | `postgres-init.sh`는 빈 볼륨 최초 기동 때만 실행됨. 기존 볼륨에는 새 DB가 생기지 않음 | `compose.data.yaml` 초기화 방식 | 멱등 프로비저닝 스크립트(T-D) |
 | GAP-19 | autonomous-operations 진행 파일 | `.ai/team-jegl/progress/common-platform.json` 없음. `Read-Roadmap` 정규식은 두 자리 숫자 Phase만 인식해 E 단계를 추적하지 못함 | `scripts/TeamJegl.Progress.psm1` 45행 | ROADMAP의 기존 표는 그대로 두고 E 단계 추적은 ai-team 스크립트 후속 작업(T-H) |
@@ -253,7 +253,9 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 - 결정: 사용자가 2026-12-01에 확정했다. **Spring Authorization Server를 유지한다(ADR 009).** V4.1의 Keycloak 표기는 도입 대상이 아니다. OIDC 연계 후보로만 기록한다(DECISIONS D-V41-01).
 - 영향: 없음. auth-service 코드·계약·토큰 claim은 그대로다. V4.1 §4의 OIDC 연계 요구는 현 구현의 OIDC 표준 엔드포인트로 충족한다. 외부 IdP(Keycloak 포함) 연계가 실제로 필요해지면 그때 별도로 결정한다.
 
-### C-02 Group 소유: Social → Community — 결정 대기(Q-27)
+### C-02 Group 소유: Social → Community — **확정(2026-12-02, 안 A)**
+
+- 결정: 사용자가 2026-12-02에 **Community로 시작(안 A)**을 확정했다(DECISIONS D-V41-07, Q-27). 아래 근거·선택지는 기록으로 남긴다.
 
 - 근거: V4.1 §4 "Group→Community". §5에는 "기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다"라고 적혀 있다.
 - 현재 상태
@@ -284,7 +286,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
   2. community 계약 초안에서 그룹 API를 공간 API로 다시 정의한다. 기존 경로 `/api/v1/groups/**`를 호환 경로로 둘지는 계약 리뷰에서 정한다.
   3. Topic은 `community.space.events`·`community.membership.events`로 한다. `social.group.events`는 선언 파일에서 `superseded`로 바꾼다. 발행된 적이 없어 소비자를 옮길 필요는 없다.
   4. 카탈로그에 `community-service`를 추가하고, infrastructure 프로비저닝 목록에 `community` DB를 추가한다. 둘 다 별도 PR이며 저장소 생성 승인 뒤에 한다.
-- 이번 작업은 계약 파일·카탈로그·infrastructure를 고치지 않았다. 결정 후 위 순서로 진행한다.
+- 이번 작업은 계약 파일·카탈로그·infrastructure를 고치지 않았다. 결정이 확정됐으므로(2026-12-02) 후속 PR에서 위 순서로 진행한다.
 
 ### C-03 자원: OCI ARM 2 vCPU / 12GB와 18개 서비스 — 결정 대기(Q-28)
 
@@ -313,7 +315,9 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
   - (e) **[비용 가능]** 비용 없는 운영 SeaweedFS(`0.5 GiB`, 포함 시 인프라 `4.8 GiB`) 대신 OCI Object Storage를 쓰면 그 `0.5 GiB`를 줄여 `4.3 GiB` 쪽으로 낮춘다. 무료 한도를 넘으면 과금된다.
 - 권장안: D1은 비용 없이 진행한다. D2는 실측 전 초과 가능성이 있으므로 D2 배포 전에 OPS-01a로 실측하고 결과에 따라 (a)를 먼저 적용한다. D2 실측 후에도 부족하거나 D3 전에 (b)·(c)·(d)·(e) 중에서 사용자가 정한다. **비용이 생기는 (d)·(e)는 별도 승인 없이 진행하지 않는다.**
 
-### C-04 이벤트 envelope와 Topic 이름 — 결정 대기(Q-29)
+### C-04 이벤트 envelope와 Topic 이름 — **확정(2026-12-02, CloudEvents 유지)**
+
+- 결정: 사용자가 2026-12-02에 **CloudEvents 유지 + 매핑**을 확정했다(DECISIONS D-V41-10, Q-29). actorRef 위치, `source` 허용 방식, `adventure.events` 이름은 아래 권장안을 기본으로 봉투 1.2.0 계약 리뷰에서 정한다.
 
 - 근거: V4.1 §11은 envelope 후보 필드로 eventId, type, schemaVersion, occurredAt, actorRef, subjectRef, correlationId, causationId, payload를 나열했다. 또 "Kafka 도메인별 토픽, 기존 명칭 조사 전 변경 금지"라고 했다.
 - 현재 봉투
@@ -347,7 +351,7 @@ V4.1의 경로 표기는 역할 구분으로 해석한다. 추가 결정은 필�
 
 | 기존 결정 | V4.1 관련 절 | 판단 | 상태 |
 |---|---|---|---|
-| Q-04 프로필 공개 범위: 로그인 사용자 기본 공개(닉네임·이미지·자기소개·레벨), 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 비노출 | §5 visibility(PUBLIC/PRIVATE/RESTRICTED) + audience(GLOBAL/…/SELF, FOLLOWERS/CUSTOM). 기본값 제안은 닉네임·이미지·대표 칭호·레벨 GLOBAL | **(C-06a) 표현 차이.** 기본값 방향은 같다(GLOBAL ≈ 로그인 사용자 전체). 매핑 제안: Q-04 PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF). 자기소개는 V4.1 기본값 목록에 없으므로 Q-04 값(로그인 공개)을 유지한다. 비로그인 비노출과 검색 노출 끄기는 V4.1에 없는 추가 제한이다. V4.1 "공개 상한을 임의 확대하지 않음"과 맞다. E1 user 계약(#11)의 enum은 바꾸지 않고 `homeSpaceRef`·`audienceScopeRef`·`policyVersion`을 선택 필드로 추가해 확장한다 | 결정 대기(Q-30). 권장: Q-04 유지 + 매핑 |
+| Q-04 프로필 공개 범위: 로그인 사용자 기본 공개(닉네임·이미지·자기소개·레벨), 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 비노출 | §5 visibility(PUBLIC/PRIVATE/RESTRICTED) + audience(GLOBAL/…/SELF, FOLLOWERS/CUSTOM). 기본값 제안은 닉네임·이미지·대표 칭호·레벨 GLOBAL | **(C-06a) 표현 차이.** 기본값 방향은 같다(GLOBAL ≈ 로그인 사용자 전체). 매핑 제안: Q-04 PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF). 자기소개는 V4.1 기본값 목록에 없으므로 Q-04 값(로그인 공개)을 유지한다. 비로그인 비노출과 검색 노출 끄기는 V4.1에 없는 추가 제한이다. V4.1 "공개 상한을 임의 확대하지 않음"과 맞다. E1 user 계약(#11)의 enum은 바꾸지 않고 `homeSpaceRef`·`audienceScopeRef`·`policyVersion`을 선택 필드로 추가해 확장한다 | **확정(Q-30, 2026-12-02): 기존 값(Q-04) 유지 + 매핑**(D-V41-09) |
 | Q-05 닉네임 규칙(2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일 1회 변경) | §5 닉네임 GLOBAL, "정책 내 사용자 변경 가능" | 충돌 없음. Q-05가 그 "정책"이다 | 유지 |
 | D-V3-12 포인트 이관 쓰기 중지 전환 | §7.1 "백필, 대사, cutover, 롤백 계획 우선. 활성 잔액 원본이 둘이 되지 않도록" | 충돌 없음. 쓰기 중지 전환에서는 활성 원본이 한 순간도 둘이 되지 않는다. V4.1 다중 재화 때문에 이관 대상 POINT를 공통 재화 `P`(CurrencyDefinition)에 매핑하는 단계가 추가된다(MIGRATION_PLAN 6장) | 유지 |
 | 관리자 MFA(TOTP, 복구 코드, 대기·하드 잠금) 필수 | §10 "최소 권한 RBAC, MFA 권장" | 충돌 없음. 기존 필수 정책이 더 강하다. "권장"이라는 이유로 완화하지 않는다. Q-13(운영 역할 MFA)은 V4.1 운영 역할 구분(운영자·유저·콘텐츠·AI·이벤트·경제·신고·감사)에 맞춰 적용 범위를 다시 정한다 | 유지. Q-13 범위 갱신 |
@@ -356,7 +360,7 @@ V4.1의 경로 표기는 역할 구분으로 해석한다. 추가 결정은 필�
 | 탈퇴 데이터 처리 보류(D-B13) | §5 "탈퇴/차단/권한 변경 즉시 또는 안전한 무효화", §13 AC "탈퇴·권한 변경 반영" | **긴장.** 계정 탈퇴 이벤트(`auth.account.withdrawn.v1`)가 보류 상태라 "탈퇴 반영" AC를 지금은 충족할 수 없다. 권장: 공간 탈퇴(멤버십 해제)·차단·권한 변경의 접근 무효화는 지금 구현한다. 계정 탈퇴 반영은 Q-14 결정까지 "보류"로 표시하고 구조만 둔다 | 결정 대기(Q-14에 통합) |
 | Q-01 badge 흡수 | §4 Reward가 배지 소유 | 충돌 없음 | 유지 |
 | Q-02 저장소는 해당 Phase 착수 때 생성 | §4 18개 논리 서비스 | 충돌 없음. community·adventure·ai-agent에도 같은 방식을 적용한다. 물리 통합 배포(C-03 b)를 택하면 저장소 수가 줄 수 있다 | 유지. 신규 3개는 Q-32 |
-| Q-03 platform-web은 E1과 함께 생성 | §3 프론트 시작 게이트. §1 "본 문서의 승인 게이트는 일반적인 자동 진행 지시보다 우선" | **충돌.** 저장소 생성과 앱 골격은 프론트 구현 착수이므로 게이트 승인 전에는 하지 않는다 | 결정 대기(Q-31). 권장: 게이트 우선 |
+| Q-03 platform-web은 E1과 함께 생성 | §3 프론트 시작 게이트. §1 "본 문서의 승인 게이트는 일반적인 자동 진행 지시보다 우선" | **충돌.** 저장소 생성과 앱 골격은 프론트 구현 착수이므로 게이트 승인 전에는 하지 않는다 | **확정(Q-31, 2026-12-02): 게이트 유지, 프론트 승인 때 생성**(D-V41-08). Q-03 대체 |
 | Q-06 작업 경로 | §2 | C-05 | 유지 |
 
 ### C-07 AI Gateway 시점 (ADR 048)
@@ -371,11 +375,11 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 
 | PR | 상태 | V4.1 영향 | 조치 |
 |---|---|---|---|
-| ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01, `30e9f99`) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 결정 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. HEAD `270c46a`는 Codex `893495cb` 독립 재검토 승인을 받았고 T-A 1.0.0 기준 검증(PASS 292/118, FAIL 0)을 통과했다. `e1-v0.1.0/README.md` 상태 표기도 실제 상태로 갱신했다 | 계약 본문은 이번에 고치지 않는다. Q-27·Q-30 결정 후 다음 계약 버전(또는 community 계약)으로 갱신한다 |
-| ai-team #12 T-H 진행 자동화 | 병합 | ROADMAP의 E0~E9 행을 읽는다. V4.1 Phase(0~8)를 새 행으로 추가하면 자동화 Phase 목록과 테스트 기대값(01~14, E0~E9)이 바뀐다 | V4.1 Phase는 E 행으로 추가하지 않고 ROADMAP 7장에 대응표로만 둔다(Q-35). 문서 갱신 후 `tests/Test-ProjectAutomation.ps1`을 다시 실행해 확인했다(PR 본문) |
-| ai-team #13 E1 카탈로그 | 병합 | social·content는 `Create = $true`이고 community는 없다 | 안 A로 결정되면 community-service 추가 PR을 낸다. social은 relationship 범위로 그대로 유효하다 |
-| platform-common #5 봉투 1.1.0 | **열림**, CI success, 리뷰 없음 | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29 결정은 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
-| infrastructure #7 T-D | 병합. 최신 main CI(`7fe2ebc`) success | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 결정 후 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
+| ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01, `30e9f99`) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 결정 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. HEAD `270c46a`는 Codex `893495cb` 독립 재검토 승인을 받았고 T-A 1.0.0 기준 검증(PASS 292/118, FAIL 0)을 통과했다. `e1-v0.1.0/README.md` 상태 표기도 실제 상태로 갱신했다 | 계약 본문은 이번에 고치지 않는다. Q-27·Q-30이 확정됐으므로(2026-12-02) 다음 계약 버전(또는 community 계약)으로 갱신한다. Q-07 팔로우 확정값(공개 즉시·비공개 승인)도 다음 계약 버전에서 `followApproval` 값으로 반영한다 |
+| ai-team #12 T-H 진행 자동화 | 병합 | ROADMAP의 E0~E9 행을 읽는다. V4.1 Phase(0~8)를 새 행으로 추가하면 자동화 Phase 목록과 테스트 기대값(01~14, E0~E9)이 바뀐다 | V4.1 Phase는 E 행으로 추가하지 않고 ROADMAP 7장에 대응표로만 둔다(Q-35 확정 2026-12-02). 문서 갱신 후 `tests/Test-ProjectAutomation.ps1`을 다시 실행해 확인했다(PR 본문) |
+| ai-team #13 E1 카탈로그 | 병합 | social·content는 `Create = $true`이고 community는 없다 | 안 A가 확정됐으므로(2026-12-02) community-service 추가 PR을 낸다(저장소 생성은 Q-32). social은 relationship 범위로 그대로 유효하다 |
+| platform-common #5 봉투 1.1.0 | **열림**, CI success, 리뷰 없음 | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29(CloudEvents 유지, 2026-12-02 확정)의 세부는 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
+| infrastructure #7 T-D | 병합. 최신 main CI(`7fe2ebc`) success | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 확정(2026-12-02)에 따라 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
 
 ## 13. 진행 가능한 작업과 차단 작업 (2026-12-01)
 
@@ -388,7 +392,7 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 | E1-08 auth 안정화(일반 MFA 확인, Back-Channel Logout, `registered.v1`) | auth-service | V4.1 Phase 1 "Auth 안정화". 결정 불필요 |
 | E3-04a reward Badge 모듈과 `badge.award.events` 발행(봉투 호환) | reward-service | T-B 완료. V4.1 §8 Reward 소유. 칭호(TITLE)는 별도 Task로 분리한다(정책 미결) |
 | OPS-01a 서비스별 메모리·기동 시간 실측과 컨테이너 상한 | infrastructure | C-03 해소에 필요. 비용 없음, 운영 배포 없음 |
-| V41-C1 Community/Privacy 계약 초안 작성 | ai-team(계약) | V4.1 Phase 1. 작성은 지금 할 수 있고, 승인은 Q-27·Q-30 결정 후에 한다(T-C와 같은 방식) |
+| V41-C1 Community/Privacy 계약 초안 작성 | ai-team(계약) | V4.1 Phase 1. Q-27·Q-30은 2026-12-02 확정됐다. 작성·독립 리뷰 후 승인한다(T-C와 같은 방식) |
 | V41-C2 Admin 감사 기록·feature flag 공통 계약 초안 | ai-team(계약) | V4.1 Phase 1. 감사 필드는 V4.1 §10에 있다(actor/target/reason/time/before-after/requestId). 권한 매트릭스(D-B16)는 예약만 한다 |
 | BFF 서버 측 API 계약(user 확장 프록시) | web-bff | V4.1 §3.2 허용(서버 측 BFF, OpenAPI). E1-01 계약을 따른다 |
 
@@ -397,10 +401,10 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 | 작업 | 차단 원인 | 해소 조건 |
 |---|---|---|
 | T-G platform-web, E1-06·E2-05·E3-05·E4-04·E5-05·E6-04·E7-04·E8-04의 화면 부분, Admin Console UI | `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3) | 사용자 명시 승인. AGENTS "프론트엔드 승인 상태" |
-| E1-03 그룹, community-service 저장소, community DB·Topic | Q-27(C-02), 저장소 생성 승인 | 결정 후 |
-| E1-02 social Relationship | Q-07(팔로우 정책, P1 미결). social 저장소 생성은 Q-02로 승인된 범위지만 이번 작업은 만들지 않는다 | Q-07 결정 |
-| E1-04·E1-05 content | content 저장소 생성(Q-02 승인 범위). E1-05는 Q-09와 공개 계약(Q-30)도 필요 | 저장소 생성 착수, 결정 |
-| E3-01 challenge 그룹·전체 참여, E2-02 schedule, E4-02, E5-01 | E1-03(→ Q-27) | Q-27 결정 후 community 계약 |
+| E1-03 그룹(→ community), community-service 저장소, community DB·Topic | Q-27 확정(2026-12-02, Community로 시작). 남은 차단: V41-C1 승인, 저장소 생성 승인(Q-32) | V41-C1 승인, Q-32 |
+| E1-02 social Relationship | Q-07 팔로우 부분 확정(2026-12-02, 공개 즉시·비공개 승인). 차단·뮤트 세부 효과는 미확정. social 저장소 생성은 Q-02로 승인된 범위지만 이번 작업은 만들지 않는다 | Q-07 차단·뮤트 세부 결정(또는 해당 부분 예약 후 착수) |
+| E1-04·E1-05 content | content 저장소 생성(Q-02 승인 범위). E1-05는 Q-09가 필요. 공개 계약은 Q-30 확정(기존 값 유지 + 매핑) | 저장소 생성 착수, Q-09 결정 |
+| E3-01 challenge 그룹·전체 참여, E2-02 schedule, E4-02, E5-01 | E1-03(→ community, Q-27 확정) | community 계약(V41-C1) 승인 |
 | E7-00 auth 역할·roles claim(V4.1 Phase 1 Admin 인증) | D-B16 권한 매트릭스, Q-13 | 결정 후 |
 | E6-01 asset(다중 재화 포함) | V4.1 §7 세부 정책 미결(재화 발행권·교환·만료), Q-26 | 착수는 V4.1 Phase 3. 미결 정책은 미정 인터페이스로 격리 |
 | AI Agent·Adventure 서비스 | Q-33(ADR 048), Q-32(저장소), Q-20 **[비용]** | 결정 후 |

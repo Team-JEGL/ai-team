@@ -213,7 +213,7 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 **v3 서비스 중 이름이 그대로인 15개**는 위 표의 Community, Adventure, AI Agent를 뺀 나머지다. badge-service는 계속 만들지 않는다(Q-01). infrastructure, platform-common, ai-team은 V4.1에서도 별도 저장소다. 프론트엔드 저장소(사용자 앱·Admin 앱)는 V4.1 §3 게이트 승인 전에는 만들지 않는다.
 
 **데이터 소유권 변경 요약(1장 표 대비).**
-- Group·Membership·Invitation은 social에서 community로 옮기는 방향이다(Q-27). 결정 전까지 1장 표는 v3 기준으로 남긴다.
+- Group·Membership·Invitation은 community 소유로 확정됐다(Q-27, 사용자 결정 2026-12-02, DECISIONS D-V41-07). social에는 Group을 구현하지 않는다. 1장 표는 v3 기록으로 남기고, 소유는 이 장을 따른다.
 - Title은 reward가 소유한다.
 - 다중 재화의 CurrencyDefinition·WalletBalance·Reservation, 권한 아이템, 귀속·잠금은 asset이 소유한다.
 - 문제은행·평가·능력 추정은 activity가 소유한다.
