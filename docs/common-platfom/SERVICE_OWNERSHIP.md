@@ -40,7 +40,7 @@ v3 §5(15개 서비스)와 §8(데이터 소유권)을 서비스별 책임·DB·
 |---|---|---|---|
 | Account, Authentication, Session, MFA | auth | auth_db | JWT claim, `auth.account.events` |
 | User Profile, Preference, Visibility | user | user_db | REST(BFF), `user.profile.events` |
-| Relationship, Block/Mute, Group, Membership, Invitation, Recommendation Letter | social | social_db (신규) | REST, `social.*.events` |
+| Relationship, Block/Mute, ~~Group, Membership, Invitation~~, Recommendation Letter | social | social_db (신규) | REST, `social.*.events` (v3 원문 보존. Group·Membership·Invitation은 D-V41-07에 따라 community 소유, `community.*.events`) |
 | Content, Category, Tag, Rating, Like, Personal Ranking, Collection | content | content_db (신규) | REST, `content.*.events` |
 | System Recommendation, 추천용 조회 모델 | recommendation | recommendation_db (신규) | REST |
 | Activity Definition, Activity Record, Verification | activity | activity_db (신규) | `activity.record.events` |
@@ -73,8 +73,9 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 - 권장 에이전트: Codex / Claude.
 
 ### social-service — New
-- 모듈: Relationship, Group, Invitation, Recommendation Letter, Social Feed, Privacy (v3 §6.3).
-- 발행: `social.relationship.events`, `social.group.events`, `social.recommendation.events`.
+- 모듈: Relationship, ~~Group, Invitation~~, Recommendation Letter, Social Feed, Privacy (v3 §6.3 원문 보존. Group·Invitation은 D-V41-07에 따라 community로 이동).
+- **V4.1 갱신(2026-12-02, D-V41-07):** Group·Invitation(그룹 초대)은 community-service 소유로 확정됐다. social에는 구현하지 않는다. 아래 v3 목록의 그룹 항목은 기록으로만 남긴다("V4.1 대응" 장 참조).
+- 발행: `social.relationship.events`, ~~`social.group.events`~~(superseded), `social.recommendation.events`.
 - 소비: `user.profile.events`(표시용 요약), `moderation.sanction.events`(그룹·추천서 제한).
 - 제공 API: 그룹 멤버십·역할 조회. challenge, schedule, deliberation이 권한을 판단할 때 쓴다. 지연을 허용하는 경우에는 이벤트 조회 모델을 쓴다.
 - 권장 에이전트: Codex / Claude.
@@ -152,4 +153,72 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 ### web-bff — Extend
 - 현재 구현: OIDC 로그인, Redis 세션, CSRF, 로그아웃, 본인 프로필 프록시. 근거는 PR #1·#2다.
 - v3 추가: 통합 대시보드, 캘린더, 피드, 챌린지, 그룹, 숙의, 인벤토리·지갑, 상점·경매장, 알림 조합 API. 도메인 로직은 두지 않는다.
-- 권장 에이전트: Codex / Claude. 화면 계약은 platform-web(Antigravity, ggyaal 계정)과 함께 정한다.
+- 권장 에이전트: Codex / Claude. **V4.1 §3 게이트(ROADMAP 7.4)에 따라 `platform-web` 저장소 생성·화면 구현은 사용자 승인 전까지 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`이다. 승인 전에는 서버 측 BFF API·OpenAPI·DTO·계약 테스트만 먼저 진행한다.** (v3 원문: 화면 계약은 platform-web(Antigravity, ggyaal 계정)과 함께 정한다.)
+
+## V4.1 아키텍처 및 서비스 소유권 (원문, 2026-12-01)
+
+V4.1 지침 4절 원문이다. 제목 수준만 낮췄다. 현재 저장소·v3 서비스와의 대응과 충돌(Keycloak 표기, Group 이동, 자원)은 바로 아래 "V4.1 대응" 절에 있다.
+
+### 4. 아키텍처 및 서비스 소유권 (18개 논리 서비스)
+
+| 서비스 | 책임 |
+| --- | --- |
+| Auth | 인증, 계정, 플랫폼 권한, Keycloak/OIDC 연계 |
+| User | 인간/AI 공개 프로필, 개인 설정, 데이터 종류별 공개 기본값 |
+| Community | ALL/Channel/Crew/Team, 멤버십, 역할, 권한, 공간 정책, 외부 연동 |
+| Social | 팔로우, 관계, 추천서, 피드, 게시글, 댓글 |
+| Content | 콘텐츠 카탈로그, 좋아요, 평가, 후기, 컬렉션, 순위 |
+| Recommendation | 분야별/통합 취향, 유사도, 시스템 추천 |
+| Activity | 활동 기록, 인증, 문제은행, 평가, 능력 프로필 |
+| Challenge | 개인/그룹 목표, 참여, 진행, 공동 챌린지, 대결 |
+| Schedule | 시간 기반 일정, 참석, 반복, 통합 캘린더, 개인 중요도 |
+| Deliberation | 토론, 재판, 의결, 제안, 모집, 절차 및 문서 |
+| Moderation | 신고, 조사, 제재, 항소 |
+| Asset | 다중 재화 Wallet, 아이템/인벤토리, 귀속·잠금, 권한 아이템, 원장 |
+| Commerce | 상점, 판매, 거래, 교환, 선물, 경매, 정산 요청 |
+| Reward | 칭호, 배지, XP, 레벨, 보상 정책 및 지급 이력 |
+| Notification | 알림, 예약, 수신 정책, 외부 메시지 |
+| Adventure | 이벤트 조건/조우, 퀘스트, 선택지 및 분기 |
+| AI Agent | AI 유저, 역할, 기억, 실행 큐, 모델 Gateway, 비용 |
+| Web BFF | 화면별 API 통합, 관리자 API 모듈, 권한 연동 |
+
+Title→Reward, Item/Inventory/Wallet/Entitlement→Asset, Taste→Recommendation, Verification/Assessment/Skill→Activity, Event/Quest→Adventure, AI Gateway→AI Agent, Group→Community. Privacy/Calendar/Admin은 별도 논리 서비스 추가 없이 기존 도메인 및 공통 계약으로 구현. Admin frontend는 별도 앱, Admin API는 BFF 내부 모듈로 시작. 도메인별 데이터 소유권 유지. 논리 서비스 개수와 물리 배포 개수는 동일하지 않다. 기존 OCI ARM 2 vCPU / 12GB 기준으로 부하 측정 후 단계별 배포; 전체 JVM 동시 구동을 가정하지 않는다.
+
+기술 기준: Kotlin/Spring Boot, PostgreSQL/Flyway, Kafka, React/TypeScript/Vite, Keycloak/OIDC/JWT, Docker/Nginx, GitHub Actions, TDD/Testcontainers. 기존 실제 버전 및 계약 우선 확인. Redis/Object Storage는 필요에 따라 사용.
+
+## V4.1 대응 (2026-12-01)
+
+V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시켰다. **논리 서비스는 소유 경계다. 저장소·배포 단위가 1:1이라는 뜻이 아니다**(V4.1 §4). 물리 배포 단위는 Q-28(자원), 신규 저장소 생성 시점은 Q-02 방식과 Q-32로 정한다. 근거와 충돌 분석은 [ARCHITECTURE_GAP_ANALYSIS 10~11장](ARCHITECTURE_GAP_ANALYSIS.md)에 있다.
+
+| V4.1 논리 서비스 | 현재 저장소 / v3 서비스 | 상태(2026-12-01) | V4.1로 바뀌는 책임 | 관련 결정 |
+|---|---|---|---|---|
+| Auth | auth-service | 구현(SAS, PR #1·#6·#8·#9) | "Keycloak/OIDC 연계" 표기는 OIDC 연계 후보로만 기록한다. **인증 서버는 Spring Authorization Server 유지(ADR 009, 2026-12-01 확정)**. 플랫폼 권한(운영 역할)은 E7-00 | D-V41-01, D-B16, Q-13 |
+| User | user-service | 구현(프로필·설정·이미지·프로필 이벤트) | 인간/AI 공개 프로필, 데이터 종류별 공개 기본값. AI 사용자 프로필(actorKind) 확장 | Q-04, Q-05, Q-30 |
+| Community | **없음(신규)**. v3에서는 social의 Group 모듈 | 계약 없음. social 계약(#11)의 그룹 부분이 대상 | ALL/Channel/Crew/Team 공간, 멤버십, 역할, 권한, 공간 정책, 외부 연동. Group 소유 이동 | Q-27(확정 D-V41-07), Q-08, Q-32 |
+| Social | social-service(카탈로그 등록, 저장소 없음) | 계약 초안(#11) | 팔로우·관계·추천서·피드 + **게시글·댓글**. Group은 Community로 이동 | Q-07(팔로우 확정 D-V41-11, 차단·뮤트 세부 미확정), Q-15, Q-27(확정) |
+| Content | content-service(카탈로그 등록, 저장소 없음) | 계약 초안(#11) | 카탈로그·좋아요·평가·후기·컬렉션·순위. 공통 공개 계약 필드 반영 | Q-09, Q-30 |
+| Recommendation | recommendation-service(신규, 미착수) | — | 분야별/통합 취향, 유사도, 6축 후보(미확정) | — |
+| Activity | activity-service(신규, 미착수) | — | 활동 기록·인증 + **문제은행·평가·능력 프로필** | Q-10(재정리) |
+| Challenge | challenge-service | 구현(개인 참여·완료) | 그룹 챌린지·대결은 V4.1 Phase 6 | Q-16, Q-18 |
+| Schedule | schedule-service(신규, 미착수) | — | 통합 캘린더 + **개인 중요도 override**, sourceRef+occurrenceKey 투영 | — |
+| Deliberation | deliberation-service(신규, 미착수) | — | 토론·재판·의결·제안·모집 | Q-19, Q-20 |
+| Moderation | moderation-service(신규, 미착수) | — | 신고·조사·제재·항소 | Q-14 |
+| Asset | asset-service(신규, 미착수) | — | Wallet → **다중 재화**, 아이템/인벤토리, **귀속·잠금, 권한 아이템(Entitlement)**, 원장 | D-V3-12, Q-26, Q-36 |
+| Commerce | commerce-service(신규, 미착수) | — | 상점·판매·거래·교환·선물·경매·정산 요청 | Q-23 |
+| Reward | reward-service | 구현(XP·레벨·POINT 원장, XP·레벨 이벤트 발행) | 배지 + **칭호**(사용자 간 부여 flag OFF). POINT는 Asset으로 이관 | Q-01, Q-12 |
+| Notification | notification-service | 구현(이메일·웹 알림·SSE) | 예약·수신 정책·외부 메시지 | Q-22 |
+| Adventure | **없음(신규)** | — | 이벤트 조건/조우, 퀘스트, 선택지·분기 | Q-32 |
+| AI Agent | **없음(신규)**. v3는 공통 인터페이스(ADR 048) | — | AI 유저, 역할, 기억, 실행 큐, 모델 Gateway, 비용 | Q-33, Q-20 **[비용]** |
+| Web BFF | web-bff | 구현(OIDC 로그인·세션·본인 프로필 프록시) | 화면별 API 통합 + **Admin API 모듈**(별도 Admin 앱은 FE 게이트 차단) | Q-34 |
+
+**v3 서비스 중 이름이 그대로인 15개**는 위 표의 Community, Adventure, AI Agent를 뺀 나머지다. badge-service는 계속 만들지 않는다(Q-01). infrastructure, platform-common, ai-team은 V4.1에서도 별도 저장소다. 프론트엔드 저장소(사용자 앱·Admin 앱)는 V4.1 §3 게이트 승인 전에는 만들지 않는다.
+
+**데이터 소유권 변경 요약(1장 표 대비).**
+- Group·Membership·Invitation은 community 소유로 확정됐다(Q-27, 사용자 결정 2026-12-02, DECISIONS D-V41-07). social에는 Group을 구현하지 않는다. 1장 표는 v3 기록으로 남기고, 소유는 이 장을 따른다.
+- Title은 reward가 소유한다.
+- 다중 재화의 CurrencyDefinition·WalletBalance·Reservation, 권한 아이템, 귀속·잠금은 asset이 소유한다.
+- 문제은행·평가·능력 추정은 activity가 소유한다.
+- 일정 중요도 override는 schedule이 소유한다.
+- AI 사용량·예산은 ai-agent가 소유한다.
+- 이벤트·퀘스트 정의와 인스턴스는 adventure가 소유한다.
+- 공개 정책 검사는 데이터를 소유한 각 서비스가 한다(V4.1 §5, BFF·UI 숨김으로 대체 금지).

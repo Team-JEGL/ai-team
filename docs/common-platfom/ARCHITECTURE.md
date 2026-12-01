@@ -71,7 +71,8 @@ ResourceRef는 서비스 간 리소스 참조를 위한 계약이다.
 |---|---|
 | Account, Authentication | Auth |
 | User Profile | User |
-| Relationship, Group, Letter | Social |
+| Relationship, Letter | Social |
+| Group(CommunitySpace CREW/TEAM), Membership, Invitation | Community (D-V41-07. v3 원문은 Social 소유였으나 superseded) |
 | Content, Rating, Personal Ranking | Content |
 | System Recommendation | Recommendation |
 | Activity Record | Activity |
@@ -95,7 +96,7 @@ Topic 후보:
 - auth.account.events
 - user.profile.events
 - social.relationship.events
-- social.group.events
+- ~~social.group.events~~ (superseded: Group은 community-service 소유로 확정, `community.space.events`·`community.membership.events`로 대체. D-V41-07)
 - social.recommendation.events
 - content.catalog.events
 - content.preference.events
@@ -159,7 +160,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로, `platform-web`은 E1과 함께 ggyaal로 비공개 생성할 계획이다.
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/Test-ProjectAutomation.ps1`이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로 비공개 생성할 계획이다. `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -172,7 +173,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | reward-service | 배지, 업적, 경험치, 레벨, 보상 지급 결정 | Extend | 있음 |
 | notification-service | 웹 알림, 이메일, SSE, 예약 알림, 외부 메신저 | Extend | 있음 |
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
-| social-service | 관계, 그룹, 초대, 추천서, 소셜 피드, 프라이버시 | New | 없음 |
+| social-service | 관계, 추천서, 소셜 피드, 프라이버시 (그룹·초대는 community-service로 이동, D-V41-07) | New | 없음 |
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
@@ -216,23 +217,26 @@ PostgreSQL 단일 인스턴스에 서비스별 DB와 접근 계정을 분리한�
 
 ```mermaid
 flowchart TB
-  BFF[web-bff] --> USER & SOCIAL & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
+  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
   AUTH[auth] -. account .-> USER
   USER -. profile .-> SOCIAL
   CONTENT -. catalog .-> ACT
   ACT -. activity .-> CHAL & REC & SCHED
-  SOCIAL -. group/relationship .-> CHAL & SCHED & DELIB & REC
+  SOCIAL -. relationship .-> CHAL & SCHED & DELIB & REC
+  COMMU -. community.space/community.membership .-> CHAL & SCHED & DELIB & REC & SOCIAL
   CONTENT -. preference .-> REC
   CHAL -. participation/competition .-> REW & SCHED & NOTI & REC
-  DELIB -. resolution 실행 요청 .-> SCHED & CHAL & SOCIAL & MOD & ASSET & COM
+  DELIB -. resolution 실행 요청 .-> SCHED & CHAL & SOCIAL & COMMU & MOD & ASSET & COM
   MOD -. trial 요청 .-> DELIB
-  MOD -. sanction .-> AUTH & SOCIAL & CONTENT & ASSET & COM & CHAL
+  MOD -. sanction .-> AUTH & SOCIAL & COMMU & CONTENT & ASSET & COM & CHAL
   REW -. reward.grant .-> ASSET
   COM -->|예약·확정 REST| ASSET
   ASSET -. asset.transaction .-> COM & NOTI
   SCHED -. schedule .-> NOTI
-  SOCIAL & DELIB & MOD & COM & REW -. 알림 대상 이벤트 .-> NOTI
+  SOCIAL & COMMU & DELIB & MOD & COM & REW -. 알림 대상 이벤트 .-> NOTI
 ```
+
+V4.1 갱신(2026-12-02, D-V41-07): 그룹(공간)·멤버십 이벤트의 발행자는 Social이 아니라 Community다(`community.space.events`, `community.membership.events`). Social은 관계(`social.relationship.events`)와 추천서만 발행한다. `social.group.events`는 superseded다.
 
 순환 구조는 두 곳이다. 각 방향의 통신 수단을 다르게 정해 결합을 끊는다.
 
@@ -243,7 +247,7 @@ flowchart TB
 
 | 결정 | 근거 (v3 §4의 7개 기준 중 해당 항목) |
 |---|---|
-| social-service 신설 | 관계·그룹은 user 프로필과 변경 주기가 다르다(변경 응집도). 그룹 권한은 challenge·schedule·deliberation이 공통으로 참조한다(서비스 간 의존성). 소유 데이터: Relationship, Group, Letter |
+| social-service 신설 | 관계·그룹은 user 프로필과 변경 주기가 다르다(변경 응집도). 그룹 권한은 challenge·schedule·deliberation이 공통으로 참조한다(서비스 간 의존성). 소유 데이터: Relationship, Group, Letter. **V4.1 갱신(2026-12-02, D-V41-07): Group은 community-service 소유로 확정됐다. social 소유 데이터는 Relationship, Letter다** |
 | content-service 신설 | 카탈로그와 취향 데이터는 다른 도메인과 트랜잭션을 공유하지 않는다(트랜잭션 일관성). 외부 API 연동 부하를 따로 확장할 수 있다(독립 확장) |
 | recommendation-service 신설 | 읽기 전용 조회 모델과 계산 부하가 원본 도메인과 다르다(독립 확장). 원본 데이터를 소유하지 않는다 |
 | activity-service 신설 | 활동 인증은 content·challenge·schedule이 공통으로 쓰는 사실 기록이다. 각 도메인의 판정 로직과 분리한다(도메인 책임) |
@@ -283,3 +287,9 @@ v3 §7("거대한 공통 구현 라이브러리 종속 금지")에 따라 다음
 - 공통 계약은 JSON Schema와 OpenAPI 컴포넌트 산출물로 배포한다. 여기에는 CloudEvent 봉투, Problem, PrincipalRef, ResourceRef, ParticipationScope가 포함된다. 서비스는 스키마로 계약을 검증하며 Kotlin 타입 공유를 강제하지 않는다. 이는 계약 초안 P1·D-C11을 이어받은 것이다.
 - 구현 모듈(common-web, common-kafka 등)은 선택해서 쓴다. 현재 6개 서비스는 platform-common에 의존하지 않는다. 이 상태와 Phase 03 완료 기준의 차이는 GAP-03이다.
 - GitHub Packages, SemVer, BOM과 Version Catalog 원칙은 유지한다. 서비스별 API·이벤트 계약은 각 서비스 저장소의 `contracts/`가 원본이다.
+
+## 9. V4.1 반영 메모 (2026-12-01)
+
+- V4.1 서비스 구성(18개 논리 서비스)과 소유권 원문은 [SERVICE_OWNERSHIP](SERVICE_OWNERSHIP.md)의 V4.1 절에 있다. 논리 서비스는 물리 배포 단위와 같지 않다.
+- V4.1 기술 기준의 "Keycloak/OIDC/JWT" 표기: 인증 서버는 Spring Authorization Server를 유지한다(ADR 009, D-V41-01, 2026-12-01 사용자 확정). Keycloak은 OIDC 연계 후보로만 기록한다.
+- 그 밖의 기술 기준(Kotlin/Spring Boot, PostgreSQL/Flyway, Kafka, React/TypeScript/Vite, Docker/Nginx, GitHub Actions, TDD/Testcontainers)은 7장과 같다. 실제 버전은 7장 기준이다.

@@ -77,3 +77,65 @@ Git author 및 SSH identity를 임의로 변경하지 않는다.
 ## v3.0 배정 기준
 
 역할별 에이전트 순위는 `policies/global-instructions.md`를 따른다. 구현과 리뷰는 서로 다른 AI에게 맡긴다. Expansion 작업의 배정, Acceptance Criteria, 병렬 순서는 [ROADMAP 4·5장](ROADMAP.md#4-신규-개발-task-목록)에 있다. 에이전트 토큰 한도로 작업이 멈추면 Cezar handoff의 Resume notes에 진행 상황, 브랜치, 변경 사항, 재개 지점을 남긴다(규칙 14).
+
+## V4.1 FRONTEND START GATE (원문, 2026-12-01)
+
+V4.1 지침 3절 원문이다. 제목 수준만 낮췄다. 현재 승인 상태 기록은 바로 아래 "프론트엔드 승인 상태"에 있다.
+
+### 3. FRONTEND START GATE — 필수 사용자 승인
+
+#### 3.1 초기 상태
+
+`FRONTEND_IMPLEMENTATION_APPROVED = false`
+
+`FIGMA_HANDOFF_STATUS = IN_PROGRESS`
+
+이 상태는 명시적인 사용자 응답 없이는 변경할 수 없다. 이 파일을 전달받은 것, 백엔드 작업 승인, Figma 링크 공유, 라이브러리 게시, 디자인 일부 완료, 자동 실행 옵션은 프론트엔드 구현 승인이 아니다.
+
+#### 3.2 승인 전 허용 / 금지
+
+| 허용 | 금지 |
+| --- | --- |
+| 백엔드, DB, Kafka, 도메인 테스트, 인프라의 기존 승인 범위 작업 | 사용자용 React UI 구현, 디자인 기반 코드 생성 |
+| 서버 측 Web BFF API, OpenAPI, DTO, API 계약 테스트 | Admin Console UI 구현 및 CSS/레이아웃 변경 |
+| 프론트 의존성·API 요구사항·화면 목록 및 작업 계획 문서화 | 프론트 구현 Task를 실행하거나 agent/workflow에 위임 |
+| 읽기 전용으로 기존 코드 및 Figma 접근 가능 여부 확인 | Figma 직접 편집, 라이브러리 게시, 임의 디자인 확정 |
+
+프론트 Task는 계획만 작성하고 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` 상태(또는 설치 버전의 동등한 차단 상태)로 유지한다. 프론트 때문에 백엔드까지 중단하지 않는다. 이미 실행 중인 프론트 작업이 발견되면 안전한 중단 지점을 기록하고 추가 구현을 보류한다.
+
+#### 3.3 Manager가 실제 프론트 시작 시 반드시 할 질문
+
+> 프론트엔드 구현을 시작할 준비가 되었습니다. 현재 Figma 디자인 작업이 완료되었나요? 구현을 시작해도 되는지, 승인할 화면 범위와 Figma 프레임/버전 링크를 알려주세요. Common Design System 라이브러리 게시 및 접근 상태도 확인하겠습니다.
+
+사용자가 전체 또는 일부 화면의 구현 시작을 명시적으로 승인하면 해당 범위만 해제한다. 승인 범위, 승인 시점, Figma 파일/프레임 링크, 디자인 기준 버전을 기록한다. 승인이 없으면 추측·자동 승인·시간 경과로 해제하지 않는다. 신규 화면 또는 변경된 디자인이 승인 범위를 벗어나면 추가 승인 요청. 기존 승인 범위의 세부 구현에는 불필요한 반복 질문을 하지 않는다.
+
+#### 3.4 Figma 인계 자료
+
+- Common Platform Client: https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg
+- Common Design System: https://www.figma.com/design/jZtrjRWTaVPMJJLrWI72qL
+- 현 링크는 참조용이며 Ready for dev / 구현 승인 상태를 뜻하지 않는다. Admin Console 디자인 파일/프레임은 사용자 인계 시 확인한다.
+- 승인 시 파일 링크뿐 아니라 각 구현 대상 프레임의 `node-id`가 포함된 selection 링크와 승인 범위를 받는다. 필요하면 이름 있는 버전, Ready for dev 상태, 변경 이력, 화면별 반응형/상태/인터랙션 요구사항을 함께 기록한다.
+- 프론트 담당 runner의 Figma MCP 접근을 검증한다. Figma Remote MCP(https://mcp.figma.com/mcp)를 지원하는 실제 runner(Codex/Claude Code 등)에 인증한다. Cezar Manager의 접근과 하위 runner의 접근은 별도로 검증한다. 토큰/인증 정보는 저장소에 커밋하지 않는다.
+- 디자인 인계 시 컴포넌트/인스턴스/변수/모드/레이아웃/에셋/프로토타입을 확인하고, 읽기 실패 시 사용자에게 필요한 링크 또는 권한을 요청한다. 접근 실패 상태에서 임의로 최종 디자인을 만들어 구현하지 않는다. MCP 제한은 작은 프레임 단위 조회 및 조회 결과 재사용으로 대응한다.
+- 공통 디자인 시스템을 실제 React 컴포넌트와 토큰으로 매핑한다. AppShell, Header, 접이식 Sidebar, BottomNavigation, 채널 선택기, Admin AppShell, KO/EN, Light/Dark, Desktop/Mobile, 상태 및 접근성을 고려한다. 중복 페이지/컴포넌트 양산 금지. 디자인 변수와 기존 코드 우선; 이미지로 UI 전체를 대체하지 않는다.
+- 디자인 자료와 API 명세가 충돌하면 디자인/백엔드 변경을 임의 결정하지 말고 차이를 기록한다. 구현 전 승인 프레임 목록, 화면→라우트→컴포넌트→API 매핑과 구현 계획을 작성한다.
+- 공식 참고: https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/ ; https://github.com/open-mercato/cezar/blob/main/docs/reference.md . 실제 설치 버전의 설정 지원을 확인한다.
+
+## 프론트엔드 승인 상태 (V4.1 §3 기록)
+
+이 표가 프론트엔드 시작 게이트의 현재 상태 기록이다. 사용자가 명시적으로 응답하기 전에는 값을 바꾸지 않는다. 문서 갱신, 백엔드 승인, Figma 링크 공유, 시간 경과는 승인이 아니다(V4.1 §3.1).
+
+| 항목 | 값 | 기록 시각 | 근거 |
+|---|---|---|---|
+| `FRONTEND_IMPLEMENTATION_APPROVED` | `false` | 2026-12-01 | V4.1 §3.1 초기 상태. 사용자 승인 없음 |
+| `FIGMA_HANDOFF_STATUS` | `IN_PROGRESS` | 2026-12-01 | V4.1 §3.1. 디자인 미완성 |
+| 프론트 Task 상태 | `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` | 2026-12-01 | V4.1 §3.2. 대상 목록은 ROADMAP 7.4 |
+| 승인 범위 | 없음 | — | 승인 시 범위·시점·Figma 파일·프레임 `node-id` 링크·디자인 기준 버전을 이 표에 추가한다(V4.1 §3.3·§3.4) |
+| Figma 접근 검증 | 미확인 | 2026-12-01 | 이번 작업은 Figma에 접근하지 않았다(읽기도 하지 않음). Manager와 하위 runner의 Figma MCP 접근은 각각 따로 검증해야 한다 |
+| Admin Console 디자인 | 미확인 | — | 사용자 인계 시 확인(V4.1 §3.4) |
+
+**이미 실행 중인 프론트 작업 점검(V4.1 §3.2).** 2026-12-01 Team-JEGL 저장소 목록(`gh repo list`)에 platform-web이나 다른 React 저장소가 없다. `C:\AI\projects\frontend`도 v3 조사 때 빈 폴더였다. 실행 중인 프론트 구현 작업은 확인되지 않았으므로 중단 지점 기록은 해당 없다. 기존 T-G(platform-web 생성과 앱 골격)는 V4.1 게이트에 따라 차단 상태다(ROADMAP 7.4). 사용자가 2026-12-02 "게이트 유지, 프론트 승인 때 생성"을 확정했다(Q-31, DECISIONS D-V41-08, Q-03 대체). 저장소 생성 자체가 프론트 구현 착수이므로 승인 전에는 만들지 않는다. `config/repositories.psd1:19`에 `platform-web`이 `Create = $true`로 남아 있으나 자동 호출 경로는 없다. `FRONTEND_IMPLEMENTATION_APPROVED = true` 응답 전에는 `Initialize-Project.ps1 -Apply`로 `platform-web`을 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토).
+
+**허용 범위 확인.** 승인 전에도 서버 측 Web BFF API, OpenAPI, DTO, API 계약 테스트, 프론트 의존성·API 요구사항·화면 목록 문서화는 진행할 수 있다(V4.1 §3.2 허용 열). 사용자용 React UI, Admin Console UI, Figma 편집·라이브러리 게시, 프론트 Task의 agent/workflow 위임은 하지 않는다.
+
+**프론트 시작 조건에 도달했을 때 Manager가 할 질문**은 V4.1 §3.3 원문(위)을 그대로 쓴다. 응답이 없으면 차단을 유지하고 백엔드 작업은 계속한다.

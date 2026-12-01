@@ -22,7 +22,8 @@ v3 §9(Event Architecture)와 §14의 "API 및 이벤트 계약 변경 계획"�
 |---|---|---|
 | `auth.account.events` | **유지**(기존과 같음) | — |
 | `user.profile.events` | **유지**(초안과 같음) | — |
-| `social.relationship.events`, `social.group.events`, `social.recommendation.events` | 채택(신규) | — |
+| `social.relationship.events`, `social.recommendation.events` | 채택(신규) | — |
+| ~~`social.group.events`~~ | **대체됨(community.* 로 이전)**. v3 당시 채택 후보였으나 D-V41-07(2026-12-02)에 따라 `community.space.events`·`community.membership.events`로 옮겼다(8.3). 발행 이력 없음 | 이력으로만 남김 |
 | `content.catalog.events`, `content.preference.events` | 채택(신규) | — |
 | `activity.record.events` | 채택(신규) | — |
 | `challenge.participation.events` | **유지**(기존과 같음) | — |
@@ -106,7 +107,7 @@ platform-common 계약 산출물로 배포한다(T-A). Enum이 아닌 패턴으�
 |---|---|---|
 | `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | E1 |
 | `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | E1 |
-| `social.group.events` | `social.group.created.v1`, `social.group.member-joined.v1`, `social.group.member-left.v1`, `social.group.role-changed.v1` | E1 |
+| ~~`social.group.events`~~ (superseded, D-V41-07) | ~~`social.group.created.v1`, `social.group.member-joined.v1`, `social.group.member-left.v1`, `social.group.role-changed.v1`~~ → `community.space.events`·`community.membership.events`(8.3) | E1 |
 | `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | E1 |
 | `activity.record.events` | `activity.record.created.v1`, `activity.record.verified.v1`, `activity.record.corrected.v1` | E2 |
 | `schedule.events` | `schedule.entry.created.v1`, `schedule.entry.changed.v1`, `schedule.attendance.changed.v1`, `schedule.reminder.due.v1` | E2 |
@@ -130,3 +131,64 @@ v3 §6.9는 승인된 명령과 실행 핸들러만 쓰도록 요구한다. 다�
 2. 템플릿에는 commandType 키만 들어간다. URL과 코드는 넣을 수 없다. 템플릿 검증기가 등록되지 않은 키를 거부한다.
 3. 대상 서비스는 권한과 유효성을 스스로 검증한다. 결과는 자기 Topic에 `…execution-accepted/rejected` 이벤트로 보낸다. deliberation은 이를 소비해 Execution 상태를 갱신한다.
 4. 플랫폼 제재와 강제 자산 이전 commandType은 moderation만 발행할 수 있다. 일반 거버넌스 절차는 이를 요청할 수 없다(v3 §6.9 Governance).
+
+## 7. V4.1 공통 연동 / Migration (원문, 2026-12-01)
+
+V4.1 지침 11절 원문이다. 제목 수준만 낮췄다. 기존 계약과의 대조는 8장에 있다.
+
+### 11. 공통 연동 / Migration
+
+- 서비스별 DB 소유권, 타 서비스 DB 직접 접근 금지. 기존 PrincipalRef(USER/GROUP/SYSTEM), ResourceRef, ParticipationScope 계약 유지, 공간 참조 및 AI actorKind 호환 확장. GLOBAL 참여 범위와 소유 주체 구분.
+- Kafka 도메인별 토픽, 기존 명칭 조사 전 변경 금지. envelope eventId/type/schemaVersion/occurredAt/actorRef/subjectRef/correlationId/causationId/payload, Outbox/Inbox, idempotency, retry/DLQ, 감사, 순서/중복/분산 실패 대응. 민감 원문 최소화.
+- 신규 계약 후보: community.space.events, community.membership.events, community.policy.events, activity.record.events, asset.transaction.events, reward.grant.events, adventure.events, ai.agent.events, schedule.events. 후보 이름이며 실제 계약과 대조 후 확정. AI 명령과 도메인 이벤트 구분.
+- Migration: Group→Community, Reward 기존 포인트→Asset, 기존 공개/공간 없는 레코드 안전 기본값 백필. 호환 API, 검증/대사, 전환, rollback. 운영 데이터 자동 삭제 금지.
+
+## 8. V4.1 envelope·Topic과 기존 계약의 대조 (2026-12-01)
+
+근거는 다음과 같다.
+- platform-common `common-contracts` 1.0.0(main `d59dc34`)
+- 봉투 1.1.0: platform-common #5(열림, `564d2f3`), ai-team `contracts/common-platform/e1-v0.1.0/platform-common/schemas/cloudevent-envelope-1.1.0-proposed.schema.json`
+- infrastructure `config/kafka/topic-contracts.json`(#7)
+
+**CloudEvents 유지 + 매핑은 확정됐다**(Q-29, 사용자 결정 2026-12-02, DECISIONS D-V41-10). 아래 표의 매핑은 그 확정 방향이고, actorRef 위치·`source` 허용 방식·`adventure.events` 이름은 권장안이며 봉투 1.2.0 계약 리뷰에서 정한다. **기존 Topic 이름, type, 봉투 속성 이름은 바꾸지 않는다**(V4.1 §11 "기존 명칭 조사 전 변경 금지", 이 문서 원칙).
+
+### 8.1 envelope 필드 대응
+
+| V4.1 후보 | 1.0.0 / 1.1.0 봉투 | 같음 여부 | 권장 |
+|---|---|---|---|
+| eventId | `id`(UUID v7, Inbox 중복 제거 키) | 같음 | 매핑만 |
+| type | `type`(`<domain>.<aggregate>.<event>.vN`, Topic 접두어와 일치) | 같음 | 매핑만 |
+| schemaVersion | `type`의 `.vN` 접미사와 `dataschema` URN(`…:event:<type>`) | 표현 방식만 다름 | 별도 속성을 추가하지 않는다. 봉투 자체 버전은 스키마 `$id`(1.0.0, 1.1.0)로 관리한다 |
+| occurredAt | `time`(UTC, `Z`) | 같음 | 매핑만 |
+| actorRef | **없음.** 일부 이벤트의 `data`에 있음(E1 social `ActorContext{principal, executedBy, authority}`) | 대응 없음 | 봉투 1.2.0 계약 리뷰에서 정한다(Q-29 세부). (1) 봉투 1.2.0에 **선택** 확장 속성 `actorref` 추가, 또는 (2) `data.actor`(PrincipalRef + `actorKind` USER/AI/SYSTEM)를 신규 이벤트 표준 필드로 지정. 권장은 (2)다. 이미 E1 계약이 data 안에 두고 있고, 봉투 변경 없이 AI actorKind를 확장할 수 있기 때문이다(V4.1 §11 "AI actorKind 호환 확장") |
+| subjectRef | `subject`(`<aggregate>/<uuid>`) + `partitionkey` | 의미 같음. 형식은 문자열 | 매핑만. ResourceRef가 필요한 소비자는 `data`의 ResourceRef를 쓴다 |
+| correlationId | 확장 속성 `correlationid` | 같음 | 신규 이벤트 필수(3장 규칙 유지) |
+| causationId | 확장 속성 `causationid` | 같음 | 다른 이벤트·명령이 원인이면 필수(3장 규칙 유지) |
+| payload | `data` | 같음 | 매핑만 |
+| (V4.1에 없음) | `source`, `dataschema`, `datacontenttype`, `specversion`, `traceparent` | 기존만 있음 | 유지. notification이 `source`·`dataschema`를 검사한다(4.1-4) |
+
+CloudEvents 1.0 확장 속성 이름은 소문자 영숫자만 허용한다. 그래서 V4.1의 camelCase 이름을 속성 이름으로 그대로 쓸 수 없다. V4.1 이름은 문서·코드 안의 논리 이름으로 쓰고, 직렬화는 위 표를 따른다.
+
+### 8.2 봉투 버전과 신규 생산자
+
+| 버전 | 상태 | `source`·`type` 허용 | V4.1 영향 |
+|---|---|---|---|
+| 1.0.0 | main | auth, user, challenge, reward, badge, notification | 변경 없음 |
+| 1.1.0 | platform-common #5 열림, CI success | + social, content | 충돌 없음. 독립 리뷰 후 병합 카드 |
+| 1.2.0 (제안) | 미작성 | + community, activity, schedule, asset, commerce, adventure, ai-agent 등. 또는 허용 목록 대신 패턴 `^/[a-z]+(-[a-z]+)*-service$` | Q-29 세부(1.2.0 계약 리뷰). 허용 목록을 유지하면 생산자가 늘 때마다 버전을 올려야 한다. 패턴으로 바꾸면 오타를 걸러내는 효과가 줄어든다. 권장: 계약 저장소의 서비스 목록과 대조하는 테스트를 두고 패턴으로 전환 |
+
+### 8.3 V4.1 Topic 후보 대응
+
+| V4.1 후보 | 기존 계획·선언 | 판단 |
+|---|---|---|
+| `community.space.events` | 없음. 기능은 `social.group.events`(candidate, 미발행) | 채택(Q-27 안 A 확정, 2026-12-02). `social.group.events`는 선언에서 `superseded`로 바꾼다 |
+| `community.membership.events` | 위와 같음(`social.group.member-*`) | 위와 같음 |
+| `community.policy.events` | 없음 | 신규 후보 |
+| `activity.record.events` | 같은 이름(candidate) | 유지 |
+| `asset.transaction.events` | 같은 이름(candidate) | 유지. 다중 재화 이벤트(`currencyId` 포함)를 이 Topic에 추가한다 |
+| `reward.grant.events` | 같은 이름(candidate) | 유지. 보상 종류에 TITLE을 추가한다(V4.1 §8) |
+| `adventure.events` | 없음 | 신규 후보. `<domain>.<aggregate>.events` 규칙의 예외다. D-V3-06(`schedule.events`)처럼 예외로 기록하거나 `adventure.quest.events`·`adventure.encounter.events`로 나눈다(Q-29 세부, 1.2.0 계약 리뷰) |
+| `ai.agent.events` | 없음 | 신규 후보. 생산 서비스 이름(`ai-agent-service`)과 type 접두어(`ai.agent.*`)의 대응 규칙을 정해야 한다. AI 명령(작업 큐)과 도메인 이벤트를 분리한다(V4.1 §11) |
+| `schedule.events` | 같은 이름(candidate, D-V3-06) | 유지 |
+
+기존 Topic(`auth.account.events`, `challenge.participation.events`, `reward.level.events`, `reward.experience.events`, `badge.award.events`, `user.profile.events`)과 v3 후보는 그대로 둔다. V4.1 §11의 Outbox/Inbox, idempotency, retry/DLQ, 감사 요구는 3장 표와 같다. 추가 요구는 "민감 원문 최소화"다. 신규 이벤트 계약 리뷰에서 `data`에 원문 텍스트나 증거 본문을 넣지 않았는지 확인한다.

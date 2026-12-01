@@ -1,6 +1,12 @@
 # E1 계약 초안 e1-v0.1.0 — user 확장, social, content (ROADMAP T-C)
 
-작성 2026-12-01 · 상태 **초안(독립 리뷰 전, 미승인)** · 작성 Claude(Architect), 리뷰 예정 Codex.
+작성 2026-12-01 · 상태 **승인·병합됨(독립 재검토 승인, T-A 1.0.0 기준 검증 PASS)** · 작성 Claude(Architect), 리뷰 Codex.
+
+승인 근거:
+- 독립 재검토: Codex Cezar 태스크 `893495cb`가 ai-team PR #11 HEAD `270c46a`를 재검토해 승인했다(2026-12-01 12:24 UTC). 기록은 "차단 3건 해소, 신규 차단 없음, 검증 PASS 292/118·FAIL 0"이다.
+- 병합: PR #11은 2026-12-01 12:36 UTC에 main에 병합됐다(병합 커밋 `30e9f99`).
+- T-A 기준 재검증(ROADMAP Wave 1 승인 조건): platform-common `common-contracts` 1.0.0(origin/main `d59dc34`) 스키마로 다시 실행해 통과했다. T-0 검증기는 PASS 292 / FAIL 0, `tools/check-e1.mjs`는 PASS 118 / FAIL 0이다(ai-team PR #14 재실행, 2026-12-01).
+- 범위 주의: social 그룹 부분은 V4.1 "Group → Community" 확정(`docs/common-platfom/DECISIONS.md` Q-27, D-V41-07, 2026-12-02)에 따라 **superseded 예정**이다. social에는 Group을 구현하지 않고, 그룹 기능은 community 계약(V41-C1)으로 옮긴다. 이 계약 버전의 본문·스키마는 바꾸지 않는다. 승인은 이 계약 버전에 대한 것이다. V4.1 공개 계약 필드(Q-30 확정: 기존 값 유지 + 매핑)와 Q-07 팔로우 확정값(D-V41-11) 반영은 다음 계약 버전에서 한다.
 요구: `docs/common-platfom/ROADMAP.md` 4.1·4.2(T-C)·5장 T-C, `DECISIONS.md`의 확정 결정(Q-04 공개 범위, Q-05 닉네임 규칙).
 
 계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다. 각 서비스 폴더는 저장소가 생기면 그 저장소의 `contracts/`로 옮긴다(D-V3-11).
@@ -19,8 +25,8 @@
 |---|---|
 | `user-service/openapi/user-service.openapi.yaml` | 0.2.0-draft. 기존 `/profiles/me` 유지 + 공개 범위 설정, 타인 조회, 검색, 이미지 API(구현 이관) |
 | `user-service/events/` | `user.profile.created.v1`(PR #5 형식으로 재정의), `user.profile.updated.v1` |
-| `social-service/openapi/social-service.openapi.yaml` | 0.1.0-draft. Relationship·Group·Invitation(가입 신청 포함), 추천서 예약 스키마 |
-| `social-service/events/` | `social.relationship.events` 5종, `social.group.events` 5종 |
+| `social-service/openapi/social-service.openapi.yaml` | 0.1.0-draft. Relationship·Group·Invitation(가입 신청 포함), 추천서 예약 스키마. Group·Invitation 부분은 D-V41-07에 따라 superseded 예정(본문 무변경) |
+| `social-service/events/` | `social.relationship.events` 5종, `social.group.events` 5종(superseded 예정, D-V41-07) |
 | `content-service/openapi/content-service.openapi.yaml` | 0.1.0-draft. 카테고리·태그·카탈로그·검색·외부 식별자·상하위·검수·공개 설정 |
 | `content-service/events/` | `content.catalog.events` 4종 |
 | `platform-common/schemas/` | T-A 1.0.0 스키마 5종 사본(검사로 일치 확인) + 봉투 1.1.0 **제안** |
@@ -42,7 +48,7 @@ T-0 검증기는 type이 Topic 접두어(`<topic>`에서 `.events`를 뺀 값)�
 |---|---|---|
 | `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | 같음 |
 | `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | `social.relationship.follow-created.v1`, `…follow-deleted.v1`, `…follow-requested.v1`, `…block-created.v1`, **추가** `…block-deleted.v1`(user 공개 범위 조회 모델이 차단 해제를 알아야 함) |
-| `social.group.events` | `social.group.created.v1`, `…member-joined.v1`, `…member-left.v1`, `…role-changed.v1` | 같음 + **추가** `social.group.invitation-created.v1`(그룹 명의 초대의 실제 실행자 기록) |
+| `social.group.events` | `social.group.created.v1`, `…member-joined.v1`, `…member-left.v1`, `…role-changed.v1` | 같음 + **추가** `social.group.invitation-created.v1`(그룹 명의 초대의 실제 실행자 기록). Topic 전체 superseded 예정(D-V41-07, community.* 로 이전) |
 | `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | `content.catalog.item-registered.v1`, `…item-approved.v1`, `…item-updated.v1` + **추가** `…item-rejected.v1`(검수 상태 전이) |
 
 `EVENT_CONTRACT_PLAN.md` §5 표의 갱신은 이 계약 승인 후 별도 문서 PR로 한다.

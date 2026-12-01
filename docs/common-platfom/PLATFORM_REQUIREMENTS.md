@@ -511,7 +511,7 @@ Execution:
 - 일정 제안 채택 → Schedule 일정 생성
 - 챌린지 제안 채택 → Challenge 생성
 - 기간 연장 의결 → Challenge 변경 요청
-- 그룹 운영 규칙 의결 → Social 변경 요청
+- 그룹 운영 규칙 의결 → Social 변경 요청 (v3 원문 보존. V4.1 D-V41-07에 따라 현재는 Community로 처리)
 - 아이템 제안 채택 → Asset 등록 검토 요청
 - 재판 결과 확정 → Moderation 제재 검토
 - 거래 분쟁 해결 → Commerce 복구 요청
@@ -827,3 +827,100 @@ Web BFF에 핵심 도메인의 비즈니스 로직을 중복 구현하지 않는
 
 ### 관리자 및 언어
 platform-web 내부 관리자 페이지에서 계정 상태, 챌린지, 배지, XP·재화, 레벨 정책, 권한을 관리하고 감사 기록을 남긴다. 한국어 우선, i18n 확장 구조, 오류 코드와 표시 메시지 분리.
+
+## V4.1 기능 요구 (원문, 2026-12-01)
+
+V4.1 지침 5~10절 원문이다. 제목 수준만 낮췄다. v3 요구(1장)와 겹치는 영역은 V4.1이 최신 지시다. 기존 사용자 결정과 부딪히는 지점은 [DECISIONS](DECISIONS.md)의 "V4.1 충돌 목록"에 있고, 그 항목은 결정 전까지 기존 결정을 유지한다.
+
+### 5. Community / Privacy
+
+- 공통 CommunitySpace(type GLOBAL/CHANNEL/CREW/TEAM, parentId, rootChannelId, ownerRef, status, policyVersion), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding. ALL은 공용 활동 공간이며 전체 비공개 데이터 접근 권한이 아니다. 다중 가입 허용 방향. 채널 직속 팀 및 상위 가입 규칙은 상세 정책 후보.
+- 채널 개설: 권한 유저, 권한 아이템 보유 유저, 승인된 AI 이벤트. 임시/숨김/초대형 채널 지원. 유형·발견·가입 정책 분리. DRAFT/SCHEDULED/ACTIVE/CLOSED/ARCHIVED 상태. 종료 시 진행 거래/퀘스트/일정을 정리하고 획득 보상은 유지, 기록은 접근/보존 정책 준수.
+- 개설권 아이템은 Asset 예약→Community 생성 대기→Asset 확정→활성화; 실패 시 예약 해제 또는 보상 처리. 동일 요청 재처리 안전. 개설 완료 후 소유권은 Community 관리.
+- 기존 Group 데이터/ID 계약을 보존하며 Social에서 Community로 점진 이전. 기존 데이터를 임의 GLOBAL로 공개하지 않는다. (V4.1 원문 보존. D-V41-07에 따라 social에는 Group을 구현하지 않고 처음부터 Community로 시작한다)
+- 공개 가능한 리소스 공통 계약: ownerRef, homeSpaceRef, visibility(PUBLIC/PRIVATE/RESTRICTED), audienceScopeRef, policyVersion. PUBLIC은 지정 범위 내 공개이며 전역 공개와 다르다. PRIVATE=SELF. GLOBAL/CHANNEL/CREW/TEAM/SELF, FOLLOWERS/CUSTOM은 추가 대상 제한(교집합). 채널 생성 데이터는 기본 해당 채널, 하위 공간 생성 데이터는 해당 공간으로 좁힘. 공개 상한을 임의 확대하지 않으며 별도 명시적 공유 정책 적용.
+- 접근 검증: 인증, 차단/제한, 현재 멤버십, 원본 공간 상한, 공개 상태/대상, 행동별 권한. 데이터 소유 서비스에서 검사. BFF/UI의 숨김만으로 대체 금지. 검색, 추천, 피드, 첨부, 캐시, 알림, AI 컨텍스트, 통계 및 외부 연동에도 동일 정책. 탈퇴/차단/권한 변경 즉시 또는 안전한 무효화 적용. 불확실하면 거부.
+- 기본값 제안: 닉네임/프로필 이미지/대표 칭호/레벨은 GLOBAL(정책 내 사용자 변경 가능); 포인트/인벤토리/보유 칭호/능력/취향/개인 일정/퀘스트는 SELF; 후기/공동 활동은 생성/참여 공간; 증거는 사건 권한자. 공개 설정과 AI 개인화 동의는 별개. 정답, 숨은 아이템 속성, 내부 보안 정보는 공개 설정 대상 아님.
+- Discord Guild 연동은 후속. 내부 Channel↔Guild, Crew/Team↔Role/Category/Channel 매핑을 별도로 관리. 계정 연결/역할 동기화/오류 및 철회 처리, 비공개 정보 자동 전송 금지. 실제 API 및 권한 계약 검토 필요.
+
+### 6. Schedule / Notification
+
+- 플랫폼/채널/크루/팀/개인/AI 일정 및 챌린지, 퀘스트, 경매, 재판의 시간 기반 마감·행사를 통합 캘린더에 제공한다. 즉시 조우는 알림 중심. ALL 공간과 통합 캘린더 조회 모드는 구분.
+- Domain Event(Kafka), Adventure Event(이야기), Community Event(공간 행사), Calendar Event(시간 표현)를 혼동하지 않는다. 행사 원본 상태/기한은 해당 도메인 소유. Schedule은 sourceRef+occurrenceKey 고유키, 버전/취소/재처리 멱등 방식으로 투영. 개인 일정은 Schedule 원본.
+- Schedule, ScheduleParticipant, ScheduleRecurrence, UserSchedulePreference, CalendarPreference, ReminderPolicy. 반복/종일/시간대/참석/인원 제한 및 공개 범위.
+- 생성자/시스템 기본 중요도와 사용자별 override 분리. 사용자는 일정 단위 중요도를 수정/초기화할 수 있으며 타인의 일정에 영향 없음. 반복 회차/전체 설정 구분. 1~5단계 및 개별→팀→크루→채널→유형별 개인 설정→생성자→시스템 기본값(3)은 초기 추천 정책. 알림은 중요도와 별도 수정 가능, 필수 통지는 별도 정책. 발송 시 현재 접근 권한/일정 버전 재검증.
+- 모두의 비서 AI: 일정 브리핑, 충돌 안내, 중요도/시간 제안, 모집, 마감 안내. 개인 설정 자동 변경은 사용자 승인 없이 수행하지 않는다.
+
+### 7. Asset 확장 — 다중 재화, 권한 아이템, 귀속, 잠금 (최신 논의)
+
+이 절은 Notion V4.1 저장 이후 추가 논의한 사항이다. 기능 방향은 구현 요구로 포함하고 세부 수치/거래/발행 정책은 미확정으로 관리한다.
+
+#### 7.1 Wallet: 다중 재화
+
+- 재화는 잔액과 원장, 아이템은 개체/수량과 소유 이력으로 관리하되 같은 Asset 트랜잭션 경계 유지.
+- CurrencyDefinition(currencyId, code, issuerRef, scopeRef, precision, lifecycle, transfer/exchange/expiry policy, issuanceLimit), WalletBalance(ownerRef,currencyId), LedgerEntry, Reservation. 공통 P를 기본으로 채널/크루/팀/이벤트 전용 재화 확장 가능하게 설계. 발행/소각/잔액/거래 예약/환율 및 교환 정책 분리, 다른 재화 자동 환전 금지.
+- 사용자/AI의 자의적 발행 및 환율 변경 금지. 공간별 발행 권한/쿼터, 만료 및 채널 종료 정산 정책. 현금 환전/실물 화폐 거래 제외. 고정 정밀도 정수 단위, 음수 잔액 및 이중 지급 방지. 재화별 원장 대사.
+- 기존 Reward 포인트 원장 이전은 백필, 대사, cutover, 롤백 계획을 우선 작성. 활성 잔액 원본이 둘이 되지 않도록 한다.
+
+#### 7.2 Item / Inventory
+
+- ItemDefinition, ItemInstance, Stack, TransformationRule/History, Reservation, Ledger. 소모/기능/수집/재료/장식/퀘스트/미확인/기타/권한 부여형. 실제로 쓸모없는 아이템도 허용.
+- 숨겨진 정체: 획득 시 결정, 이벤트 시 결정, 사용자 조건 기반 변환 지원. 감정/해독/복원/조합/성장/각성/시간 경과. 개체/계보/변화 이력 보존, 숨은 속성 비공개, 임의 AI 가격 결정 금지.
+- 행위별 정책: tradable, exchangeable, giftable, sellable, auctionable, discardable, usable, transformable. 교환 불가 아이템 필수 지원. 기본값은 아이템 유형/정의에서 관리하고 개체 귀속·잠금으로 더 제한 가능. 거래/선물/경매 등 API 우회 방지.
+- 귀속 모델 후보: 미귀속, 획득 시 개인 귀속, 사용 시 개인 귀속, 채널/크루/팀 귀속. 공간 귀속과 개인 귀속은 조합 가능하도록 검토. 거래 불가와 사용 불가를 혼동하지 않는다.
+
+#### 7.3 Entitlement Module
+
+- 채널 개설권은 재화가 아닌 인벤토리 아이템. 크루 개설권, 입장권, 상점 이용권, 경매 개최권 등 동일한 효과 모델 활용.
+- 소모형/소유형/영구 해금형/기간형/횟수형/조건형 효과 지원 방향. EntitlementDefinition, ItemEffect, Redemption/UsageHistory. 실제 권한 부여와 기능 검증은 해당 도메인(Community/Commerce/Adventure 등) 소유. 아이템이 플랫폼 관리자 권한이나 타인 데이터 접근권을 부여하지 않음.
+- 개설 성공 시 소모, 실패 시 보존. 소유형은 양도/만료 시 권한 재검증. 영구 권한과 아이템 소유권 분리. 사용자의 잠금과 거래 예약을 확인. 효과 사용은 서버에서 검증하고 idempotency key로 중복 방지.
+
+#### 7.4 User Lock / System Lock
+
+- 사용자가 인벤토리의 아이템을 직접 잠금/해제할 수 있어야 한다. 잠금은 아이템의 원래 거래 정책을 변경하지 않는다. 교환 불가 아이템을 잠금 해제해도 교환 불가.
+- User Lock과 Trade/Auction/Quest/Admin 등 시스템 잠금·예약을 분리한다. 여러 잠금 동시 존재 가능. 사용자 잠금 해제는 자기 잠금만 제거; 거래/경매 등 시스템 예약은 해당 워크플로만 해제.
+- 잠금 중 열람/허용된 전시/이벤트 조건 검사 가능. 기본 보호 정책 제안: 판매/선물/교환/경매/버리기/소모/조합/변환 금지, 변환 이벤트는 사용자 해제 및 확인 후 실제 변환. 강제 정책상 처리(만료/정정 등)는 별도 정책과 감사 필요.
+- 일괄 판매/분해/선물은 잠긴/귀속된/행위 금지 아이템을 자동 제외하고 결과를 표시한다. Stack 일부 잠금은 잠긴 수량을 분리하거나 별도 수량 모델로 구현하여 우회 방지.
+- 모든 자산 이동에서 소유권, 현재 버전, 행위 정책, 귀속, 잠금/예약, 공간 권한 검증과 변경을 동일한 DB 트랜잭션으로 실행한다. 낙관/비관 잠금과 재시도, 원장, 감사 이력. 동일 요청 중복/동시 판매 방지.
+
+### 8. Reward / Adventure
+
+- 보상 종류 TITLE/BADGE/ITEM/POINT/EXPERIENCE. Reward는 지급 정책/이력, XP/레벨/칭호/배지 소유. Asset은 실제 포인트/아이템 지급. AI/시스템/운영자의 지급은 권한, 쿼터, 정책 버전, 사유, 멱등키 검증. 부분 실패 재개 및 보상 처리. 퀘스트 해금은 Adventure, 권한은 각 소유 도메인.
+- 칭호는 부여받은 것만 사용, 대표 칭호 1개 추천. 사용자 간 칭호 부여 기능은 구조/테스트만 구현하고 UI 및 API feature flag 기본 OFF. AI는 허용 범위 내 칭호·배지·아이템 등 지급 요청 가능.
+- Adventure: EventDefinition/Version, Trigger, ConditionGroup, Occurrence, Encounter, Choice, ActionPlan, QuestDefinition/Version, QuestNode/Edge, QuestInstance. 도메인 이벤트/스케줄/직접 행동 기반. AND/OR 조건, 제한 확률, 공간/아이템/학습 인증/능력/배지/칭호/선행 퀘스트 등. 관련 후보만 검사, 확률 재추첨 금지, 중복/쿨다운/연쇄 깊이/실행량 제한.
+- Quest 상태 LOCKED/AVAILABLE/IN_PROGRESS/COMPLETED/FAILED/EXPIRED/ABANDONED. 선택지 분기와 동시성 검증, 버전 고정, 개인/그룹/전체 확장. Challenge는 현실 목표, Quest는 이야기, Deliberation은 공동체 절차.
+- 필수 E2E: 평범한 돌멩이 보유→광부 AI 조우→잠금/소유권 검증→감정→희귀 원석 또는 일반 돌. 알 수 없는 그림 종이 + 아랍어 학습 인증 및 독해 평가→해독→첩자의 계획서→가상 이야기 분기→보상. 실제 위해/불법 행동은 요구하지 않는다. 임시 시장 채널 개설 및 기간 종료 포함.
+- 초기 규칙/템플릿 기반; AI는 연출과 대사. 이후 운영 검수된 제한 DSL 및 AI 동적 이벤트 초안. AI가 경제/권한/데이터를 직접 수정하지 못하도록 한다.
+
+### 9. Activity / Recommendation
+
+- ActivityRecord, VerificationPolicy, Evidence, Attempt, AssessmentSession, QuestionBank/Version, Answer, DifficultyFeedback, SkillTaxonomy, SkillEstimate/History.
+- 상태 SELF_REPORTED/PENDING/VERIFIED/NOT_VERIFIED/REVIEW_REQUIRED/INVALIDATED. 인증 실패는 활동 미수행/부정행위 확정이 아님. 퀴즈 통과도 실제 학습 시간·시청을 확정하지 않음. 일반 기록과 인증 기록 분리.
+- 챌린지 생성 시 의미 태그/활동 범위/인증 방식 제안. 초기 진단→이전 영역별 결과 및 난이도→퀴즈→쉬움/적당/어려움 피드백→필요 시 중간 난이도 또는 동급 신규 문항 재평가. 취약 영역 기록, 재시도 제한 및 이의제기, 문항 오류 무효/재채점. 점수/시도 정책은 미확정.
+- 콘텐츠별/회차별 근거 있는 문제은행, 검수된 문항 재사용, 객관식 서버 채점, 주관식 제한 AI 평가. 사진/영상/센서/API/상호/결과물/자율/복합 인증 확장. 문항 출처 및 라이선스 검토, 정답 노출 금지.
+- 능력 프로필은 추정치와 불확실성을 표시하고 공인 자격처럼 표현하지 않는다. 개인 기록 및 민감 정보 보호. 검증된 활동만 요구 정책에 따른 보상/퀘스트 반영.
+- Recommendation은 분야별 태그와 공통 취향 축, 통합 레이더 및 분야별 오버레이, 표본수/신뢰도, 교차 분야/그룹 추천. 6축 후보는 서사·감성, 판타지·탐험, 액션·긴장, 유머·힐링, 예술·창작, 전략·추리. 축 및 가중치 미확정. 취향/능력/성장 구분, 신고·재판 정보 제외, 공개와 개인화 동의 분리.
+
+### 10. AI Agent / Admin Console
+
+- 공식 AI(정보관, 심판, 모두의 비서, 판사/변호사, 사회자, 학자/평가관), 세계관 AI(광부/상인/고고학자/여행자 등). 공개 AI 표기, 프로필·성격·말투·도구·역할·공간·일정·기억·보상 권한. AI마다 상시 모델 구동하지 않고 단일 runtime과 작업 큐 활용.
+- 정기 추천, 선택적 댓글, 멘션, 조우, 보상 요청, 일정 및 숙의 지원. 사용자별 기억 최소화/동의/삭제. 프롬프트 인젝션 및 권한 우회 방지. 중요 제재는 운영자 승인. AI 서비스와 개발 에이전트는 분리.
+- AI Gateway: 모델 라우팅, 토큰(입력/출력/캐시/추론), 호출 수, 비용 추정·확정 대사, 단가 버전, 재시도/타임아웃, 캐싱, 큐, 예산 사전 예약 및 초과 차단, fallback/kill switch. 선택적 AI 기능이 중단되어도 핵심 서비스 정상 운영. 월 5만원 목표/10만원 상한은 예산 후보이며 실제 요금 및 부하 측정 후 운영자 확정. API 비용과 개발 구독료 별도.
+- Admin backend 기능을 각 도메인 개발과 함께 구축. **Admin UI 역시 3절 승인 전 구현 금지.** 별도 Admin AppShell 및 최소 권한 RBAC, MFA 권장. 운영자/유저/콘텐츠/AI/이벤트/경제/신고/감사 역할 구분. 고위험 조치 승인·감사, DB 직접 수정 금지.
+
+| Admin 메뉴 | 기능 |
+| --- | --- |
+| Dashboard | DAU/MAU, 가입, 인증률, 장애, 대기, 비용 |
+| Users/Groups/Channels | 계정, 소속, 역할, 채널 생성/종료, 정지/복구 |
+| Privacy/Permissions | 공개 정책, 권한 변경, 제한된 접근 감사 |
+| AI Agents | 생성, 복제, 프롬프트/모델/권한/쿼터/일정, 테스트, 게시, 중지 |
+| AI Usage | 토큰/호출/비용/오류/지연, 모델·서비스·AI·공간·기간별 집계, 예산 |
+| Content/Activity/Assessment | 카탈로그, 인증 정책, 문제은행, 검수/무효/재채점/이의 |
+| Challenges/Schedule | 챌린지, 대결, 일정, 기본 중요도, 동기화 오류 |
+| Rewards | 칭호/배지/지급 정책/이력/회수 |
+| Assets/Commerce | 재화 발행/원장/시세, 아이템 정의/귀속/잠금/개설권/변환, 거래·경매 |
+| Adventures | 이벤트/퀘스트 편집, 조건/효과/분기, 시뮬레이션, 검수/게시 |
+| Deliberation/Moderation | 절차, 신고, 재판, 항소, 제재 |
+| Operations/Settings | Kafka lag/DLQ, 큐, 상태, feature flags, 감사, Discord 연동 |
+
+AI 제작 DRAFT→샌드박스→검수→PUBLISHED→PAUSED/RETIRED. 샌드박스 실지급·게시 금지, 설정 버전 및 롤백. 이벤트 제작도 조건/효과/분기→시뮬레이션→공급량·보상 검증→승인→게시. 관리자 조치 actor/target/reason/time/before-after/requestId 기록, 민감 원문 로그 최소화. 채널 소유자 관리 화면은 플랫폼 관리자와 다른 권한 경계.
