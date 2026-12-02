@@ -30,3 +30,27 @@ test('catalog single source: psd1 only, json must equal psd1 or loading fails',(
  const {Identities,...withoutIdentities}=psd1;fs.writeFileSync(path.join(d,'config/repositories.json'),JSON.stringify(withoutIdentities));assert.throws(()=>loadCatalog(d),/카탈로그 원본 불일치/);
  fs.writeFileSync(path.join(d,'config/repositories.json'),JSON.stringify({...psd1,Repositories:{...psd1.Repositories,'web-bff':{...psd1.Repositories['web-bff'],Login:'ggyaal'}}}));assert.throws(()=>loadCatalog(d),/카탈로그 원본 불일치/);
 });
+
+test('catalog: json without psd1 or an unequal json (also null) is rejected',()=>{
+ const d=path.join(tmp,'catalog-strict');fs.mkdirSync(path.join(d,'config'),{recursive:true});const psd1=fs.readFileSync(path.join(sourceRoot,'config/repositories.psd1'),'utf8');
+ fs.writeFileSync(path.join(d,'config/repositories.json'),JSON.stringify(parsePsd1(psd1)));assert.throws(()=>loadCatalog(d),/카탈로그 원본이 없습니다/);
+ fs.writeFileSync(path.join(d,'config/repositories.psd1'),psd1);
+ for(const bad of ['null','false','0','""','{'])  {fs.writeFileSync(path.join(d,'config/repositories.json'),bad);assert.throws(()=>loadCatalog(d),/카탈로그 원본 불일치/,bad);}
+});
+
+test('migrateText converts whole pwsh script calls with their parameters',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');
+ assert.equal(migrateText('pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "C:/AI/projects/x" -DryRun'),`node "${b}/ai-team/scripts/sync-workflows.mjs" --project-root "${b}/projects/x" --dry-run`);
+ assert.equal(migrateText("pwsh.exe -NoProfile -NonInteractive -File 'C:\\AI\\ai-team\\scripts\\Sync-Skills.ps1'"),`node "${b}/ai-team/scripts/sync-skills.mjs"`);
+ assert.equal(migrateText('pwsh -NoProfile -File scripts/Initialize-Project.ps1 -Repository infrastructure -Apply'),`node "${b}/ai-team/scripts/initialize-project.mjs" --repository infrastructure --apply`);
+ for(const t of ['a `pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/web-bff -DryRun` b'])assert.ok(!/pwsh|-ProjectRoot|\.ps1/.test(migrateText(t)),migrateText(t));
+});
+
+test('migrate-local --git-identity: a linked worktree with another author stops before any write',{skip:process.platform==='win32'},()=>{
+ const ar=path.join(tmp,'migrate-AI'),r=path.join(ar,'projects/infrastructure'),h=process.env.HOME;fs.mkdirSync(path.join(h,'.ssh'),{recursive:true});for(const k of ['jeelee_github','id_ed25519_jeelee'])fs.writeFileSync(path.join(h,'.ssh',k),'');
+ fs.mkdirSync(r,{recursive:true});git(r,'init','--quiet','--initial-branch=main');git(r,'-c','user.name=fixture','-c','user.email=fixture@example.test','commit','--allow-empty','-qm','fixture');
+ const w=path.join(r,'.ai/cezar/worktrees/task');git(r,'worktree','add','-q','-b','task',w);git(r,'config','extensions.worktreeConfig','true');git(w,'config','--worktree','user.name','ggyaal');
+ const cfg=path.join(r,'.ai/cezar/config.json'),before=JSON.stringify({systemPrompt:'pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user',worktreeLifecycle:{afterCreate:[{id:'i',command:"pwsh.exe -NoProfile -NonInteractive -File 'C:/AI/ai-team/scripts/Configure-Worktree.ps1' -ProjectRoot {{ root_path }}"}]}});fs.writeFileSync(cfg,before);
+ const q=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs'),'--apply','--git-identity'],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});
+ assert.equal(q.status,1,q.stdout+q.stderr);assert.match(q.stderr,/작성자 불일치/);assert.equal(fs.readFileSync(cfg,'utf8'),before);assert.equal(spawnSync('git',['-C',r,'config','--worktree','--get','user.name'],{encoding:'utf8'}).stdout.trim(),'');assert.ok(!fs.existsSync(path.join(ar,'backups')));
+ fs.writeFileSync(cfg,JSON.stringify({worktreeLifecycle:{afterCreate:[{id:'x',command:'echo keep'}]}}));const n=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs')],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});assert.equal(n.status,0,n.stderr);assert.match(n.stdout,/\[NO-HOOK\]/);
+});

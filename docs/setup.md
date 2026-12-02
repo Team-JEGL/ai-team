@@ -10,7 +10,7 @@ Windows/macOS/Linux 공통 Node.js 20 이상. 기존 PowerShell 스크립트(`sc
 
 ## 환경
 
-AI_TEAM_ROOT는 전체 AI 폴더를 가리킨다. macOS/Linux 기본 `$HOME/AI`, Windows 기본 `C:/AI`. 서비스는 `AI_TEAM_ROOT/projects/<repository>`에 배치한다. 기존 역할별 경로도 계정 해석에서 지원한다. Node, git, gh, bash, ssh 및 사용할 AI CLI를 설치하고 Cezar를 시작하는 프로세스의 PATH에 포함한다. Bash/Zsh 예:
+AI_TEAM_ROOT는 전체 AI 폴더를 가리킨다(예: macOS `$HOME/AI`, Windows `C:/AI`). 지정하지 않으면 카탈로그의 `TeamRoot`·`ProjectsRoot`가 현재 OS의 절대 경로일 때(Windows의 `C:\AI\…`) 그 값을, 아니면 ai-team 기본 체크아웃 위치에서 `<체크아웃의 상위 폴더>/ai-team`, `<체크아웃의 상위 폴더>/projects`를 유도한다. 다만 workflow·정책의 `node "$AI_TEAM_ROOT/…"` 명령은 셸 변수이므로 Cezar를 시작하는 환경에 반드시 지정한다. 서비스는 `AI_TEAM_ROOT/projects/<repository>`에 배치한다. 기존 역할별 경로도 계정 해석에서 지원한다. Node, git, gh, bash, ssh 및 사용할 AI CLI를 설치하고 Cezar를 시작하는 프로세스의 PATH에 포함한다. Bash/Zsh 예:
 
 ```bash
 export AI_TEAM_ROOT="$HOME/AI"
