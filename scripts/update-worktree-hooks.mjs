@@ -1,5 +1,7 @@
 // Rewrites the identity afterCreate hook in existing .ai/cezar/config.json files to the
-// cross-platform Node command. Only that hook entry is changed; other keys are kept.
+// cross-platform Node command. Only exact legacy single commands are changed; compound commands
+// get a [WARN] and stay as they are. Other keys are kept. No locking: run while no Cezar task is
+// starting in these projects, or a concurrent Cezar write to config.json can be lost.
 //   node scripts/update-worktree-hooks.mjs --all --dry-run
 //   node scripts/update-worktree-hooks.mjs --project-root <path> [--project-root <path>...]
 import fs from 'node:fs';
@@ -26,7 +28,7 @@ main(() => {
     }
     if (!roots.length) throw Error('--project-root <경로> 또는 --all을 지정하세요.');
     const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
-    let failed = 0, planned = 0;
+    let failed = 0, planned = 0, warned = 0;
     for (const root of [...new Set(roots)]) {
         const file = path.join(root, '.ai/cezar/config.json');
         try {
@@ -34,7 +36,8 @@ main(() => {
             const text = fs.readFileSync(file, 'utf8');
             const config = JSON.parse(text.replace(/^﻿/, ''));
             const desired = hookCommand(root, catalog);
-            const { next, notes, found } = migrateConfig(config, desired);
+            const { next, notes, warnings, found } = migrateConfig(config, desired);
+            for (const warning of warnings) { warned++; console.log(`[WARN] ${file}\n  ${warning}`); }
             if (!found) { console.log(`[NO-HOOK] ${file} (${notes[0]}; Initialize-Project 또는 docs/setup.md 절차로 추가)`); continue; }
             if (!next) { console.log(`[SAME] ${file}`); continue; }
             planned++;
@@ -51,6 +54,6 @@ main(() => {
             console.error(`[FAIL] ${file}: ${error.message}`);
         }
     }
-    console.log(`${args['dry-run'] ? 'DRY RUN' : '완료'}: ${planned}개 변경${args['dry-run'] ? ' 예정, 파일 무변경' : ''}, 실패 ${failed}개`);
+    console.log(`${args['dry-run'] ? 'DRY RUN' : '완료'}: ${planned}개 변경${args['dry-run'] ? ' 예정, 파일 무변경' : ''}, 경고 ${warned}개, 실패 ${failed}개`);
     if (failed) process.exitCode = 1;
 });

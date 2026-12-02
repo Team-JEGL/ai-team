@@ -65,6 +65,7 @@ try {
     New-Item -ItemType Directory -Path "$fixture/home/.ssh" -Force | Out-Null
     Set-Variable HOME "$fixture/home" -Force
     New-Item -ItemType File -Path "$HOME/.ssh/id_ed25519_jeelee" | Out-Null
+    New-Item -ItemType File -Path "$HOME/.ssh/jeelee_github" | Out-Null  # catalog darwin key
     Invoke-Git config --file "$HOME/.gitconfig-jeelee" user.name 42jeelee
     Invoke-Git config --file "$HOME/.gitconfig-jeelee" user.email fixture@example.test
     $env:TEAMJEGL_TEST_FIXTURE = $fixture
@@ -144,8 +145,11 @@ if (original) {
 '@
     & node --input-type=module -e $validateLifecycle $lifecycleConfig $configFile
     Assert ($LASTEXITCODE -eq 0) '신규 설정의 Cezar lifecycle 스키마 및 기존 결함 재현'
+    $brokenHash = (Get-FileHash $configFile).Hash
     $repaired = & $initializer -Repository infrastructure -Apply @parameters
     Assert ($LASTEXITCODE -eq 0 -and ($repaired | Where-Object Step -eq cezar-config).Status -eq 'changed') '기존 lifecycle 설정 복구'
+    $configBackups = @(Get-ChildItem -LiteralPath "$path/.ai/cezar/backups" -Directory -Filter 'cezar-config-*' | Get-ChildItem -File)
+    Assert ($configBackups.Count -eq 1 -and (Get-FileHash $configBackups[0].FullName).Hash -eq $brokenHash) '기존 config 변경 전 백업'
     & node --input-type=module -e $validateLifecycle $lifecycleConfig $configFile $freshConfig
     Assert ($LASTEXITCODE -eq 0) '복구된 설정의 Cezar lifecycle 스키마 및 기존 설정 보존'
     $configHash = (Get-FileHash $configFile).Hash
@@ -160,15 +164,16 @@ if (original) {
     $workflow = "$path/.ai/cezar/workflows/team-jegl-quick-task.yaml"
     $missing = "$path/.ai/cezar/workflows/team-jegl-qa.yaml"
     $backupRoot = "$path/.ai/cezar/backups"
+    $workflowBackups = { @(Get-ChildItem -LiteralPath $backupRoot -Directory -Filter 'workflows-*' -ErrorAction SilentlyContinue | Get-ChildItem -File -Recurse) }
     $originalHash = (Get-FileHash $workflow).Hash
     Add-Content -LiteralPath $workflow -Value '# fixture local edit'
     $editedHash = (Get-FileHash $workflow).Hash
     $preview = & $initializer -Repository infrastructure @parameters
     Assert ($LASTEXITCODE -eq 0 -and ($preview | Where-Object { $_.Step -eq 'workflows' -and $_.Status -eq 'planned' -and $_.Detail -like '[[]DIFF]*' })) '기존 workflow 차이만 있어도 갱신 계획 표시'
-    Assert ($editedHash -eq (Get-FileHash $workflow).Hash -and !(Test-Path $backupRoot)) '차이 dry-run은 설치본과 백업 경로 무변경'
+    Assert ($editedHash -eq (Get-FileHash $workflow).Hash -and @(& $workflowBackups).Count -eq 0) '차이 dry-run은 설치본과 백업 경로 무변경'
     $updated = & $initializer -Repository infrastructure -Apply @parameters
     Assert ($LASTEXITCODE -eq 0 -and ($updated | Where-Object Step -eq workflows).Status -eq 'changed') '누락 없이도 변경 설치본 갱신'
-    $backups = @(Get-ChildItem -LiteralPath $backupRoot -File -Recurse)
+    $backups = @(& $workflowBackups)
     Assert ($backups.Count -eq 1 -and (Get-FileHash $backups[0].FullName).Hash -eq $editedHash) '백업 바이트 일치'
     Assert ((Get-FileHash $workflow).Hash -eq $originalHash) '설치본과 원본 해시 일치'
     Remove-Item -LiteralPath $missing
@@ -178,7 +183,7 @@ if (original) {
     Assert ($LASTEXITCODE -eq 0 -and ($installed | Where-Object Step -eq workflows).Status -eq 'changed' -and (Test-Path $missing)) '누락 workflow 설치'
     $again = & $initializer -Repository infrastructure -Apply @parameters
     Assert ($LASTEXITCODE -eq 0 -and !($again | Where-Object Status -eq changed) -and
-        @(Get-ChildItem -LiteralPath $backupRoot -File -Recurse).Count -eq 1 -and $configHash -eq (Get-FileHash $configFile).Hash) '재적용은 추가 백업과 config 변경 없음'
+        @(& $workflowBackups).Count -eq 1 -and $configHash -eq (Get-FileHash $configFile).Hash) '재적용은 추가 백업과 config 변경 없음'
     Write-Host 'PASS: workflow dry-run 무기록, 차이 백업 및 갱신, 누락 설치, 재실행 멱등성'
     Assert (@(Get-Content "$fixture/github.log" | Where-Object { $_ -like 'repo create *' }).Count -eq 1) '저장소 생성 정확히 한 번'
     Assert ((git -C $path config --local remote.origin.url) -ceq $env:GIT_CONFIG_VALUE_0) '표준 GitHub 원격'

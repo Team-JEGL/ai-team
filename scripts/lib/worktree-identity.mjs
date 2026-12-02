@@ -10,36 +10,57 @@ import { fileURLToPath } from 'node:url';
 export const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const SOURCE_ROOT = path.resolve(SCRIPTS_DIR, '..');
 export const HOOK_SCRIPT = 'scripts/configure-worktree.mjs';
-// Commands this repository has ever written into afterCreate for identity setup.
+// Any afterCreate command that mentions the identity script.
 export const LEGACY_HOOK_PATTERN = /Configure-Worktree\.ps1|configure-worktree\.mjs/i;
+// Only these exact single commands (whitespace-normalized) are rewritten. Anything else that
+// mentions the script, e.g. '... Configure-Worktree.ps1 ... && npm ci', is left alone with a warning.
+// Kept identical to $legacyExact in Initialize-Project.ps1.
+export const LEGACY_EXACT_HOOK = /^(?:pwsh(?:\.exe)? -NoProfile (?:-NonInteractive )?-File ['"]?[^\s'"]*Configure-Worktree\.ps1['"]? -ProjectRoot \{\{ root_path \}\}|node "?[^\s"]*configure-worktree\.mjs"? --project-root "?\{\{ root_path \}\}"?)$/i;
+const normalizeCommand = command => command.replace(/\s+/g, ' ').trim();
 const SAFE_RELATIVE = /^[A-Za-z0-9._/-]*$/;
 
 const isWindows = () => process.platform === 'win32';
 const comparable = p => (isWindows() ? path.resolve(p).toLowerCase() : path.resolve(p));
 const real = p => comparable(fs.realpathSync.native(p));
 
-function parsePsd1(text) {
-    const string = key => text.match(new RegExp(`^\\s*${key}\\s*=\\s*'([^']*)'`, 'm'))?.[1];
-    const block = key => {
-        const start = text.search(new RegExp(`^\\s*${key}\\s*=\\s*@\\{`, 'm'));
-        if (start < 0) return '';
-        let depth = 0;
-        for (let i = text.indexOf('@{', start); i < text.length; i++) {
-            if (text[i] === '{') depth++;
-            else if (text[i] === '}' && --depth === 0) return text.slice(text.indexOf('@{', start) + 2, i);
-        }
-        throw Error(`카탈로그 블록이 닫히지 않았습니다: ${key}`);
+/** Parses the data subset repositories.psd1 uses: nested @{ }, 'strings', bare keys, $true/$false, # comments. */
+export function parsePsd1(text) {
+    const tokens = [...text.replace(/^﻿/, '').matchAll(/#[^\r\n]*|'((?:[^']|'')*)'|(@\{|\}|=|;)|(\$(?:true|false|null))|([\w.-]+)|(\S)/gi)]
+        .filter(m => !m[0].startsWith('#'))
+        .map(m => m[5] !== undefined ? (() => { throw Error(`카탈로그 구문 오류: ${m[0]}`); })()
+            : m[1] !== undefined ? { str: m[1].replaceAll("''", "'") } : m[2] ? { op: m[2] } : m[3] ? { lit: m[3].toLowerCase() } : { word: m[4] });
+    let i = 0;
+    const value = () => {
+        const t = tokens[i++];
+        if (t?.op === '@{') return table();
+        if (t?.str !== undefined) return t.str;
+        if (t?.lit) return { $true: true, $false: false, $null: null }[t.lit];
+        if (t?.word !== undefined && /^-?\d+$/.test(t.word)) return Number(t.word);
+        throw Error('카탈로그 값 구문 오류');
     };
-    const pairs = body => Object.fromEntries([...body.matchAll(/'?([\w.-]+)'?\s*=\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
-    const Repositories = {};
-    for (const m of block('Repositories').matchAll(/'?([\w.-]+)'?\s*=\s*@\{([^}]*)\}/g)) Repositories[m[1]] = pairs(m[2]);
-    return { Organization: string('Organization'), TeamRoot: string('TeamRoot'), ProjectsRoot: string('ProjectsRoot'), Accounts: pairs(block('Accounts')), Repositories };
+    const table = () => {
+        const result = {};
+        for (;;) {
+            while (tokens[i]?.op === ';') i++;
+            const t = tokens[i++];
+            if (t?.op === '}') return result;
+            const key = t?.str ?? t?.word;
+            if (key === undefined || tokens[i++]?.op !== '=') throw Error('카탈로그 키 구문 오류');
+            result[key] = value();
+        }
+    };
+    if (tokens[i++]?.op !== '@{') throw Error('카탈로그는 @{ }여야 합니다.');
+    const root = table();
+    if (i !== tokens.length) throw Error('카탈로그 끝에 불필요한 내용이 있습니다.');
+    return root;
 }
 
 /** A linked worktree (e.g. a Cezar task) resolves to the main checkout it belongs to. */
 function mainCheckout(sourceRoot) {
-    const r = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], sourceRoot);
-    return r.code === 0 && path.basename(r.out) === '.git' ? path.dirname(path.resolve(r.out)) : sourceRoot;
+    // Plain --git-common-dir (no --path-format, which needs git 2.31+); it may be relative to cwd.
+    const r = run('git', ['rev-parse', '--git-common-dir'], sourceRoot);
+    const common = r.code === 0 && r.out ? path.resolve(sourceRoot, r.out) : '';
+    return path.basename(common) === '.git' ? path.dirname(common) : sourceRoot;
 }
 
 /** Reads config/repositories.json when present (Node migration), otherwise repositories.psd1. */
@@ -83,20 +104,38 @@ function git(cwd, ...args) {
     return r.out;
 }
 
-export function identity(login, catalog = loadCatalog(), home = process.env.TEAMJEGL_HOME || os.homedir()) {
+/** Expands '~', '~/x' and '~\x'; the result must be absolute on `platform` (C:\... only on win32). */
+export function expandKeyPath(value, home, platform = process.platform) {
+    const p = platform === 'win32' ? path.win32 : path.posix;
+    if (typeof value !== 'string' || !value.trim()) throw Error('SSH 키 경로가 비어 있습니다.');
+    const expanded = /^~(?:[\\/]|$)/.test(value) ? p.join(home, value.slice(1)) : value;
+    if (!p.isAbsolute(expanded) || (platform === 'win32' && !/^[A-Za-z]:[\\/]|^\\\\/.test(expanded))) {
+        throw Error(`SSH 키 경로는 이 OS의 절대 경로 또는 ~ 경로여야 합니다: ${value}`);
+    }
+    return p.normalize(expanded);
+}
+
+/** Catalog Identities.<profile> first; each missing value falls back to the legacy file convention. */
+export function identity(login, catalog = loadCatalog(), home = process.env.TEAMJEGL_HOME || os.homedir(), platform = process.platform) {
     if (!Object.hasOwn(catalog.Accounts, login)) throw Error(`결정 필요: Git 계정 ${login}`);
     const profile = catalog.Accounts[login];
-    const config = path.join(home, `.gitconfig-${profile}`);
-    const key = path.join(home, '.ssh', `id_ed25519_${profile}`);
-    if (!fs.existsSync(config) || !fs.existsSync(key)) throw Error(`기존 Git 프로필 또는 SSH 키를 찾을 수 없습니다: ${profile}`);
-    const name = run('git', ['config', '--file', config, 'user.name']).out;
+    const entry = catalog.Identities?.[profile] ?? {};
+    const keySetting = typeof entry.SshKey === 'string' ? entry.SshKey : entry.SshKey?.[platform];
+    const key = keySetting ? expandKeyPath(keySetting, home, platform) : path.join(home, '.ssh', `id_ed25519_${profile}`);
+    let name = entry.Name, email = entry.Email;
+    if (!name || !email) {
+        const config = path.join(home, `.gitconfig-${profile}`);
+        if (!fs.existsSync(config)) throw Error(`카탈로그 Identities.${profile}에 Name/Email이 없고 ${config}도 없습니다.`);
+        name ||= run('git', ['config', '--file', config, 'user.name']).out;
+        email ||= run('git', ['config', '--file', config, 'user.email']).out;
+    }
+    if (!fs.existsSync(key) || !fs.statSync(key).isFile()) throw Error(`SSH 키 파일을 찾을 수 없습니다: ${key}`);
     if (name !== login) throw Error(`Git 프로필 작성자가 배정 계정과 다릅니다: ${login}`);
-    const email = run('git', ['config', '--file', config, 'user.email']).out;
     if (!email) throw Error(`Git 프로필 이메일이 없습니다: ${login}`);
     const keyPath = key.replaceAll('\\', '/');
     if (/["`$\r\n]/.test(keyPath)) throw Error('지원되지 않는 SSH 키 경로입니다.');
     // Same value as TeamJegl.Project.psm1 on Windows so Initialize-Project.ps1 verification still matches.
-    const ssh = isWindows() ? 'C:/Windows/System32/OpenSSH/ssh.exe' : 'ssh';
+    const ssh = platform === 'win32' ? 'C:/Windows/System32/OpenSSH/ssh.exe' : 'ssh';
     return { Name: name, Email: email, SshCommand: `${ssh} -F none -o HostName=github.com -o User=git -o IdentitiesOnly=yes -o BatchMode=yes -i "${keyPath}"` };
 }
 
@@ -104,6 +143,10 @@ export function identity(login, catalog = loadCatalog(), home = process.env.TEAM
 export function configureWorktree(projectRoot, cwd = process.cwd(), catalog = loadCatalog()) {
     const top = git(cwd, 'rev-parse', '--show-toplevel');
     if (real(top) !== real(cwd)) throw Error(`작업 디렉터리가 Git worktree 루트가 아닙니다: ${cwd}`);
+    const dotGit = path.join(projectRoot, '.git');
+    const dotGitStat = fs.statSync(dotGit, { throwIfNoEntry: false });
+    if (!dotGitStat) throw Error(`프로젝트 루트에 .git이 없습니다: ${projectRoot}`);
+    if (!dotGitStat.isDirectory()) throw Error(`프로젝트의 .git이 디렉터리가 아닙니다(서브모듈·linked worktree는 기본 체크아웃을 지정): ${dotGit}`);
     const common = path.resolve(cwd, git(cwd, 'rev-parse', '--git-common-dir'));
     if (real(common) !== real(path.join(projectRoot, '.git'))) throw Error(`worktree가 지정한 프로젝트에 속하지 않습니다: ${projectRoot}`);
     const id = identity(resolveAccount(projectRoot, catalog), catalog);
@@ -130,30 +173,40 @@ export function hookCommand(projectRoot, catalog = loadCatalog()) {
     return `node {{ root_path }}/${script} --project-root {{ root_path }}`;
 }
 
+/** 'replaceable': the desired command or an exact legacy single command; 'compound': mentions the script otherwise. */
+export function classifyHook(command, desired) {
+    if (typeof command !== 'string' || !LEGACY_HOOK_PATTERN.test(command)) return 'other';
+    const normalized = normalizeCommand(command);
+    return normalized === desired || LEGACY_EXACT_HOOK.test(normalized) ? 'replaceable' : 'compound';
+}
+
 /**
- * Returns the migrated config (or null when nothing changes) and a list of change notes.
- * The first identity hook keeps its id and gets the new command; later duplicates are dropped.
+ * Returns the migrated config (or null when nothing changes), change notes and warnings.
+ * The first replaceable identity hook keeps its id and gets the new command; later replaceable
+ * duplicates are dropped. Compound commands are never modified, only reported in `warnings`.
  */
 export function migrateConfig(config, desired) {
     const hooks = config?.worktreeLifecycle?.afterCreate;
-    if (!Array.isArray(hooks)) return { next: null, notes: ['afterCreate 없음'], found: false };
-    const notes = [];
+    if (!Array.isArray(hooks)) return { next: null, notes: ['afterCreate 없음'], warnings: [], found: false };
+    const notes = [], warnings = [];
     let kept = false;
     const nextHooks = [];
     for (const hook of hooks) {
-        if (!hook || typeof hook.command !== 'string' || !LEGACY_HOOK_PATTERN.test(hook.command)) { nextHooks.push(hook); continue; }
+        const kind = classifyHook(hook?.command, desired);
+        if (kind === 'compound') warnings.push(`복합 명령이라 바꾸지 않음(수동 확인 필요) ${hook.id}: ${hook.command}`);
+        if (kind !== 'replaceable') { nextHooks.push(hook); continue; }
         if (kept) { notes.push(`중복 훅 제거 ${hook.id}: ${hook.command}`); continue; }
         kept = true;
         if (hook.command === desired) { nextHooks.push(hook); continue; }
         notes.push(`${hook.id}: ${hook.command}\n    -> ${desired}`);
         nextHooks.push({ ...hook, command: desired });
     }
-    if (!kept) return { next: null, notes: ['identity 훅 없음'], found: false };
-    if (!notes.length) return { next: null, notes, found: true };
+    if (!kept) return { next: null, notes: ['identity 훅 없음'], warnings, found: false };
+    if (!notes.length) return { next: null, notes, warnings, found: true };
     const next = structuredClone(config);
     next.worktreeLifecycle.afterCreate = nextHooks;
     next.worktreeLifecycle.beforeRemove ??= [];
-    return { next, notes, found: true };
+    return { next, notes, warnings, found: true };
 }
 
 export function parseArgs(argv, spec) {
