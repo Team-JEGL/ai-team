@@ -1,14 +1,16 @@
 import path from 'node:path';import {aiRoot,hookCommand} from './project.mjs';import {migrateConfig as sharedMigrateConfig} from './worktree-identity.mjs';
 // Only convert known operational references, not old task records or arbitrary commands.
-// A full `pwsh -File <...>/<Script>.ps1 <params>` call becomes `node "<AI>/ai-team/scripts/<script>.mjs" <--params>`, so no
-// `pwsh -File x.mjs` or mixed -ProjectRoot/--dry-run flags remain. Unknown parameters are left as they are.
-const SCRIPTS={'sync-workflows':'sync-workflows.mjs','sync-skills':'sync-skills.mjs','initialize-project':'initialize-project.mjs','test-devenvironment':'test-dev-environment.mjs'};
-const PARAMS={projectroot:'--project-root',dryrun:'--dry-run',repository:'--repository',apply:'--apply',normalizeremote:'--normalize-remote',passthru:'--pass-thru',require:'--require',json:'--json'};
-const PWSH_SCRIPT=/pwsh(?:\.exe)?\s+-NoProfile\s+(?:-NonInteractive\s+)?-File\s+['"]?(?:C:[/\\]AI[/\\]ai-team[/\\])?scripts[/\\](Sync-Workflows|Sync-Skills|Initialize-Project|Test-DevEnvironment)\.ps1['"]?([^\r\n`|;&]*)/gi;
-const PS_PARAM=/(^|\s)-(ProjectRoot|DryRun|Repository|Apply|NormalizeRemote|PassThru|Require|Json)\b/gi;
+// A whole `pwsh [options] -File <path>/<Script>.ps1 <params>` call (any pwsh options, any script path, quoted or not)
+// becomes `node "<AI>/ai-team/scripts/<script>.mjs" <--params>`, so no `pwsh -File x.mjs` or mixed -Param/--param flags remain.
+// Script parameters map to the Node option names; unknown ones become kebab-case (-SearchPath -> --search-path).
+// Invoke-GitHub arguments are gh arguments and are kept as they are.
+const SCRIPTS={'invoke-github':'invoke-github.mjs','sync-workflows':'sync-workflows.mjs','sync-skills':'sync-skills.mjs','initialize-project':'initialize-project.mjs','test-devenvironment':'test-dev-environment.mjs'};
+const PARAMS={githubcommand:'--github-command',cezarcommand:'--cezar-command'};
+const PWSH_SCRIPT=/pwsh(?:\.exe)?(?:\s+-(?!File\b)[A-Za-z]+(?:\s+(?!-)[\w.]+)?)*\s+-File\s+(['"]?)(?:[^\s'"]*[/\\])?(Invoke-GitHub|Sync-Workflows|Sync-Skills|Initialize-Project|Test-DevEnvironment)\.ps1\1([^\r\n`|;&]*)/gi;
+const PS_PARAM=/(^|\s)-([A-Za-z][A-Za-z0-9]*)\b/g;
+const nodeParam=name=>PARAMS[name.toLowerCase()]??'--'+name.replace(/([a-z0-9])([A-Z])/g,'$1-$2').toLowerCase();
 export function migrateText(text,root=aiRoot().replaceAll('\\','/')){const base=root.replaceAll('\\','/'),wrapper=`node "${base}/ai-team/scripts/invoke-github.mjs"`;return text
-.replace(/pwsh(?:\.exe)?\s+-NoProfile\s+(?:-NonInteractive\s+)?-File\s+['"]?C:[/\\]AI[/\\]ai-team[/\\]scripts[/\\]Invoke-GitHub\.ps1['"]?/gi,wrapper)
-.replace(PWSH_SCRIPT,(m,script,rest)=>`node "${base}/ai-team/scripts/${SCRIPTS[script.toLowerCase()]}"`+rest.replace(PS_PARAM,(p,sp,name)=>sp+PARAMS[name.toLowerCase()]))
+.replace(PWSH_SCRIPT,(m,q,script,rest)=>{const key=script.toLowerCase();return key==='invoke-github'?wrapper+rest:`node "${base}/ai-team/scripts/${SCRIPTS[key]}"`+rest.replace(PS_PARAM,(p,sp,name)=>sp+nodeParam(name));})
 .replace(/`?Initialize-Project\.ps1 -Apply`?/g,'`node scripts/initialize-project.mjs --apply`')
 .replace(/(?:scripts\/)?Sync-Workflows\.ps1/g,'scripts/sync-workflows.mjs')
 .replace(/(?:scripts\/)?Sync-Skills\.ps1/g,'scripts/sync-skills.mjs')

@@ -54,3 +54,20 @@ test('migrate-local --git-identity: a linked worktree with another author stops 
  assert.equal(q.status,1,q.stdout+q.stderr);assert.match(q.stderr,/작성자 불일치/);assert.equal(fs.readFileSync(cfg,'utf8'),before);assert.equal(spawnSync('git',['-C',r,'config','--worktree','--get','user.name'],{encoding:'utf8'}).stdout.trim(),'');assert.ok(!fs.existsSync(path.join(ar,'backups')));
  fs.writeFileSync(cfg,JSON.stringify({worktreeLifecycle:{afterCreate:[{id:'x',command:'echo keep'}]}}));const n=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs')],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});assert.equal(n.status,0,n.stderr);assert.match(n.stdout,/\[NO-HOOK\]/);
 });
+
+test('migrate-local --git-identity: a dormant config.worktree author (extension off) also stops before any write',{skip:process.platform==='win32'},()=>{
+ const ar=path.join(tmp,'migrate-dormant-AI'),r=path.join(ar,'projects/infrastructure'),h=process.env.HOME;fs.mkdirSync(path.join(h,'.ssh'),{recursive:true});for(const k of ['jeelee_github','id_ed25519_jeelee'])fs.writeFileSync(path.join(h,'.ssh',k),'');
+ fs.mkdirSync(r,{recursive:true});git(r,'init','--quiet','--initial-branch=main');git(r,'-c','user.name=fixture','-c','user.email=fixture@example.test','commit','--allow-empty','-qm','fixture');
+ const w=path.join(r,'.ai/cezar/worktrees/task');git(r,'worktree','add','-q','-b','task',w);git(r,'config','extensions.worktreeConfig','false');git(r,'config','user.name','42jeelee');
+ git(w,'config','--file',path.join(git(w,'rev-parse','--absolute-git-dir'),'config.worktree'),'user.name','ggyaal');assert.equal(git(w,'config','--get','user.name'),'42jeelee');
+ const cfg=path.join(r,'.ai/cezar/config.json'),before=JSON.stringify({systemPrompt:'pwsh -File C:/AI/ai-team/scripts/Sync-Skills.ps1',worktreeLifecycle:{afterCreate:[]}});fs.writeFileSync(cfg,before);
+ const q=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs'),'--apply','--git-identity'],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});
+ assert.equal(q.status,1,q.stdout+q.stderr);assert.match(q.stderr,/작성자 불일치/);assert.ok(!q.stdout.includes('[IDENTITY]'));assert.equal(fs.readFileSync(cfg,'utf8'),before);assert.equal(git(r,'config','--get','extensions.worktreeConfig'),'false');assert.ok(!fs.existsSync(path.join(ar,'backups')));
+});
+
+test('migrateText: pwsh calls without -NoProfile, extra pwsh options and other script parameters',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');
+ assert.equal(migrateText('pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x -DryRun'),`node "${b}/ai-team/scripts/sync-workflows.mjs" --project-root ${b}/projects/x --dry-run`);
+ assert.equal(migrateText('pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\\AI\\ai-team\\scripts\\Test-DevEnvironment.ps1" -SearchPath /bin -Json -Require git,gh'),`node "${b}/ai-team/scripts/test-dev-environment.mjs" --search-path /bin --json --require git,gh`);
+ assert.equal(migrateText('pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr view 1 -R Team-JEGL/x --json number'),`node "${b}/ai-team/scripts/invoke-github.mjs" pr view 1 -R Team-JEGL/x --json number`);
+ assert.equal(migrateText('pwsh.exe -NoProfile -NonInteractive -File scripts/Initialize-Project.ps1 -Repository infrastructure -NormalizeRemote -Apply'),`node "${b}/ai-team/scripts/initialize-project.mjs" --repository infrastructure --normalize-remote --apply`);
+});
