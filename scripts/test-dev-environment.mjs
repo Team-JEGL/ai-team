@@ -1,0 +1,1 @@
+import {cli,options} from './lib/project.mjs';import {inspectTools} from './lib/environment.mjs';cli(()=>{const a=options(process.argv.slice(2),{require:'str',json:'bool','search-path':'str'}),r=inspectTools(a.require?.split(',')??[],a['search-path']);if(a.json)console.log(JSON.stringify(r,null,2));else console.table(r);if(r.some(x=>x.Required&&!x.Found))process.exitCode=3;});
