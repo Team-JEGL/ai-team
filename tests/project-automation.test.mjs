@@ -55,16 +55,25 @@ test('migrate-local --git-identity: a linked worktree with another author stops 
  fs.writeFileSync(cfg,JSON.stringify({worktreeLifecycle:{afterCreate:[{id:'x',command:'echo keep'}]}}));const n=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs')],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});assert.equal(n.status,0,n.stderr);assert.match(n.stdout,/\[NO-HOOK\]/);
 });
 
-test('migrate-local --git-identity: a dormant config.worktree author (extension off) also stops before any write',{skip:process.platform==='win32'},()=>{
+test('migrate-local --git-identity: a dormant config.worktree author via include.path (extension off) also stops before any write',{skip:process.platform==='win32'},()=>{
  const ar=path.join(tmp,'migrate-dormant-AI'),r=path.join(ar,'projects/infrastructure'),h=process.env.HOME;fs.mkdirSync(path.join(h,'.ssh'),{recursive:true});for(const k of ['jeelee_github','id_ed25519_jeelee'])fs.writeFileSync(path.join(h,'.ssh',k),'');
  fs.mkdirSync(r,{recursive:true});git(r,'init','--quiet','--initial-branch=main');git(r,'-c','user.name=fixture','-c','user.email=fixture@example.test','commit','--allow-empty','-qm','fixture');
  const w=path.join(r,'.ai/cezar/worktrees/task');git(r,'worktree','add','-q','-b','task',w);git(r,'config','extensions.worktreeConfig','false');git(r,'config','user.name','42jeelee');
- git(w,'config','--file',path.join(git(w,'rev-parse','--absolute-git-dir'),'config.worktree'),'user.name','ggyaal');assert.equal(git(w,'config','--get','user.name'),'42jeelee');
+ const wd=git(w,'rev-parse','--absolute-git-dir');fs.writeFileSync(path.join(wd,'author.inc'),'[user]\n name = ggyaal\n');git(w,'config','--file',path.join(wd,'config.worktree'),'include.path','author.inc');assert.equal(git(w,'config','--get','user.name'),'42jeelee');
  const cfg=path.join(r,'.ai/cezar/config.json'),before=JSON.stringify({systemPrompt:'pwsh -File C:/AI/ai-team/scripts/Sync-Skills.ps1',worktreeLifecycle:{afterCreate:[]}});fs.writeFileSync(cfg,before);
  const q=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/migrate-local.mjs'),'--apply','--git-identity'],{encoding:'utf8',env:{...process.env,AI_TEAM_ROOT:ar}});
  assert.equal(q.status,1,q.stdout+q.stderr);assert.match(q.stderr,/작성자 불일치/);assert.ok(!q.stdout.includes('[IDENTITY]'));assert.equal(fs.readFileSync(cfg,'utf8'),before);assert.equal(git(r,'config','--get','extensions.worktreeConfig'),'false');assert.ok(!fs.existsSync(path.join(ar,'backups')));
 });
 
+test('migrateText converts only the exact pwsh call shape, keeps prose and gh arguments, warns otherwise, stays linear',()=>{const b0=process.env.AI_TEAM_ROOT.replaceAll('\\','/');let w=[];
+ assert.equal(migrateText('pwsh -NoProfile -File "C:/AI/My Dir/scripts/Sync-Skills.ps1"'),`node "${b0}/ai-team/scripts/sync-skills.mjs"`);
+ assert.equal(migrateText('pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "some -Flag path"'),`node "${b0}/ai-team/scripts/sync-workflows.mjs" --project-root "some -Flag path"`);
+ assert.equal(migrateText('pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr create --body "run Sync-Skills.ps1 -DryRun" --title x'),`node "${b0}/ai-team/scripts/invoke-github.mjs" pr create --body "run Sync-Skills.ps1 -DryRun" --title x`);
+ assert.equal(migrateText('See the -Legacy flag and Sync-Skills.ps1 -DryRun in prose.'),'See the -Legacy flag and Sync-Skills.ps1 -DryRun in prose.');
+ const unknown='pwsh -NoProfile -File C:/x/scripts/Sync-Workflows.ps1 -Unknown x';assert.equal(migrateText(unknown,undefined,w),unknown.replace('C:/x','C:/x'));assert.equal(w.length,1);
+ w=[];assert.equal(migrateText('pwsh -Command Sync-Skills.ps1',undefined,w),'pwsh -Command Sync-Skills.ps1');assert.equal(w.length,1);
+ const big='pwsh'+' -x pwsh'.repeat(20000)+' !',t0=performance.now();w=[];migrateText(big,undefined,w);assert.ok(performance.now()-t0<2000);assert.equal(w.length,1);
+});
 test('migrateText: pwsh calls without -NoProfile, extra pwsh options and other script parameters',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');
  assert.equal(migrateText('pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x -DryRun'),`node "${b}/ai-team/scripts/sync-workflows.mjs" --project-root ${b}/projects/x --dry-run`);
  assert.equal(migrateText('pwsh -NoProfile -ExecutionPolicy Bypass -File "C:\\AI\\ai-team\\scripts\\Test-DevEnvironment.ps1" -SearchPath /bin -Json -Require git,gh'),`node "${b}/ai-team/scripts/test-dev-environment.mjs" --search-path /bin --json --require git,gh`);
