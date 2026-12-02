@@ -194,20 +194,43 @@ try {
     if (!$config.Contains('worktreeLifecycle')) { $config.worktreeLifecycle = [ordered]@{} }
     if ($config.worktreeLifecycle -isnot [Collections.IDictionary]) { throw 'worktreeLifecycle은 객체여야 합니다.' }
     if (!$config.worktreeLifecycle.Contains('beforeRemove')) { $config.worktreeLifecycle.beforeRemove = @() }
-    $hookScript = (Join-Path $catalog.TeamRoot 'scripts/Configure-Worktree.ps1').Replace('\', '/')
-    $hook = "pwsh.exe -NoProfile -NonInteractive -File '$hookScript' -ProjectRoot {{ root_path }}"
-    $unquotedScriptHook = "pwsh.exe -NoProfile -NonInteractive -File $hookScript -ProjectRoot {{ root_path }}"
+    # Cezar runs hooks with bash on every OS; a path relative to {{ root_path }} avoids C:/ or /Users/ literals.
+    $relativeTeam = [IO.Path]::GetRelativePath($path, $catalog.TeamRoot).Replace('\', '/')
+    if ($relativeTeam -eq '.') { $relativeTeam = '' }
+    if ($relativeTeam -notmatch '^[A-Za-z0-9._/-]*$' -or $relativeTeam -match '^[A-Za-z]:') { throw "ai-team 상대 경로를 훅에 쓸 수 없습니다: $relativeTeam" }
+    $hookScript = if ($relativeTeam) { "$relativeTeam/scripts/configure-worktree.mjs" } else { 'scripts/configure-worktree.mjs' }
+    $hook = "node {{ root_path }}/$hookScript --project-root {{ root_path }}"
     $hooks = @($config.worktreeLifecycle.afterCreate | Where-Object { $null -ne $_ })
-    if (!($hooks | Where-Object { ($_.command -replace '\s+', ' ').Trim() -in @($hook, $unquotedScriptHook) })) {
+    # Only exact single legacy commands are rewritten (same regex as LEGACY_EXACT_HOOK in
+    # scripts/lib/worktree-identity.mjs); compound commands are reported and left unchanged.
+    $legacyExact = '^(?:pwsh(?:\.exe)? -NoProfile (?:-NonInteractive )?-File [''"]?[^\s''"]*Configure-Worktree\.ps1[''"]? -ProjectRoot \{\{ root_path \}\}|node "?[^\s"]*configure-worktree\.mjs"? --project-root "?\{\{ root_path \}\}"?)$'
+    $identityHooks = @($hooks | Where-Object { "$($_.command)" -match 'Configure-Worktree\.ps1|configure-worktree\.mjs' })
+    $replaceable = @($identityHooks | Where-Object { $normalized = ("$($_.command)" -replace '\s+', ' ').Trim(); $normalized -ceq $hook -or $normalized -match $legacyExact })
+    foreach ($compound in @($identityHooks | Where-Object { $_ -notin $replaceable })) {
+        Add-Result $step warning "복합 identity 훅은 바꾸지 않음(수동 확인 필요) $($compound.id): $($compound.command)"
+    }
+    if (!$identityHooks.Count) {
         if ($hooks.Count -ge 32) { throw 'Cezar afterCreate 훅이 32개 한도에 도달했습니다.' }
         $config.worktreeLifecycle.afterCreate = $hooks + @{ id = [guid]::NewGuid().ToString(); command = $hook }
+    } elseif ($replaceable.Count -and ($replaceable.Count -gt 1 -or $replaceable[0].command -cne $hook)) {
+        # Legacy pwsh.exe/C:/AI hook: keep the first entry's id, rewrite its command, drop duplicates.
+        $replaceable[0].command = $hook
+        $config.worktreeLifecycle.afterCreate = @($hooks | Where-Object { $_ -notin $replaceable -or [object]::ReferenceEquals($_, $replaceable[0]) })
     }
     $after = ConvertTo-Json -InputObject $config -Depth 100 -Compress
     if ($before -ceq $after) {
         Add-Result $step ok $configPath
     } elseif ($Apply) {
+        $backupNote = ''
+        if ($configExists) {
+            # Same layout as Sync-Workflows.ps1 and update-worktree-hooks.mjs backups.
+            $backupDir = Join-Path $path ".ai/cezar/backups/cezar-config-$(Get-Date -Format 'yyyyMMdd-HHmmss')-$([guid]::NewGuid())"
+            [IO.Directory]::CreateDirectory($backupDir) | Out-Null
+            Copy-Item -LiteralPath $configPath -Destination (Join-Path $backupDir 'config.json')
+            $backupNote = " (백업: $backupDir)"
+        }
         Write-TeamJeglJson $configPath $config
-        Add-Result $step changed $configPath
+        Add-Result $step changed "$configPath$backupNote"
     } else { Add-Result $step planned $configPath }
 
     $step = 'workflows'
