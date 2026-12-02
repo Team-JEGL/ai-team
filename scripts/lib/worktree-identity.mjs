@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
 export const SCRIPTS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,12 +64,24 @@ function mainCheckout(sourceRoot) {
     return path.basename(common) === '.git' ? path.dirname(common) : sourceRoot;
 }
 
-/** Reads config/repositories.json when present (Node migration), otherwise repositories.psd1. */
+/**
+ * config/repositories.psd1 is the single catalog source (PowerShell and Node read the same file).
+ * config/repositories.json is not tracked. If one exists locally (e.g. a leftover from the Node
+ * migration patch) it must hold exactly the same values as the psd1, otherwise loading fails closed
+ * instead of silently using a catalog without Identities. A json without the psd1 is never used.
+ */
 export function loadCatalog(sourceRoot = SOURCE_ROOT) {
     const json = path.join(sourceRoot, 'config/repositories.json');
-    const raw = fs.existsSync(json)
-        ? JSON.parse(fs.readFileSync(json, 'utf8').replace(/^\uFEFF/, ''))
-        : parsePsd1(fs.readFileSync(path.join(sourceRoot, 'config/repositories.psd1'), 'utf8'));
+    const psd1 = path.join(sourceRoot, 'config/repositories.psd1');
+    if (!fs.existsSync(psd1)) throw Error(`카탈로그 원본이 없습니다: ${psd1}${fs.existsSync(json) ? ' (repositories.json만으로는 읽지 않습니다)' : ''}`);
+    const raw = parsePsd1(fs.readFileSync(psd1, 'utf8'));
+    if (fs.existsSync(json)) {
+        let fromJson;
+        try { fromJson = JSON.parse(fs.readFileSync(json, 'utf8').replace(/^\uFEFF/, '')); } catch (error) { throw Error(`카탈로그 원본 불일치: ${json}를 읽을 수 없습니다(${error.message}).`); }
+        if (!isDeepStrictEqual(raw, fromJson)) {
+            throw Error(`카탈로그 원본 불일치: ${json}의 값이 config/repositories.psd1과 다릅니다. 원본은 psd1이므로 json을 지우거나 같은 값으로 맞추세요.`);
+        }
+    }
     if (!raw.Accounts || !raw.Repositories) throw Error('카탈로그에 Accounts 또는 Repositories가 없습니다.');
     // Roots: AI_TEAM_ROOT (the AI folder) > catalog value if absolute on this OS > this checkout's location.
     // A Windows path such as C:\AI\ai-team is not absolute on macOS, so the derived layout is used there.
