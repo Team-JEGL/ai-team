@@ -42,12 +42,12 @@ Next Task:
 - Backend Developer: 42jeelee
 - Frontend Developer: ggyaal
 - AI Agents: Claude Code, Codex, Antigravity
-- Operating System: Windows
-- Primary Shell: PowerShell 7
-- AI Team Root: C:\AI
-- Team Configuration: C:\AI\ai-team
-- Backend Workspace: C:\AI\projects\backend
-- Frontend Workspace: C:\AI\projects\frontend
+- Operating System: Windows / macOS / Linux
+- Primary Shell: Bash/Zsh or PowerShell (Node.js automation)
+- AI Team Root: AI_TEAM_ROOT
+- Team Configuration: AI_TEAM_ROOT/ai-team
+- Backend Workspace: AI_TEAM_ROOT/projects/backend
+- Frontend Workspace: AI_TEAM_ROOT/projects/frontend
 
 기존 Global Instructions 및 Project Instructions의 Git, 보안, 코드 품질, 작업 디렉터리 정책을 준수한다.
 

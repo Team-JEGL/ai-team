@@ -19,14 +19,14 @@ description: Manage Git worktrees, branches, commits, GitHub identities, issues,
 - Infrastructure: 42jeelee
 - ai-team: 42jeelee
 - Frontend (platform-web): ggyaal
-- Common-platform repositories use C:/AI/projects/<repository>. The old role folders are supported for existing checkouts.
+- Common-platform repositories use AI_TEAM_ROOT/projects/<repository>. The old role folders are supported for existing checkouts.
 - AI agent selection does not change developer identity.
 
 ## GitHub Commands
 
 Use the approved wrapper:
 
-pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1
+node "$AI_TEAM_ROOT/ai-team/scripts/invoke-github.mjs"
 
 ## Restrictions
 - Never use gh auth switch.

@@ -15,7 +15,7 @@
 
 ## 프로젝트와 협업
 
-- ai-team은 공통 정책, 스크립트, 자동화를 관리한다. 서비스 코드는 각 서비스 저장소에서 개발한다. 공통 플랫폼은 역할과 관계없이 명세의 `C:\AI\projects\<repository>`에 두고 서비스별 로드맵과 상태를 구분한다. 기존 역할별 경로의 계정 규칙은 호환용으로 유지한다.
+- ai-team은 공통 정책, 스크립트, 자동화를 관리한다. 서비스 코드는 각 서비스 저장소에서 개발한다. 공통 플랫폼은 역할과 관계없이 명세의 `AI_TEAM_ROOT/projects/<repository>`에 두고 서비스별 로드맵과 상태를 구분한다. 기존 역할별 경로의 계정 규칙은 호환용으로 유지한다.
 - 여러 프로젝트에 걸친 변경은 프로젝트별 업무로 나누고 의존성을 명시한다. API 계약부터 정의하며 계약 변경은 관련 담당자에게 전달한다. 각 프로젝트의 테스트와 프로젝트 간 통합 테스트를 구분한다.
 - 새 프로젝트는 목적, 기술 스택, 저장소 구조를 승인받은 후 생성한다. 카탈로그의 `SpecificationDirectory`에서 공통 플랫폼 명세를 찾는다. 해당 ARCHITECTURE.md의 저장소 표에 확정된 프로젝트는 승인된 프로젝트로 본다(P1-b). 저장소 생성에는 아래 P1 조건을 적용한다.
 - 업무별 독립 worktree에서 작업한다. 인계 시 변경사항, 브랜치, 테스트 결과, 미해결 문제를 전달한다. Engineering Manager가 업무 충돌과 의존성을 조정한다.
@@ -23,16 +23,18 @@
 
 ## Git 및 GitHub 계정
 
+- `AI_TEAM_ROOT`는 Cezar를 시작한 환경에 지정한다(Windows `C:/AI`, macOS/Linux 기본 `$HOME/AI`). 아래 명령은 Bash/Zsh 문법이며, 다른 셸에서는 동일 경로를 절대 경로로 치환한다. 자동화는 Node.js 20 이상을 사용한다.
+
 - AI 배정과 GitHub 계정은 독립이다. 백엔드·인프라·ai-team은 `42jeelee`, 프론트엔드는 `ggyaal`을 사용한다. 설정된 worktree 작성자와 SSH 계정 분리를 유지한다.
 - 커밋 전 `git var GIT_AUTHOR_IDENT`로 유효 작성자를 확인한다. 게시 전 목적지, 태스크 브랜치, worktree SSH 계정과 래퍼를 통한 GitHub 로그인까지 대조한다. 계정 또는 목적지가 불명확하거나 일치하지 않으면 중단하고 보고한다.
-- GitHub CLI는 할당된 worktree에서 `pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 <arguments>`로 실행한다. `gh auth switch`, 인증 정보 열람·출력·변경, 사용자 홈·전역 설정 변경, force push는 금지한다. 승인된 카탈로그 저장소의 Cezar 등록에 필요한 `cez projects add`의 `~/.cezar/config.json` 쓰기는 예외로 허용한다(P2). 다른 홈·전역 설정 변경은 승인을 요청한다.
+- GitHub CLI는 할당된 worktree에서 `node "$AI_TEAM_ROOT/ai-team/scripts/invoke-github.mjs" <arguments>`로 실행한다. `gh auth switch`, 인증 정보 열람·출력·변경, 사용자 홈·전역 설정 변경, force push는 금지한다. 승인된 카탈로그 저장소의 Cezar 등록에 필요한 `cez projects add`의 `~/.cezar/config.json` 쓰기는 예외로 허용한다(P2). 다른 홈·전역 설정 변경은 승인을 요청한다.
 
 ## 작업 범위와 승인
 
 목표는 사용자의 반복적인 개입 없이 기획, 설계, 개발, 검토, 테스트, 병합 및 후속 작업을 자율적으로 수행하는 것이다.
 
 - 사용자에게 승인받은 프로젝트 목표, 로드맵, 기술 스택 및 저장소 범위를 실행 권한의 기준으로 삼는다. 범위 내 분석·설계·업무 배분·구현·테스트·리뷰·문서·작업 브랜치 생성·커밋·검증된 push·PR 생성은 별도 반복 승인 없이 진행한다.
-- 신규 저장소 생성 예외(P1)는 승인된 공통 플랫폼 로드맵의 범위에서 ARCHITECTURE.md 저장소 표와 `config/repositories.psd1` 양쪽에서 확인되고 계정과 생성 권한이 확정된 Team-JEGL 저장소에 한한다. 이 조건을 충족하면 별도 반복 승인 없이 `Initialize-Project.ps1 -Apply`로 비공개 저장소를 생성할 수 있다. 공개 범위 변경은 보안 정책 및 접근 권한 변경으로 보고 사용자 명시 승인이 필요하다.
+- 신규 저장소 생성 예외(P1)는 승인된 공통 플랫폼 로드맵의 범위에서 ARCHITECTURE.md 저장소 표와 `config/repositories.psd1` 양쪽에서 확인되고 계정과 생성 권한이 확정된 Team-JEGL 저장소에 한한다. 이 조건을 충족하면 별도 반복 승인 없이 `node scripts/initialize-project.mjs --apply`(Windows PowerShell: `Initialize-Project.ps1 -Apply`)로 비공개 저장소를 생성할 수 있다. 공개 범위 변경은 보안 정책 및 접근 권한 변경으로 보고 사용자 명시 승인이 필요하다.
 - 게시 단계는 검증된 작업 브랜치 push 및 PR 생성·조회까지만 수행하고, 이어서 자동 병합 조건 판정 결과를 읽기 전용으로 보고한다. workflow 노드는 병합하지 않는다. 독립 QA와 리뷰 워크플로는 읽기 전용으로 유지한다.
 - 승인 위조, 동일 계정 자체 승인, 다른 팀 계정 차용 승인, 보호 규칙 우회, 강제 병합, main 직접 push, force push는 금지한다. 실행 권한, Cezar 자체 제한, GitHub 보호 규칙은 이 정책으로 해제하거나 우회하지 않는다. 필요한 자동 실행 기능이 없거나 비활성화되어 있으면 정확한 원인, 필요한 설정 항목과 영향 범위를 보고하고 다른 진행 가능한 작업은 계속한다.
 

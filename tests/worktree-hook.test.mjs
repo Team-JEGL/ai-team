@@ -29,13 +29,17 @@ function ok(cmd, args, opts) {
     return r.out;
 }
 
-/** keys: key files to create under home/.ssh; gitconfig: write ~/.gitconfig-jeelee; catalog: JSON catalog override. */
+/** keys: key files to create under home/.ssh; gitconfig: write ~/.gitconfig-jeelee; catalog: JSON catalog used instead of the psd1. */
 function fixture(t, { keys = [], gitconfig = false, catalog } = {}) {
     const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'team-jegl-hook-')));
     t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
     const ai = path.join(tmp, 'AI'), team = path.join(ai, 'ai-team'), home = path.join(tmp, 'home');
     for (const dir of ['scripts', 'config']) fs.cpSync(path.join(repo, dir), path.join(team, dir), { recursive: true });
-    if (catalog) fs.writeFileSync(path.join(team, 'config/repositories.json'), JSON.stringify(catalog));
+    if (catalog) {
+        // A JSON override replaces the psd1 (single source); keeping both with different values fails closed.
+        fs.rmSync(path.join(team, 'config/repositories.psd1'));
+        fs.writeFileSync(path.join(team, 'config/repositories.json'), JSON.stringify(catalog));
+    }
     fs.mkdirSync(path.join(home, '.ssh'), { recursive: true });
     for (const key of keys) fs.writeFileSync(path.join(home, '.ssh', key), '');
     const env = { ...process.env, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(tmp, 'gitconfig-global'), GIT_CONFIG_NOSYSTEM: '1' };
