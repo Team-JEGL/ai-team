@@ -171,7 +171,7 @@ v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 �
 
 V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. 근거는 다음과 같다.
 - GitHub PR·CI: `scripts/Invoke-GitHub.ps1` 래퍼로 읽기만 했다. 로그인은 42jeelee로 확인했다.
-- 9장 진행 기록 갱신(2026-12-04): Node 래퍼 `scripts/invoke-github.mjs`(42jeelee)로 `gh pr view`·`gh issue view`·`gh run list`·`gh repo list`를 읽기만 해서 확인했다. 10·12·13장은 이 확인으로 바뀐 상태 칸만 고쳤다.
+- 9장 진행 기록 갱신(2026-12-04 KST, 조회는 2026-12-03 15:10 UTC 무렵. 9장의 '2026-12-04'는 KST 날짜이고, 그 밖의 시각은 UTC다): Node 래퍼 `scripts/invoke-github.mjs`(42jeelee)로 `gh pr view`·`gh issue view`·`gh run list`·`gh repo list`를 읽기만 해서 확인했다. 10·12·13장은 이 확인으로 바뀐 상태 칸만 고쳤다.
 - ai-team 문서와 계약: `origin/main` `2b3533b`.
 - infrastructure 선언 파일: GitHub API로 `main`의 파일을 읽었다.
 
@@ -194,7 +194,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | user-service | `ad9adfd` (2026-12-04 갱신, 작성 당시 `1ea3c23`) | User Service CI success | #4 프로필 이미지 API, #5 T-E 프로필 이벤트 발행·reward 성장 조회 모델, #6 E1-01 프로필 조회·검색·공개 범위(`99cc03a`, 2026-12-02), #14 닉네임 검색 최소 길이·요청 한도 적용(`ad9adfd`, 2026-12-03, 이슈 #7 종결) |
 | notification-service | `afab561` | Notification CI success | #5 SSE 연결 한도, #6 SSE 복구 문서·재시도 응답(#4는 닫힘, #5로 대체) |
 | reward-service | `48d47be` | Reward CI success | #5 T-B XP·레벨 결과 이벤트 Outbox 발행 |
-| challenge-service | `d79abfb` | Challenge CI success | #1 참여·완료 핵심 구현(`1c5c7d8`, 11-29), #2 MVC form filter 비활성화(`d79abfb`) |
+| challenge-service | `d79abfb` | Challenge CI success | #2 MVC form filter 비활성화(`d79abfb`). 참고: #1 참여·완료 핵심 구현(`1c5c7d8`)은 11-29 병합으로 이 칸 기준일 이전이다 |
 | web-bff | `5dd7962` | Web BFF CI success | 없음(11-29 이후 변경 없음) |
 
 ### 9.3 열린 PR
@@ -202,7 +202,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | PR | HEAD | 내용 | CI | 리뷰 |
 |---|---|---|---|---|
 | ai-team #16 | 이 PR | 진행 기록 갱신(이 9장). 2026-12-04 최신 main 반영 | main 대상 워크플로 없음. `npm test` 로컬 통과 | 독립 리뷰 진행 |
-| user-service #15 | `fe860a9` | 자동 닉네임 개선과 프로필 회귀 테스트 보강(2026-12-03 생성) | 2026-12-04 조회 시 Secret scan success, Build/test/quality 결과 확인 필요(mergeStateStatus UNSTABLE) | 없음(reviewDecision 빈 값) |
+| user-service #15 | `123161b`(push가 계속되는 중) | 자동 닉네임 개선과 프로필 회귀 테스트 보강(2026-12-03 15:07 UTC 생성) | 이전 HEAD `fe860a9`는 Build/test/quality·Secret scan success였다. 최신 HEAD의 CI 결과는 확인 필요(재조회 시 실행 중) | 없음(reviewDecision 빈 값) |
 
 다른 저장소에는 열린 PR이 없다(2026-12-04 재조회). 2026-12-02 기록의 열린 PR 2건은 모두 병합됐다: platform-common #5(`a90da95`, 2026-12-03 11:30 UTC), user-service #6(`99cc03a`, 2026-12-02 13:23 UTC). 두 PR 모두 GitHub 리뷰 기록(reviews)은 비어 있다. GitHub 밖에서 독립 리뷰를 거쳤는지는 확인 필요. 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
 
