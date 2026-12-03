@@ -38,7 +38,7 @@ npm run migrate -- --apply --repair-worktrees     # 실제 적용
 
 ## 3. GitHub 계정, SSH, 커밋 이메일
 
-`gh auth login --hostname github.com`을 두 계정(42jeelee, ggyaal)으로 각각 실행하고 `gh auth status`로 확인한다. 작성자 이름·이메일과 SSH 키는 카탈로그 `Identities`가 정한다. 커밋 이메일은 GitHub noreply 주소(`<id>+<login>@users.noreply.github.com`)로 통일한다. macOS 키는 `~/.ssh/jeelee_github`, `~/.ssh/ggyaal_github`이다. 카탈로그에 값이 없는 항목만 예전 규칙(`~/.gitconfig-<profile>`, `~/.ssh/id_ed25519_<profile>`)을 쓴다. 원본 PC의 개인 키를 무분별하게 복사하지 말고 새 키를 GitHub에 등록하거나 안전하게 이전한다.
+`gh auth login --hostname github.com`을 두 계정(42jeelee, ggyaal)으로 각각 실행하고 `gh auth status`로 확인한다. 작성자 이름·이메일과 SSH 키는 카탈로그 `Identities`가 정한다. 커밋 이메일은 GitHub noreply 주소(`<id>+<login>@users.noreply.github.com`)로 통일한다. macOS 키 경로는 카탈로그 `Identities.<profile>.SshKey.darwin` 값을 따른다. 카탈로그에 값이 없는 항목만 예전 규칙(`~/.gitconfig-<profile>`, `~/.ssh/id_ed25519_<profile>`)을 쓴다. 원본 PC의 개인 키를 무분별하게 복사하지 말고 새 키를 GitHub에 등록하거나 안전하게 이전한다.
 
 ```bash
 cd "$AI_TEAM_ROOT/ai-team"
@@ -58,4 +58,4 @@ node scripts/invoke-github.mjs api user --jq .login
 - macOS에서 `node --test tests/*.test.mjs` 전체(Node 자동화, worktree 훅, 카탈로그 단일 원본 검사) 통과를 확인했다. 실제 Git 로컬 저장소와 모의 GitHub/Cezar를 쓴다.
 - 이 저장소의 실행 환경에는 PowerShell(`pwsh`)이 없어 `tests/Test-ProjectAutomation.ps1`과 `.ps1` 스크립트는 이번 변경에서 실행하지 않았다. Windows에서 별도로 확인해야 한다.
 - 실제 서비스 저장소에 `migrate-local.mjs --apply`나 `update-worktree-hooks.mjs --all`을 적용한 결과, Manager 승인 카드와 AI 세션 복원은 아직 검증하지 않았다.
-- 역사적 명세 문서(ARCHITECTURE_GAP_ANALYSIS, DECISIONS 등)에는 당시의 `C:\AI` 경로와 PowerShell 명령이 기록으로 남아 있다. 새 실행 명령은 setup.md와 이 문서를 따른다.
+- 역사적 명세 문서(ARCHITECTURE_GAP_ANALYSIS, DECISIONS 등)에는 당시의 PowerShell 명령이 기록으로 남아 있다. 당시 Windows 작업 경로는 `AI_TEAM_ROOT` 기준 표기로 바꿨다. 새 실행 명령은 setup.md와 이 문서를 따른다.

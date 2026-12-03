@@ -134,7 +134,7 @@ V4.1 지침 3절 원문이다. 제목 수준만 낮췄다. 현재 승인 상태 
 | Figma 접근 검증 | 미확인 | 2026-12-01 | 이번 작업은 Figma에 접근하지 않았다(읽기도 하지 않음). Manager와 하위 runner의 Figma MCP 접근은 각각 따로 검증해야 한다 |
 | Admin Console 디자인 | 미확인 | — | 사용자 인계 시 확인(V4.1 §3.4) |
 
-**이미 실행 중인 프론트 작업 점검(V4.1 §3.2).** 2026-12-01 Team-JEGL 저장소 목록(`gh repo list`)에 platform-web이나 다른 React 저장소가 없다. `C:\AI\projects\frontend`도 v3 조사 때 빈 폴더였다. 실행 중인 프론트 구현 작업은 확인되지 않았으므로 중단 지점 기록은 해당 없다. 기존 T-G(platform-web 생성과 앱 골격)는 V4.1 게이트에 따라 차단 상태다(ROADMAP 7.4). 사용자가 2026-12-02 "게이트 유지, 프론트 승인 때 생성"을 확정했다(Q-31, DECISIONS D-V41-08, Q-03 대체). 저장소 생성 자체가 프론트 구현 착수이므로 승인 전에는 만들지 않는다. `config/repositories.psd1:19`에 `platform-web`이 `Create = $true`로 남아 있으나 자동 호출 경로는 없다. `FRONTEND_IMPLEMENTATION_APPROVED = true` 응답 전에는 `Initialize-Project.ps1 -Apply`로 `platform-web`을 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토).
+**이미 실행 중인 프론트 작업 점검(V4.1 §3.2).** 2026-12-01 Team-JEGL 저장소 목록(`gh repo list`)에 platform-web이나 다른 React 저장소가 없다. `AI_TEAM_ROOT/projects/frontend`도 v3 조사 때 빈 폴더였다. 실행 중인 프론트 구현 작업은 확인되지 않았으므로 중단 지점 기록은 해당 없다. 기존 T-G(platform-web 생성과 앱 골격)는 V4.1 게이트에 따라 차단 상태다(ROADMAP 7.4). 사용자가 2026-12-02 "게이트 유지, 프론트 승인 때 생성"을 확정했다(Q-31, DECISIONS D-V41-08, Q-03 대체). 저장소 생성 자체가 프론트 구현 착수이므로 승인 전에는 만들지 않는다. `config/repositories.psd1:19`에 `platform-web`이 `Create = $true`로 남아 있으나 자동 호출 경로는 없다. `FRONTEND_IMPLEMENTATION_APPROVED = true` 응답 전에는 `Initialize-Project.ps1 -Apply`로 `platform-web`을 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토).
 
 **허용 범위 확인.** 승인 전에도 서버 측 Web BFF API, OpenAPI, DTO, API 계약 테스트, 프론트 의존성·API 요구사항·화면 목록 문서화는 진행할 수 있다(V4.1 §3.2 허용 열). 사용자용 React UI, Admin Console UI, Figma 편집·라이브러리 게시, 프론트 Task의 agent/workflow 위임은 하지 않는다.
 
