@@ -34,7 +34,7 @@ npm run migrate                                   # 조회만 한다
 npm run migrate -- --apply --repair-worktrees     # 실제 적용
 ```
 
-두 번째 명령은 기존 프로젝트의 Cezar `systemPrompt`와 설치된 workflow의 `C:/AI`·PowerShell 호출을 변환하고, `git worktree repair`로 기존 worktree 연결을 복구한다. identity 훅은 PR #17 규칙을 따른다. 예전 단일 명령만 `node {{ root_path }}/../../ai-team/scripts/configure-worktree.mjs --project-root {{ root_path }}`로 바꾸고 복합 명령은 `[WARN]`만 출력한다. 변경 파일과 Git 연결 메타데이터는 `$AI_TEAM_ROOT/backups/node-migration-*/`에 백업한다. 실행 중인 작업이 없어야 한다. 기존 run 기록과 task 본문은 바꾸지 않고, `git worktree prune/remove`, reset, clean은 실행하지 않는다. 원본의 Windows 경로가 남은 상태에서 Cezar를 먼저 실행하지 않는다. 훅만 바꿀 때는 [설정](setup.md)의 `update-worktree-hooks.mjs` 절차를 쓴다.
+두 번째 명령은 기존 프로젝트의 Cezar `systemPrompt`와 설치된 workflow의 `C:/AI`·PowerShell 호출을 변환하고, `git worktree repair`로 기존 worktree 연결을 복구한다. identity 훅은 PR #17 규칙을 따른다. 예전 단일 명령만 `node {{ root_path }}/../../ai-team/scripts/configure-worktree.mjs --project-root {{ root_path }}`로 바꾸고 복합 명령은 `[WARN]`만 출력한다. 변경 파일과 Git 연결 메타데이터는 `$AI_TEAM_ROOT/backups/node-migration-*/`에 백업한다. 실행 중인 작업이 없어야 한다. 기존 run 기록과 task 본문은 바꾸지 않고, `git worktree prune/remove`, reset, clean은 실행하지 않는다. 원본의 Windows 경로가 남은 상태에서 Cezar를 먼저 실행하지 않는다. 변환된 `node "$AI_TEAM_ROOT/…"` 명령을 PowerShell에서 직접 실행할 때는 `$env:AI_TEAM_ROOT`로 바꿔 쓴다([설정](setup.md#환경) 참조). 줄 끝 백틱(`` ` ``)으로 다음 줄에 이어지는 호출과 따옴표가 닫히지 않은 호출은 변환하지 않고 `[WARN]`으로 알리므로 직접 고친다. 훅만 바꿀 때는 [설정](setup.md)의 `update-worktree-hooks.mjs` 절차를 쓴다.
 
 ## 3. GitHub 계정, SSH, 커밋 이메일
 
