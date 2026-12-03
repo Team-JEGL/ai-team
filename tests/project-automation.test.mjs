@@ -96,3 +96,14 @@ test('migrateText: a call with an unclosed quote is not converted and is reporte
  // Closed quotes keep `|` and `;` inside gh arguments.
  assert.equal(migrateText('pwsh -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api x -f q="a|b;c" | jq .'),`node "${b}/ai-team/scripts/invoke-github.mjs" api x -f q="a|b;c" | jq .`);
 });
+test('migrateText: rejected Invoke-GitHub calls and unclosed quotes do not rescan the line for each later pwsh',()=>{let w;
+ const g='pwsh -File a/Invoke-GitHub.ps1 ',n=16000;
+ for(const [name,big] of [['backtick',`${g}x `.repeat(n)+'`\n'],['unclosed "',`${g}x `.repeat(n)+'"'],['quoted args + unclosed "',`${g}"a" `.repeat(n)+'"'],["quoted pwsh + unclosed '",g+`"${g}" `.repeat(n)+"'"],['unclosed path quote','pwsh -File "a '.repeat(n)]]){w=[];const t0=performance.now(),out=migrateText(big,'/r',w),ms=performance.now()-t0;assert.equal(out,big,name);assert.equal(w.length,1,name);assert.ok(ms<1000,`${name} n=${n}: ${ms}ms`);}
+ // A later valid call on another line is still converted.
+ assert.equal(migrateText(`${g}"x\npwsh -File a/Sync-Skills.ps1`,'/r',[]),`${g}"x\nnode "/r/ai-team/scripts/sync-skills.mjs"`);
+});
+test('migrateText: PowerShell escapes inside double quotes do not hide a line-end continuation',()=>{const w=[];
+ const t='Write-Host "a`n"; pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x `\n  -DryRun';
+ const out=migrateText(t,'/r',w);assert.ok(out.includes('pwsh -File'),out);assert.ok(!out.includes('.mjs'),out);assert.equal(w.length,1);
+ assert.equal(migrateText('Say "hi" and run `pwsh -File a/Sync-Skills.ps1`\n','/r',[]),'Say "hi" and run `node "/r/ai-team/scripts/sync-skills.mjs"`\n');
+});

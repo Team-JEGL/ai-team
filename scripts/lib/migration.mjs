@@ -13,9 +13,11 @@ import path from 'node:path';import {aiRoot,hookCommand} from './project.mjs';im
 // with an unclosed quote are never converted, only reported in `warnings`.
 // Cost: a pwsh occurrence is parsed forward only while every token fits the shape. pwsh options and script
 // parameters are disjoint and -ExecutionPolicy takes only its fixed policy names (not any word such as
-// `pwsh`), so while one parse keeps going a pwsh word inside it fails at its first token, and the same text
-// is not rescanned to the line end for each repeated pwsh word (regression test: 16000 repetitions stay
-// under one second). This is an argument for the known inputs, not a proven linear bound.
+// `pwsh`), so while a script-parameter parse keeps going a pwsh word inside it fails at its first token.
+// Invoke-GitHub arguments and unclosed quotes are read to the command or line end; when such a parse fails,
+// every later pwsh word up to the point it read is skipped (it lies inside the rejected call), so that text
+// is not read again for each of them. Regression tests run 16000 repetitions of each known worst case
+// under one second; this is an argument for those inputs, not a proven linear bound.
 const SCRIPTS = {
     'invoke-github': { file: 'invoke-github.mjs', params: null },
     'sync-workflows': { file: 'sync-workflows.mjs', params: { projectroot: ['--project-root', true], dryrun: ['--dry-run', false] } },
@@ -27,7 +29,6 @@ const PWSH_OPTIONS = { '-noprofile': false, '-noninteractive': false, '-executio
 const END = /[\r\n`|;&]/;
 
 const EXECUTION_POLICY = /^(?:Bypass|RemoteSigned|Unrestricted|AllSigned|Restricted|Default|Undefined)$/i;
-const UNCLOSED = { unclosed: true };
 
 /** Index of the closing `q` after `i` on the same line, or -1 (unclosed). Stops at the line end. */
 function closeQuote(text, i, q) {
@@ -38,9 +39,15 @@ function closeQuote(text, i, q) {
     return -1;
 }
 
+/** Index of the line end (\r, \n or the text end) at or after `i`. */
+function lineEnd(text, i) {
+    while (i < text.length && text[i] !== '\n' && text[i] !== '\r') i++;
+    return i;
+}
+
 /**
  * Next token from `i` on one line: a quoted string (kept with its quotes) or a run of non-space characters.
- * Returns null at the command end and UNCLOSED for a quote that is not closed on the same line.
+ * Returns null at the command end and { unclosed, skip } for a quote not closed on the same line (skip = line end).
  */
 function token(text, i) {
     while (i < text.length && (text[i] === ' ' || text[i] === '\t')) i++;
@@ -48,7 +55,7 @@ function token(text, i) {
     const q = text[i];
     if (q === '"' || q === "'") {
         const close = closeQuote(text, i, q);
-        if (close < 0) return UNCLOSED;
+        if (close < 0) return { unclosed: true, skip: lineEnd(text, i) };
         return { value: text.slice(i, close + 1), unquoted: text.slice(i + 1, close), start: i, end: close + 1 };
     }
     let j = i;
@@ -59,6 +66,8 @@ function token(text, i) {
 /**
  * True when the command stopped at `end` is continued on the next line by a trailing PowerShell backtick.
  * A backtick that closes a Markdown inline code span opened earlier on the same line is not a continuation.
+ * Span backticks are counted before the call on the same line, outside double-quoted strings, where
+ * PowerShell escapes such as `n or `" live; a backtick escape outside quotes can still flip the count.
  */
 function continued(text, start, end) {
     if (text[end] !== '`') return false;
@@ -67,25 +76,33 @@ function continued(text, start, end) {
     if (j < text.length && text[j] !== '\n' && text[j] !== '\r') return false;
     let lineStart = start;
     while (lineStart > 0 && text[lineStart - 1] !== '\n' && text[lineStart - 1] !== '\r') lineStart--;
-    let ticks = 0;
-    for (let k = lineStart; k < start; k++) if (text[k] === '`') ticks++;
+    let ticks = 0, inDouble = false;
+    for (let k = lineStart; k < start; k++) {
+        if (text[k] === '"') inDouble = !inDouble;
+        else if (text[k] === '`') { if (inDouble) k++; else ticks++; }
+    }
     return ticks % 2 === 0;
 }
 
-/** Parses a pwsh call starting at `start`; returns { end, node } or null when it is not exactly the supported shape. */
+/**
+ * Parses a pwsh call starting at `start`. Returns { end, node }, or a rejection: null, or { skip } when the parse
+ * already read up to `skip` (every pwsh word before it belongs to the rejected call and is not parsed again).
+ */
 function convertCall(text, start, base) {
     let i = start + /^pwsh(?:\.exe)?/i.exec(text.slice(start, start + 8))[0].length;
     for (;;) {
         const t = token(text, i);
-        if (!t || t.unclosed) return null;
+        if (!t) return null;
+        if (t.unclosed) return t;
         const name = t.value.toLowerCase();
         if (name === '-file') { i = t.end; break; }
         if (!Object.hasOwn(PWSH_OPTIONS, name)) return null;
         i = t.end;
-        if (PWSH_OPTIONS[name]) { const v = token(text, i); if (!v || v.unclosed || !EXECUTION_POLICY.test(v.value)) return null; i = v.end; }
+        if (PWSH_OPTIONS[name]) { const v = token(text, i); if (v?.unclosed) return v; if (!v || !EXECUTION_POLICY.test(v.value)) return null; i = v.end; }
     }
     const pathToken = token(text, i);
-    const m = pathToken && !pathToken.unclosed && /(?:^|[/\\])(Invoke-GitHub|Sync-Workflows|Sync-Skills|Initialize-Project|Test-DevEnvironment)\.ps1$/i.exec(pathToken.unquoted);
+    if (pathToken?.unclosed) return pathToken;
+    const m = pathToken && /(?:^|[/\\])(Invoke-GitHub|Sync-Workflows|Sync-Skills|Initialize-Project|Test-DevEnvironment)\.ps1$/i.exec(pathToken.unquoted);
     if (!m) return null;
     const script = SCRIPTS[m[1].toLowerCase()];
     const node = `node "${base}/ai-team/scripts/${script.file}"`;
@@ -96,18 +113,18 @@ function convertCall(text, start, base) {
         while (end < text.length && !END.test(text[end])) {
             if (text[end] === '"' || text[end] === "'") {
                 const close = closeQuote(text, end, text[end]);
-                if (close < 0) return null;
+                if (close < 0) return { skip: lineEnd(text, end) };
                 end = close;
             }
             end++;
         }
-        if (continued(text, start, end)) return null;
+        if (continued(text, start, end)) return { skip: end };
         return { end, node: node + text.slice(i, end) };
     }
     const out = [];
     for (;;) {
         const t = token(text, i);
-        if (t?.unclosed) return null;
+        if (t?.unclosed) return t;
         if (!t) break;
         const p = /^-([A-Za-z]+)$/.exec(t.value);
         if (!p || !Object.hasOwn(script.params, p[1].toLowerCase())) return null;
@@ -116,7 +133,8 @@ function convertCall(text, start, base) {
         i = t.end;
         if (takesValue) {
             const v = token(text, i);
-            if (!v || v.unclosed || /^-[A-Za-z]/.test(v.value)) return null;
+            if (v?.unclosed) return v;
+            if (!v || /^-[A-Za-z]/.test(v.value)) return null;
             out.push(v.value);
             i = v.end;
         }
@@ -129,12 +147,13 @@ function convertCall(text, start, base) {
 
 export function migrateText(text, root = aiRoot().replaceAll('\\', '/'), warnings = []) {
     const base = root.replaceAll('\\', '/');
-    let result = '', last = 0, warnedLine = -1, line = 0, nextNewline = text.indexOf('\n');
+    let result = '', last = 0, skipUntil = 0, warnedLine = -1, line = 0, nextNewline = text.indexOf('\n');
     if (nextNewline < 0) nextNewline = Infinity;
     for (const m of text.matchAll(/\bpwsh(?:\.exe)?(?=[ \t])/gi)) {
-        if (m.index < last) continue;
+        if (m.index < last || m.index < skipUntil) continue;
         const call = convertCall(text, m.index, base);
-        if (!call) {
+        if (!call || call.skip !== undefined) {
+            if (call) skipUntil = call.skip;
             // At most one warning per line, quoting at most 200 characters, so repeated pwsh words stay linear.
             while (nextNewline !== Infinity && nextNewline < m.index) {
                 line++;
