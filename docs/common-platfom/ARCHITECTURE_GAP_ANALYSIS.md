@@ -138,13 +138,15 @@ Expansion Phase 0 산출물이다. 기준 시점은 2026-11-30이다. 각 저장
 
 | 항목 | v3 §3 지시 | 실제 | 판단 |
 |---|---|---|---|
-| 백엔드 작업 경로 | `C:\AI\projects\backend` | 저장소별 `C:\AI\projects\<repository>`(infrastructure, platform-common, auth, user, notification, reward, challenge, web-bff). `C:\AI\projects\backend`는 빈 폴더이고 Git 저장소가 아님 | 현행 유지 권장. `policies/global-instructions.md`가 "공통 플랫폼은 역할과 관계없이 `C:\AI\projects\<repository>`"로 정했고 `config/repositories.psd1`의 `ProjectsRoot`도 같다. 옮기면 Cezar 등록과 worktree가 깨진다 |
-| 프론트엔드 작업 경로 | `C:\AI\projects\frontend` | 빈 폴더, Git 저장소 아님. platform-web 저장소 없음 | platform-web 생성 시 `C:\AI\projects\platform-web` 권장(카탈로그 방식) |
-| 팀 설정 | `C:\AI\ai-team` | 같음 | — |
-| GitHub 계정 | 백엔드 42jeelee, 프론트 ggyaal | 카탈로그: ai-team·infrastructure·platform-common·서비스 = 42jeelee, platform-web = ggyaal. 이번 worktree 작성자 `42jeelee`, SSH 별칭 `github-jeelee`, 래퍼 로그인 `42jeelee` 확인 | 신규 9개 서비스 저장소도 42jeelee. 카탈로그 등록은 저장소 생성 승인 시 함께 한다 |
+| 백엔드 작업 경로 | `AI_TEAM_ROOT/projects/backend` | 저장소별 `AI_TEAM_ROOT/projects/<repository>`(infrastructure, platform-common, auth, user, notification, reward, challenge, web-bff). `AI_TEAM_ROOT/projects/backend`는 빈 폴더이고 Git 저장소가 아님 | 현행 유지 권장. `policies/global-instructions.md`가 "공통 플랫폼은 역할과 관계없이 `AI_TEAM_ROOT/projects/<repository>`"로 정했고 `config/repositories.psd1`의 `ProjectsRoot`도 같다. 옮기면 Cezar 등록과 worktree가 깨진다 |
+| 프론트엔드 작업 경로 | `AI_TEAM_ROOT/projects/frontend` | 빈 폴더, Git 저장소 아님. platform-web 저장소 없음 | platform-web 생성 시 `AI_TEAM_ROOT/projects/platform-web` 권장(카탈로그 방식) |
+| 팀 설정 | `AI_TEAM_ROOT/ai-team` | 같음 | — |
+| GitHub 계정 | 백엔드 42jeelee, 프론트 ggyaal | 카탈로그: ai-team·infrastructure·platform-common·서비스 = 42jeelee, platform-web = ggyaal. 이번 worktree 작성자 `42jeelee`, 배정 계정용 SSH 설정, 래퍼 로그인 `42jeelee` 확인 | 신규 9개 서비스 저장소도 42jeelee. 카탈로그 등록은 저장소 생성 승인 시 함께 한다 |
 | 에이전트 | Claude Code, Codex, Antigravity | 카탈로그 기본 runner: 백엔드 codex, 프론트 antigravity | 구현과 검토는 다른 AI가 맡는다(ROADMAP 5장) |
 
-v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 현행 `C:\AI\projects\<repository>`를 유지한다(Q-06, 2026-11-30 확정).
+경로는 `AI_TEAM_ROOT`(전체 AI 폴더, [설정](../setup.md#환경)) 기준으로 적는다. 조사 당시(2026-11-30) 값은 Windows 팀 표준 위치였고, `config/repositories.psd1`의 `TeamRoot`·`ProjectsRoot` 설정값도 같은 구조다.
+
+v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 현행 `AI_TEAM_ROOT/projects/<repository>`를 유지한다(Q-06, 2026-11-30 확정).
 
 ## 8. 예상 위험 요소와 해결 방향
 
@@ -200,7 +202,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 | PR | HEAD | 내용 | CI | 리뷰 |
 |---|---|---|---|---|
-| platform-common #5 | `564d2f3` | CloudEvent 봉투 1.1.0 추가. `source`에 `/social-service`·`/content-service`, `type` 접두어에 `social`·`content` 허용. 1.0.0 유지 | Build/test/quality success, Secret scan success | 없음(reviewDecision 빈 값) |
+| platform-common #5 | `564d2f3` | CloudEvent 봉투 1.1.0 추가. `source`에 `/social-service`·`/content-service`, `type` 접두어에 `social`·`content` 허용. 1.0.0 유지 | Build/test/quality success, Secret scan success | 조회 시점 GitHub 리뷰 없음(reviewDecision 빈 값). **정정(2026-12-04):** 이후 cezar task로 독립 리뷰 수행 — `135fc67b`(하위 호환·계약·CI), `2456d9f8`(민감 정보). GitHub 리뷰 기록이 아닌 cezar task 리뷰다 |
 
 다른 저장소에는 열린 PR이 없다. 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
 
@@ -340,7 +342,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 
 ### C-05 작업 경로 — 기존 결정 유지 (충돌 해소됨)
 
-V4.1 §2는 backend `C:\AI\projects\backend`, frontend `C:\AI\projects\frontend`라고 적었다. 사용자 결정 Q-06(2026-11-30)에 따라 현행 `C:\AI\projects\<repository>` 구조를 유지한다. 근거는 7장과 같다.
+V4.1 §2는 backend `AI_TEAM_ROOT/projects/backend`, frontend `AI_TEAM_ROOT/projects/frontend`라고 적었다. 사용자 결정 Q-06(2026-11-30)에 따라 현행 `AI_TEAM_ROOT/projects/<repository>` 구조를 유지한다. 근거는 7장과 같다.
 - `policies/global-instructions.md`
 - `config/repositories.psd1`의 `ProjectsRoot`
 - Cezar 등록과 worktree 보존
@@ -378,7 +380,7 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 | ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01, `30e9f99`) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 확정(2026-12-02, D-V41-07)에 따라 superseded 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. HEAD `270c46a`는 Codex `893495cb` 독립 재검토 승인을 받았고 T-A 1.0.0 기준 검증(PASS 292/118, FAIL 0)을 통과했다. `e1-v0.1.0/README.md` 상태 표기도 실제 상태로 갱신했다 | 계약 본문은 이번에 고치지 않는다. Q-27·Q-30이 확정됐으므로(2026-12-02) 다음 계약 버전(또는 community 계약)으로 갱신한다. Q-07 팔로우 확정값(공개 즉시·비공개 승인)도 다음 계약 버전에서 `followApproval` 값으로 반영한다 |
 | ai-team #12 T-H 진행 자동화 | 병합 | ROADMAP의 E0~E9 행을 읽는다. V4.1 Phase(0~8)를 새 행으로 추가하면 자동화 Phase 목록과 테스트 기대값(01~14, E0~E9)이 바뀐다 | V4.1 Phase는 E 행으로 추가하지 않고 ROADMAP 7장에 대응표로만 둔다(Q-35 확정 2026-12-02). 문서 갱신 후 `tests/Test-ProjectAutomation.ps1`을 다시 실행해 확인했다(PR 본문) |
 | ai-team #13 E1 카탈로그 | 병합 | social·content는 `Create = $true`이고 community는 없다 | 안 A가 확정됐으므로(2026-12-02) community-service 추가 PR을 낸다(저장소 생성은 Q-32). social은 relationship 범위로 그대로 유효하다 |
-| platform-common #5 봉투 1.1.0 | **열림**, CI success, 리뷰 없음 | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29(CloudEvents 유지, 2026-12-02 확정)의 세부는 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
+| platform-common #5 봉투 1.1.0 | **열림**, CI success, 조회 시점 GitHub 리뷰 없음(이후 cezar task `135fc67b`·`2456d9f8`로 독립 리뷰 수행, GitHub 리뷰 기록이 아닌 cezar task 리뷰) | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29(CloudEvents 유지, 2026-12-02 확정)의 세부는 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
 | infrastructure #7 T-D | 병합. 최신 main CI(`7fe2ebc`) success | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 확정(2026-12-02)에 따라 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
 
 ## 13. 진행 가능한 작업과 차단 작업 (2026-12-01)
@@ -387,8 +389,8 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 
 | 작업 | 저장소 | 근거 |
 |---|---|---|
-| platform-common #5 독립 리뷰와 병합 카드 | platform-common | CI success. V4.1과 충돌 없음 |
-| E1-01 user 타인 조회·검색·공개 범위 | user-service | T-C 승인 충족(#11 HEAD `270c46a` Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 검증 PASS 292/118), Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다 |
+| platform-common #5 독립 리뷰와 병합 카드 | platform-common | CI success. V4.1과 충돌 없음. 독립 리뷰는 cezar task `135fc67b`(하위 호환·계약·CI)·`2456d9f8`(민감 정보)로 수행됐다(GitHub 리뷰 기록이 아닌 cezar task 리뷰) |
+| E1-01 user 타인 조회·검색·공개 범위 | user-service | T-C 승인 충족(#11 HEAD `270c46a` Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 검증 PASS 292/118), Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다. 구현 PR user-service #6은 cezar task `f4aedbfa`로 독립 리뷰가 수행됐다(GitHub 리뷰 기록이 아닌 cezar task 리뷰) |
 | E1-08 auth 안정화(일반 MFA 확인, Back-Channel Logout, `registered.v1`) | auth-service | V4.1 Phase 1 "Auth 안정화". 결정 불필요 |
 | E3-04a reward Badge 모듈과 `badge.award.events` 발행(봉투 호환) | reward-service | T-B 완료. V4.1 §8 Reward 소유. 칭호(TITLE)는 별도 Task로 분리한다(정책 미결) |
 | OPS-01a 서비스별 메모리·기동 시간 실측과 컨테이너 상한 | infrastructure | C-03 해소에 필요. 비용 없음, 운영 배포 없음 |

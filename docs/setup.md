@@ -5,7 +5,7 @@ Windows/macOS/Linux 공통 Node.js 20 이상. 기존 PowerShell 스크립트(`sc
 ## 현재 구성
 
 - ai-team의 로컬 `.ai/cezar/config.json`은 `defaultRunner: codex`를 사용한다. 우선순위는 노드 `runner`, 작업 `--runner`, 프로젝트 기본값 순이다. Claude로 구현을 지정하면 Claude 리뷰와 겹칠 수 있으므로 별도 리뷰를 배정한다. 이 기본값은 프로젝트별 설정이다.
-- 기존 SSH 별칭 원격(`github-jeelee:` 등)은 Cezar가 GitHub로 인식하지 못해 병합 조회가 409로 실패할 수 있다. 본 체크아웃 원격 변경을 승인한 사용자는 `node scripts/initialize-project.mjs --repository ai-team --normalize-remote`로 계획을 확인하고 `--apply`를 붙여 적용한다.
+- 기존 SSH 별칭 원격(`github-<profile>:` 형식 등)은 Cezar가 GitHub로 인식하지 못해 병합 조회가 409로 실패할 수 있다. 본 체크아웃 원격 변경을 승인한 사용자는 `node scripts/initialize-project.mjs --repository ai-team --normalize-remote`로 계획을 확인하고 `--apply`를 붙여 적용한다.
 - Docker Desktop은 관리자 권한·라이선스 검토가 필요하고 Java는 프로젝트 요구 JDK를 사용자 범위 패키지 관리자에서 검토한다.
 
 ## 환경
@@ -43,7 +43,7 @@ node scripts/initialize-project.mjs --repository infrastructure --apply
    node {{ root_path }}/../../ai-team/scripts/configure-worktree.mjs --project-root {{ root_path }}
    ```
 
-   ai-team 저장소 자신은 `node {{ root_path }}/scripts/configure-worktree.mjs --project-root {{ root_path }}`를 쓴다. 스크립트는 카탈로그로 계정을 정하고 worktree 범위 Git 설정(`user.name`, `user.email`, `core.sshCommand`)만 바꾼다. 작성자와 SSH 키는 `config/repositories.psd1`의 `Identities.<profile>`에서 읽는다. 카탈로그 원본은 psd1 하나다. `config/repositories.json`은 저장소에 두지 않으며, 로컬에 남아 있으면 psd1과 값이 완전히 같을 때만 읽고 다르면 실패한다. `Name`, `Email`(GitHub noreply), 플랫폼별 `SshKey`(`win32`, `darwin`, `linux` 중 하나, 또는 모든 OS 공통 문자열)를 둘 수 있다. 키 경로의 `~`는 사용자 홈으로 펼치고, 결과는 그 OS의 절대 경로여야 한다(Windows는 `C:\...` 또는 UNC). 값이 없는 항목만 기존 규칙(`~/.gitconfig-<profile>`의 `user.name`/`user.email`, `~/.ssh/id_ed25519_<profile>`)을 쓴다. 현재 카탈로그는 macOS만 키를 지정(`~/.ssh/jeelee_github`, `~/.ssh/ggyaal_github`)하므로 Windows는 기존 키 이름을 그대로 쓴다. 이메일은 카탈로그 값이 우선이라 Windows에서도 noreply 주소로 커밋된다. 키가 파일로 존재하지 않거나 작성자가 배정 계정과 다르면 아무것도 쓰기 전에 실패한다. `Get-TeamJeglIdentity`(PowerShell)도 같은 순서를 따른다. 카탈로그의 `TeamRoot`·`ProjectsRoot`가 현재 OS의 절대 경로가 아니면 ai-team 기본 체크아웃 위치에서 `<AI>/ai-team`, `<AI>/projects`를 유도한다. `AI_TEAM_ROOT`(AI 폴더)를 지정하면 그 값을 우선한다.
+   ai-team 저장소 자신은 `node {{ root_path }}/scripts/configure-worktree.mjs --project-root {{ root_path }}`를 쓴다. 스크립트는 카탈로그로 계정을 정하고 worktree 범위 Git 설정(`user.name`, `user.email`, `core.sshCommand`)만 바꾼다. 작성자와 SSH 키는 `config/repositories.psd1`의 `Identities.<profile>`에서 읽는다. 카탈로그 원본은 psd1 하나다. `config/repositories.json`은 저장소에 두지 않으며, 로컬에 남아 있으면 psd1과 값이 완전히 같을 때만 읽고 다르면 실패한다. `Name`, `Email`(GitHub noreply), 플랫폼별 `SshKey`(`win32`, `darwin`, `linux` 중 하나, 또는 모든 OS 공통 문자열)를 둘 수 있다. 키 경로의 `~`는 사용자 홈으로 펼치고, 결과는 그 OS의 절대 경로여야 한다(Windows는 `C:\...` 또는 UNC). 값이 없는 항목만 기존 규칙(`~/.gitconfig-<profile>`의 `user.name`/`user.email`, `~/.ssh/id_ed25519_<profile>`)을 쓴다. 현재 카탈로그는 macOS 키만 지정(`SshKey.darwin`)하므로 Windows는 기존 키 이름을 그대로 쓴다. 이메일은 카탈로그 값이 우선이라 Windows에서도 noreply 주소로 커밋된다. 키가 파일로 존재하지 않거나 작성자가 배정 계정과 다르면 아무것도 쓰기 전에 실패한다. `Get-TeamJeglIdentity`(PowerShell)도 같은 순서를 따른다. 카탈로그의 `TeamRoot`·`ProjectsRoot`가 현재 OS의 절대 경로가 아니면 ai-team 기본 체크아웃 위치에서 `<AI>/ai-team`, `<AI>/projects`를 유도한다. `AI_TEAM_ROOT`(AI 폴더)를 지정하면 그 값을 우선한다.
 
    기존 설정의 `pwsh.exe ... Configure-Worktree.ps1` 훅은 다음 명령으로 바꾼다. 해당 훅의 `command`만 바꾸고 `id`와 다른 키는 유지하며, 중복 identity 훅은 제거한다. 교체 대상은 예전 단일 명령(`pwsh[.exe] -NoProfile [-NonInteractive] -File <…>/Configure-Worktree.ps1 -ProjectRoot {{ root_path }}`, `node <…>/configure-worktree.mjs --project-root {{ root_path }}`)과 정확히 일치하는 경우뿐이다. `... Configure-Worktree.ps1 ... && npm ci` 같은 복합 명령은 바꾸지 않고 `[WARN]`으로 알리므로 직접 고친다. 적용 전 원본을 `.ai/cezar/backups/worktree-hooks-<시각>/config.json`에 백업한다.
 
