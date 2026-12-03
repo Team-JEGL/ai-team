@@ -328,7 +328,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 - 근거: V4.1 §11은 envelope 후보 필드로 eventId, type, schemaVersion, occurredAt, actorRef, subjectRef, correlationId, causationId, payload를 나열했다. 또 "Kafka 도메인별 토픽, 기존 명칭 조사 전 변경 금지"라고 했다.
 - 현재 봉투
   - 1.0.0: ADR 016 JSON + CloudEvents. platform-common `common-contracts` 1.0.0(main)이다. 필수 속성은 `specversion, id, source, type, subject, time, datacontenttype, dataschema, partitionkey, data`이고 `correlationid`·`causationid`·`traceparent`는 확장 속성이다.
-  - 1.1.0: platform-common #5(열림)에 있다. `source`·`type` 허용 목록에 social·content만 추가한다.
+  - 1.1.0: platform-common #5(2026-12-03 병합, `a90da95`, 9.3)로 main에 들어갔다. `source`·`type` 허용 목록에 social·content만 추가한다.
   - 운영 소비자: notification `WebNotificationEvents`는 `source`·`dataschema`가 정확히 일치하는지 검사한다(EVENT_CONTRACT_PLAN 4.1-4).
 - 대조 결과는 [EVENT_CONTRACT_PLAN 8장](EVENT_CONTRACT_PLAN.md)에 있다. 요약하면 다음과 같다.
   - V4.1 후보 9개 중 7개(eventId, type, occurredAt, subjectRef, correlationId, causationId, payload)는 기존 CloudEvents 속성과 의미가 같고 이름만 다르다.
