@@ -80,3 +80,30 @@ test('migrateText: pwsh calls without -NoProfile, extra pwsh options and other s
  assert.equal(migrateText('pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr view 1 -R Team-JEGL/x --json number'),`node "${b}/ai-team/scripts/invoke-github.mjs" pr view 1 -R Team-JEGL/x --json number`);
  assert.equal(migrateText('pwsh.exe -NoProfile -NonInteractive -File scripts/Initialize-Project.ps1 -Repository infrastructure -NormalizeRemote -Apply'),`node "${b}/ai-team/scripts/initialize-project.mjs" --repository infrastructure --normalize-remote --apply`);
 });
+test('migrateText: -ExecutionPolicy accepts only policy names, so repeated pwsh values stay fast',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');let w=[];
+ assert.equal(migrateText('pwsh -ExecutionPolicy remotesigned -File C:/AI/ai-team/scripts/Sync-Skills.ps1'),`node "${b}/ai-team/scripts/sync-skills.mjs"`);
+ const odd='pwsh -ExecutionPolicy Whatever -File C:/AI/ai-team/scripts/Sync-Skills.ps1';assert.equal(migrateText(odd,'/r',w),odd.replace('C:/AI','/r'));assert.equal(w.length,1);
+ for(const n of [16000]){const big='pwsh'+' -ExecutionPolicy pwsh'.repeat(n)+' !',t0=performance.now();w=[];assert.equal(migrateText(big,'/r',w),big);const ms=performance.now()-t0;assert.ok(ms<1000,`n=${n}: ${ms}ms`);assert.equal(w.length,1);}
+});
+test('migrateText: a line-end backtick continuation is not converted and is reported',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');let w=[];
+ for(const t of ['pwsh -NoProfile -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x `\n    -DryRun','pwsh -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr create `  \r\n  --title x','pwsh -File C:/AI/ai-team/scripts/Sync-Skills.ps1 `\n']){w=[];const out=migrateText(t,'/r',w);assert.match(out,/^pwsh /,out);assert.ok(!out.includes('.mjs'),out);assert.equal(w.length,1,t);}
+ // A backtick closing a Markdown inline code span at the line end is not a continuation.
+ assert.equal(migrateText('Run `pwsh -File C:/AI/ai-team/scripts/Sync-Skills.ps1`\nnext'),`Run \`node "${b}/ai-team/scripts/sync-skills.mjs"\`\nnext`);
+ assert.equal(migrateText('Run `pwsh -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr list`\n'),`Run \`node "${b}/ai-team/scripts/invoke-github.mjs" pr list\`\n`);
+});
+test('migrateText: a call with an unclosed quote is not converted and is reported',()=>{const b=process.env.AI_TEAM_ROOT.replaceAll('\\','/');let w=[];
+ for(const t of ['pwsh -File "C:/AI/ai-team/scripts/Sync-Skills.ps1','pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot "C:/AI/projects/x -DryRun','pwsh -File C:/AI/ai-team/scripts/Sync-Skills.ps1 "dangling','pwsh -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 pr create --title "x\nnext "line"','pwsh -ExecutionPolicy "Bypass -File C:/AI/ai-team/scripts/Sync-Skills.ps1']){w=[];const out=migrateText(t,'/r',w);assert.ok(out.startsWith('pwsh '),out);assert.ok(!out.includes('.mjs'),out);assert.equal(w.length,1,t);}
+ // Closed quotes keep `|` and `;` inside gh arguments.
+ assert.equal(migrateText('pwsh -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api x -f q="a|b;c" | jq .'),`node "${b}/ai-team/scripts/invoke-github.mjs" api x -f q="a|b;c" | jq .`);
+});
+test('migrateText: rejected Invoke-GitHub calls and unclosed quotes do not rescan the line for each later pwsh',()=>{let w;
+ const g='pwsh -File a/Invoke-GitHub.ps1 ',n=16000;
+ for(const [name,big] of [['backtick',`${g}x `.repeat(n)+'`\n'],['unclosed "',`${g}x `.repeat(n)+'"'],['quoted args + unclosed "',`${g}"a" `.repeat(n)+'"'],["quoted pwsh + unclosed '",g+`"${g}" `.repeat(n)+"'"],['unclosed path quote','pwsh -File "a '.repeat(n)]]){w=[];const t0=performance.now(),out=migrateText(big,'/r',w),ms=performance.now()-t0;assert.equal(out,big,name);assert.equal(w.length,1,name);assert.ok(ms<1000,`${name} n=${n}: ${ms}ms`);}
+ // A later valid call on another line is still converted.
+ assert.equal(migrateText(`${g}"x\npwsh -File a/Sync-Skills.ps1`,'/r',[]),`${g}"x\nnode "/r/ai-team/scripts/sync-skills.mjs"`);
+});
+test('migrateText: PowerShell escapes inside double quotes do not hide a line-end continuation',()=>{const w=[];
+ const t='Write-Host "a`n"; pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x `\n  -DryRun';
+ const out=migrateText(t,'/r',w);assert.ok(out.includes('pwsh -File'),out);assert.ok(!out.includes('.mjs'),out);assert.equal(w.length,1);
+ assert.equal(migrateText('Say "hi" and run `pwsh -File a/Sync-Skills.ps1`\n','/r',[]),'Say "hi" and run `node "/r/ai-team/scripts/sync-skills.mjs"`\n');
+});

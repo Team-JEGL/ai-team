@@ -19,7 +19,7 @@ npm run verify
 npm test
 ```
 
-Windows PowerShell을 셸로 쓰는 경우 `$env:AI_TEAM_ROOT = 'C:/AI'`로 설정할 수 있으나 자동화에는 PowerShell이 필요 없다. Git Bash에서는 `export AI_TEAM_ROOT='C:/AI'`.
+Windows PowerShell을 셸로 쓰는 경우 `$env:AI_TEAM_ROOT = 'C:/AI'`로 설정할 수 있으나 자동화에는 PowerShell이 필요 없다. Git Bash에서는 `export AI_TEAM_ROOT='C:/AI'`. workflow·skill·정책에 적힌 `node "$AI_TEAM_ROOT/…"` 명령을 PowerShell에서 직접 실행할 때는 `$AI_TEAM_ROOT`를 `$env:AI_TEAM_ROOT`로 바꿔 쓴다(예: `node "$env:AI_TEAM_ROOT/ai-team/scripts/invoke-github.mjs" api user --jq .login`). PowerShell에서 `$AI_TEAM_ROOT`는 환경 변수가 아닌 빈 PowerShell 변수라 경로가 `/ai-team/…`로 잘못 펼쳐진다.
 
 ## 프로젝트 초기화
 
