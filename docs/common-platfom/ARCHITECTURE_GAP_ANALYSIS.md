@@ -171,52 +171,56 @@ v3 §3의 경로 표기는 역할 구분으로 해석한다. 실제 배치는 �
 
 V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. 근거는 다음과 같다.
 - GitHub PR·CI: `scripts/Invoke-GitHub.ps1` 래퍼로 읽기만 했다. 로그인은 42jeelee로 확인했다.
+- 9장 진행 기록 갱신(2026-12-04 KST, 조회는 2026-12-03 15:10 UTC 무렵. 9장의 '2026-12-04'는 KST 날짜이고, 그 밖의 시각은 UTC다): Node 래퍼 `scripts/invoke-github.mjs`(42jeelee)로 `gh pr view`·`gh issue view`·`gh run list`·`gh repo list`를 읽기만 해서 확인했다. 10·12·13장은 이 확인으로 바뀐 상태 칸만 고쳤다.
 - ai-team 문서와 계약: `origin/main` `2b3533b`.
 - infrastructure 선언 파일: GitHub API로 `main`의 파일을 읽었다.
 
 이번 작업에서 서비스 코드는 고치지 않았다. 저장소를 만들지 않았고 Figma도 편집하지 않았다. Notion 페이지 3개(Architecture V4.1, V3, 기존 Cezar 로드맵)와 Figma 파일 2개에는 접근하지 않았다. 그 내용은 **미확인**이며, 지침 문서 본문을 기준으로 했다. 아래에서 "계약 초안"·"문서"는 계획 단계라는 뜻이다. 구현 완료를 뜻하지 않는다.
 
-## 9. 저장소·PR·CI 현황 (2026-12-01)
+## 9. 저장소·PR·CI 현황 (2026-12-01, 진행 기록 2026-12-04 갱신)
 
 ### 9.1 저장소 목록
 
-`gh repo list Team-JEGL` 결과는 ai-team, infrastructure, platform-common, auth-service, user-service, notification-service, reward-service, challenge-service, web-bff 9개다. 모두 비공개다. React 저장소(platform-web 등)와 social-service, content-service 저장소는 **없다**. social·content는 카탈로그에 등록만 됐다(ai-team #13, `Create = $true`). `config/repositories.psd1:19`의 `platform-web`도 기존 설정상 `Create = $true`로 남아 있으나 자동 실행 경로는 없으며, V4.1 §3 게이트 승인 전에는 `Initialize-Project.ps1 -Apply`로 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토, AGENTS "프론트엔드 승인 상태").
+`gh repo list Team-JEGL` 결과는 ai-team, infrastructure, platform-common, auth-service, user-service, notification-service, reward-service, challenge-service, web-bff 9개다. 작성 당시(2026-12-01)에는 모두 비공개였고, 2026-12-04 조회에서는 9개 모두 public이다(`visibility` PUBLIC). 전환 시각은 확인 필요. React 저장소(platform-web 등)와 social-service, content-service 저장소는 **없다**. social·content는 카탈로그에 등록만 됐다(ai-team #13, `Create = $true`). `config/repositories.psd1:19`의 `platform-web`도 기존 설정상 `Create = $true`로 남아 있으나 자동 실행 경로는 없으며, V4.1 §3 게이트 승인 전에는 `Initialize-Project.ps1 -Apply`로 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토, AGENTS "프론트엔드 승인 상태").
 
 ### 9.2 main HEAD와 CI
 
 | 저장소 | main HEAD (최신 CI 기준) | 최신 main CI | 11-30 이후 병합된 PR |
 |---|---|---|---|
-| ai-team | `2b3533b` | 워크플로 실행 기록 없음(`gh run list` 빈 결과) | #8 v3 문서, #9 T-0, #10 badge 카탈로그 정리, #11 T-C E1 계약, #12 T-H 진행 자동화, #13 E1 카탈로그 |
+| ai-team | `688af13` (2026-12-04 갱신, 작성 당시 `2b3533b`) | main 대상 워크플로 실행 기록 없음(`gh run list` 빈 결과). 저장소 검사는 `npm test`(Node 테스트) | #8 v3 문서, #9 T-0, #10 badge 카탈로그 정리, #11 T-C E1 계약, #12 T-H 진행 자동화, #13 E1 카탈로그, #14 V4.1 갭 분석(`1301f58`), #15 자동 병합 정책 문서화(`c2ae9df`), #17 worktree identity 훅 Node 이전(`862d900`), #19 PowerShell 자동화 Node 이전(`17c7801`, stacked PR #18 변경분 재반영), #20 migration 변환 안전성 보강(`cd65b5d`), #21 공개 저장소 비밀값 검사 결과 문서(`688af13`) |
 | infrastructure | `7fe2ebc` | Infrastructure checks success, mail/storage checks success | #7 T-D 멱등 DB 프로비저닝(9개 DB), Topic·DLT 선언(`config/kafka/topic-contracts.json`) |
-| platform-common | `d59dc34` | Foundation CI success | #4 T-A `common-contracts` 1.0.0 |
+| platform-common | `a90da95` (2026-12-04 갱신, 작성 당시 `d59dc34`) | Foundation CI success | #4 T-A `common-contracts` 1.0.0, #5 CloudEvent 봉투 1.1.0(`a90da95`, 2026-12-03) |
 | auth-service | `543b4ac` | Auth service CI success | #8 관리자 TOTP MFA, #9 미바인딩 인가 거부·세션 폐기 검증 |
-| user-service | `1ea3c23` | User Service CI success | #4 프로필 이미지 API, #5 T-E 프로필 이벤트 발행·reward 성장 조회 모델 |
+| user-service | `ad9adfd` (2026-12-04 갱신, 작성 당시 `1ea3c23`) | User Service CI success | #4 프로필 이미지 API, #5 T-E 프로필 이벤트 발행·reward 성장 조회 모델, #6 E1-01 프로필 조회·검색·공개 범위(`99cc03a`, 2026-12-02), #14 닉네임 검색 최소 길이·요청 한도 적용(`ad9adfd`, 2026-12-03, 이슈 #7 종결) |
 | notification-service | `afab561` | Notification CI success | #5 SSE 연결 한도, #6 SSE 복구 문서·재시도 응답(#4는 닫힘, #5로 대체) |
 | reward-service | `48d47be` | Reward CI success | #5 T-B XP·레벨 결과 이벤트 Outbox 발행 |
-| challenge-service | `d79abfb` | Challenge CI success | #2 MVC form filter 비활성화 |
+| challenge-service | `d79abfb` | Challenge CI success | #2 MVC form filter 비활성화(`d79abfb`). 참고: #1 참여·완료 핵심 구현(`1c5c7d8`)은 11-29 병합으로 이 칸 기준일 이전이다 |
 | web-bff | `5dd7962` | Web BFF CI success | 없음(11-29 이후 변경 없음) |
 
 ### 9.3 열린 PR
 
 | PR | HEAD | 내용 | CI | 리뷰 |
 |---|---|---|---|---|
-| platform-common #5 | `564d2f3` | CloudEvent 봉투 1.1.0 추가. `source`에 `/social-service`·`/content-service`, `type` 접두어에 `social`·`content` 허용. 1.0.0 유지 | Build/test/quality success, Secret scan success | 없음(reviewDecision 빈 값) |
+| ai-team #16 | 이 PR | 진행 기록 갱신(이 9장). 2026-12-04 최신 main 반영 | main 대상 워크플로 없음. `npm test` 로컬 통과 | 독립 리뷰 진행 |
+| user-service #15 | `123161b`(push가 계속되는 중) | 자동 닉네임 개선과 프로필 회귀 테스트 보강(2026-12-03 15:07 UTC 생성) | 이전 HEAD `fe860a9`는 Build/test/quality·Secret scan success였다. 최신 HEAD의 CI 결과는 확인 필요(재조회 시 실행 중) | 없음(reviewDecision 빈 값) |
 
-다른 저장소에는 열린 PR이 없다. 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
+다른 저장소에는 열린 PR이 없다(2026-12-04 재조회). 2026-12-02 기록의 열린 PR 2건은 모두 병합됐다: platform-common #5(`a90da95`, 2026-12-03 11:30 UTC), user-service #6(`99cc03a`, 2026-12-02 13:23 UTC). 두 PR 모두 GitHub 리뷰 기록(reviews)은 비어 있다. GitHub 밖에서 독립 리뷰를 거쳤는지는 확인 필요. 작업 지시에서 "열린 PR"로 적은 ai-team #11·#12·#13은 2026-12-01 12:36(UTC)에 이미 병합됐다. 아래 영향 분석은 병합된 상태를 기준으로 한다.
 
 ### 9.4 v3 Wave의 실제 진행 (ROADMAP 5장 대비)
 
 | 작업 | 상태 | 근거 |
 |---|---|---|
 | Wave 0 (user #4, notification SSE, challenge #2, T-0) | 완료 | 위 표 |
+| challenge 참여·완료 핵심 | 완료·병합됨 | challenge-service #1(`1c5c7d8`, 2026-11-29), #2(`d79abfb`, 2026-11-30). main CI success |
 | T-A 공통 계약 1.0.0 | 완료 | platform-common #4 |
 | T-B reward 결과 이벤트 | 완료 | reward #5. Topic 선언에서 `reward.level.events`·`reward.experience.events`가 `producer-implemented` |
 | T-C E1 계약 | 완료·병합됨. Codex 태스크 `893495cb`가 HEAD `270c46a`를 독립 재검토해 승인(2026-12-01 12:24 UTC)했고, T-A 1.0.0(`d59dc34`) 기준 검증(PASS 292/118, FAIL 0)도 통과했다. `e1-v0.1.0/README.md` 상태 표기를 실제 상태로 갱신했다 | ai-team #11(병합 `30e9f99`), PR #14 재검증 |
 | T-D 프로비저닝 | 병합됨. 최신 main CI(`7fe2ebc`) success | infrastructure #7 |
 | T-E user 프로필 이벤트 | 완료 | user #5 |
-| T-H 진행 자동화 E 단계 | 완료 | ai-team #12. `tests/Test-ProjectAutomation.ps1`이 실제 ROADMAP의 01~14·E0~E9를 검사 |
+| T-H 진행 자동화 E 단계 | 완료 | ai-team #12. 자동화가 Node로 이전된 뒤(#17·#19·#20) `tests/project-automation.test.mjs`(`npm test`)가 실제 ROADMAP의 01~14·E0~E9를 검사한다. 기존 `tests/Test-ProjectAutomation.ps1`도 저장소에 남아 있다 |
 | T-G platform-web | **미착수. V4.1 §3 게이트로 차단** | 저장소 없음(9.1) |
-| E1-01~E1-08 | 미착수 | 저장소·코드 없음 |
+| E1-01 (V4.1 B-1) | **완료·병합됨**(2026-12-04 갱신) | user-service #6(`99cc03a`, 2026-12-02 병합). 후속 수정 #14(`ad9adfd`, 2026-12-03 병합)로 닉네임 검색 최소 길이·요청 한도를 적용했고, 후속 이슈 #7은 같은 시각 종결(COMPLETED)됐다. user-service main CI(`ad9adfd`) success. 구현 중 에이전트 사용 한도로 한 번 중단·재개됐다(2026-12-02 기록). 후속 개선 #15는 열려 있다(9.3) |
+| E1-02~E1-08 | 미착수 | social·content 저장소 미생성, 코드 없음 |
 
 진행 파일 `.ai/team-jegl/progress/common-platform.json`은 이 worktree에 없다. 운영 진행 상태는 Cezar 쪽 상태 디렉터리 기준이며, 이번 작업에서는 확인하지 않았다.
 
@@ -236,7 +240,7 @@ V4.1 지침 15절 1·2번 산출물이다. 기준 시점은 2026-12-01이다. �
 | G41-10 | Adventure 서비스(이벤트·퀘스트, §8) | 없음 | 신규. V4.1 Phase 5 |
 | G41-11 | AI Agent 서비스와 AI Gateway(사용량·예산·kill switch, §10) | ADR 048 "초기 AI 연동은 공통 인터페이스·모듈, 독립 AI Gateway는 후속". Q-20 미결 | C-07 **[비용]** |
 | G41-12 | Admin frontend는 별도 앱, Admin API는 BFF 내부 모듈, 운영 역할 구분, MFA 권장(§4, §10) | ADR 037 "platform-web 내부 관리자". auth는 `administrator` boolean만 있음(GAP-07) | C-08. Admin UI는 §3 게이트로 차단 |
-| G41-13 | 이벤트 envelope 필드 후보(§11) | CloudEvents 1.0 봉투(common-contracts 1.0.0, 1.1.0 PR 열림) | C-04 |
+| G41-13 | 이벤트 envelope 필드 후보(§11) | CloudEvents 1.0 봉투(common-contracts 1.0.0, 1.1.0은 platform-common #5로 2026-12-03 병합) | C-04 |
 | G41-14 | Topic 후보 `community.*`, `adventure.events`, `ai.agent.events`(§11) | 선언 파일에 없음. `social.group.events`가 candidate로 선언됨 | C-04, EVENT_CONTRACT_PLAN 8장 |
 | G41-15 | 프론트 시작 게이트(§3) | v3 ROADMAP은 FE 트랙을 백엔드와 병행(T-G, E*-FE). Q-03은 "E1과 함께 platform-web 생성" | 모든 FE Task 차단(ROADMAP 7.4). Q-03과의 관계는 C-06 |
 | G41-16 | 자원 기준 OCI ARM 2 vCPU / 12GB(§4) | INFRASTRUCTURE 자원 예산: 운영 상한 약 14 GiB(15개 서비스 기준), OCI shape 미확인(Q-25) | C-03 |
@@ -378,7 +382,7 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 | ai-team #11 E1 계약(user, social, content) | 병합(2026-12-01, `30e9f99`) | user: Q-04·Q-05 반영분은 유지하고, V4.1 공개 계약 필드는 선택 필드 추가로 확장한다(C-06a). social relationship(팔로우·차단·뮤트)은 V4.1 Social 책임과 같다. **social 그룹 부분은 C-02 확정(2026-12-02, D-V41-07)에 따라 superseded 대상이다.** content: V4.1 §5의 `homeSpaceRef`·`visibility`·`audienceScopeRef`를 반영해야 한다. HEAD `270c46a`는 Codex `893495cb` 독립 재검토 승인을 받았고 T-A 1.0.0 기준 검증(PASS 292/118, FAIL 0)을 통과했다. `e1-v0.1.0/README.md` 상태 표기도 실제 상태로 갱신했다 | 계약 본문은 이번에 고치지 않는다. Q-27·Q-30이 확정됐으므로(2026-12-02) 다음 계약 버전(또는 community 계약)으로 갱신한다. Q-07 팔로우 확정값(공개 즉시·비공개 승인)도 다음 계약 버전에서 `followApproval` 값으로 반영한다 |
 | ai-team #12 T-H 진행 자동화 | 병합 | ROADMAP의 E0~E9 행을 읽는다. V4.1 Phase(0~8)를 새 행으로 추가하면 자동화 Phase 목록과 테스트 기대값(01~14, E0~E9)이 바뀐다 | V4.1 Phase는 E 행으로 추가하지 않고 ROADMAP 7장에 대응표로만 둔다(Q-35 확정 2026-12-02). 문서 갱신 후 `tests/Test-ProjectAutomation.ps1`을 다시 실행해 확인했다(PR 본문) |
 | ai-team #13 E1 카탈로그 | 병합 | social·content는 `Create = $true`이고 community는 없다 | 안 A가 확정됐으므로(2026-12-02) community-service 추가 PR을 낸다(저장소 생성은 Q-32). social은 relationship 범위로 그대로 유효하다 |
-| platform-common #5 봉투 1.1.0 | **열림**, CI success, 리뷰 없음 | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | 독립 리뷰 후 병합 카드. Q-29(CloudEvents 유지, 2026-12-02 확정)의 세부는 1.2.0에서 반영한다. #5를 막을 이유는 없다 |
+| platform-common #5 봉투 1.1.0 | 병합(2026-12-03, `a90da95`). main CI success | 충돌 없음(추가만 함). 신규 생산자가 생길 때마다 허용 목록 확장이 다시 필요하다. actorRef는 다루지 않는다 | Q-29(CloudEvents 유지, 2026-12-02 확정)의 세부는 1.2.0에서 반영한다 |
 | infrastructure #7 T-D | 병합. 최신 main CI(`7fe2ebc`) success | 프로비저닝 DB에 community·adventure·ai-agent가 없다. Topic 선언에 V4.1 신규 후보가 없다 | Q-27·Q-29 확정(2026-12-02)에 따라 선언 추가 PR. 프로비저닝이 멱등이라 DB를 추가할 수 있다 |
 
 ## 13. 진행 가능한 작업과 차단 작업 (2026-12-01)
@@ -387,8 +391,8 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 
 | 작업 | 저장소 | 근거 |
 |---|---|---|
-| platform-common #5 독립 리뷰와 병합 카드 | platform-common | CI success. V4.1과 충돌 없음 |
-| E1-01 user 타인 조회·검색·공개 범위 | user-service | T-C 승인 충족(#11 HEAD `270c46a` Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 검증 PASS 292/118), Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다 |
+| ~~platform-common #5 독립 리뷰와 병합 카드~~ | platform-common | 완료: 2026-12-03 병합(`a90da95`, 9.2) |
+| ~~E1-01 user 타인 조회·검색·공개 범위~~ | user-service | 완료: user-service #6·#14 병합(9.4). 착수 근거: T-C 승인 충족(#11 HEAD `270c46a` Codex `893495cb` 독립 재검토 승인, T-A 1.0.0 검증 PASS 292/118), Q-04·Q-05 확정. V4.1 확장 필드는 선택 필드로 예약한다 |
 | E1-08 auth 안정화(일반 MFA 확인, Back-Channel Logout, `registered.v1`) | auth-service | V4.1 Phase 1 "Auth 안정화". 결정 불필요 |
 | E3-04a reward Badge 모듈과 `badge.award.events` 발행(봉투 호환) | reward-service | T-B 완료. V4.1 §8 Reward 소유. 칭호(TITLE)는 별도 Task로 분리한다(정책 미결) |
 | OPS-01a 서비스별 메모리·기동 시간 실측과 컨테이너 상한 | infrastructure | C-03 해소에 필요. 비용 없음, 운영 배포 없음 |
