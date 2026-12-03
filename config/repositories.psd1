@@ -4,6 +4,13 @@
     ProjectsRoot = 'C:\AI\projects'
     SpecificationDirectory = 'docs/common-platfom'
     Accounts = @{ '42jeelee' = 'jeelee'; ggyaal = 'ggyaal' }
+    # Per-profile Git identity. A missing value falls back to the legacy rule:
+    # Name/Email from ~/.gitconfig-<profile>, key ~/.ssh/id_ed25519_<profile>.
+    # SshKey: per platform (win32, darwin, linux); '~' is the user's home. Emails are GitHub noreply.
+    Identities = @{
+        jeelee = @{ Name = '42jeelee'; Email = '108860070+42jeelee@users.noreply.github.com'; SshKey = @{ darwin = '~/.ssh/jeelee_github' } }
+        ggyaal = @{ Name = 'ggyaal'; Email = '72740806+ggyaal@users.noreply.github.com'; SshKey = @{ darwin = '~/.ssh/ggyaal_github' } }
+    }
     Repositories = @{
         'ai-team'              = @{ Role = 'ai-team'; Login = '42jeelee'; Runner = 'codex'; Create = $false }
         'infrastructure'       = @{ Role = 'infrastructure'; Login = '42jeelee'; Runner = 'codex'; Create = $true }

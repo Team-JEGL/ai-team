@@ -42,4 +42,4 @@
 
 ## 설치본 동기화
 
-추적 원본은 `workflows/team-jegl-*.yaml`이다. 설치본은 각 프로젝트의 Git에서 제외된 `.ai/cezar/workflows/`에 있으며 Cezar는 그 디렉터리에서 로드한다. `scripts/Sync-Workflows.ps1`은 `-DryRun`에서 파일과 폴더를 쓰지 않고 `[SAME]`, `[DIFF]`, `[MISSING]`을 표시한다. 적용하면 누락 파일을 설치하고, 차이가 있는 설치본은 프로젝트의 `.ai/cezar/backups/workflows-*/`에 백업한 뒤 갱신한다. 원본과 설치본 각각을 설치된 Cezar 로더로 검증하고 파일 해시나 diff로 일치 여부를 확인한다. 홈에 쓰는 `Sync-Skills.ps1` 실행은 전역 변경 승인 절차를 따른다.
+추적 원본은 `workflows/team-jegl-*.yaml`이다. 설치본은 각 프로젝트의 Git에서 제외된 `.ai/cezar/workflows/`에 있으며 Cezar는 그 디렉터리에서 로드한다. `scripts/sync-workflows.mjs`은 `--dry-run`에서 파일과 폴더를 쓰지 않고 `[SAME]`, `[DIFF]`, `[MISSING]`을 표시한다. 적용하면 누락 파일을 설치하고, 차이가 있는 설치본은 프로젝트의 `.ai/cezar/backups/workflows-*/`에 백업한 뒤 갱신한다. 원본과 설치본 각각을 설치된 Cezar 로더로 검증하고 파일 해시나 diff로 일치 여부를 확인한다. 홈에 쓰는 `node scripts/sync-skills.mjs` 실행은 전역 변경 승인 절차를 따른다.

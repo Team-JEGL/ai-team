@@ -49,7 +49,7 @@ nodes:
     distinct from main and the repository base branch. Verify the intended remote
     and PR base. Confirm Git author (git var GIT_AUTHOR_IDENT), the existing
     worktree SSH identity without reading or printing credentials, and GitHub login
-    (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login)
+    (node "$AI_TEAM_ROOT/ai-team/scripts/invoke-github.mjs" api user --jq .login)
     all correspond to the assigned repository: backend, infrastructure or ai-team 42jeelee,
     frontend (platform-web) ggyaal. Common-platform paths follow the approved repository catalog.
     Stop and report any unknown or mismatched identity or target.
@@ -85,7 +85,7 @@ nodes:
     QA evidence: {{nodes.qa.summary}}.
     If no PR was published because there were no changes, report that and end
     with CEZ:VERDICT not_ready. Otherwise read the PR through the existing
-    wrapper (pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1):
+    wrapper (node "$AI_TEAM_ROOT/ai-team/scripts/invoke-github.mjs"):
     number, state, isDraft, headRefOid, baseRefName, mergeable, mergeStateStatus,
     reviewDecision and status checks, plus the base branch protection and
     rulesets. Judge all seven conditions against the current PR HEAD SHA:

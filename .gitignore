@@ -4,3 +4,5 @@
 .ai/
 .cezar/
 *.log
+# 카탈로그 원본은 config/repositories.psd1 하나다. 예전 로컬 JSON 사본은 커밋하지 않는다.
+config/repositories.json

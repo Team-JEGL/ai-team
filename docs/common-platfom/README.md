@@ -54,7 +54,7 @@ V4.1 원문 위치: 머리말·§1·§2·§15는 이 README 끝, §3은 AGENTS, 
 ## 최초 실행 지시 (v1.0)
 Engineering Manager는 기존 저장소 및 구현 상태를 확인하고 Phase 01 Kafka Infrastructure부터 시작한다. 완료된 작업은 반복하지 않는다. 의존성을 분석하여 작업을 분배하고 테스트, 리뷰, PR 생성까지 진행한다. 승인된 범위에서 반복 확인을 최소화하며, 차단된 작업과 독립적인 작업은 계속 진행한다. 운영 배포는 사용자 승인 없이 실행하지 않는다. Phase별 결과와 미해결 사항을 추적한다.
 
-권장 설치 위치: `C:\AI\ai-team\docs\common-platform\`. 실제 위치와 카탈로그는 `docs/common-platfom/`이며 철자를 바꾸지 않는다(GAP-20).
+권장 설치 위치: `AI_TEAM_ROOT/ai-team/docs/common-platform/`(Windows 기본 `C:\AI`). 실제 위치와 카탈로그는 `docs/common-platfom/`이며 철자를 바꾸지 않는다(GAP-20).
 
 ## Architecture v3.0 지시 (원문)
 
@@ -141,7 +141,7 @@ Notion 접근이 없으면 본 문서를 사용하고, 누락된 상세 정책�
 ### 2. Manager 운영 지침
 
 - Common Platform, Project-C(크리처 및 가상 세계), AI Team(개발 자동화)을 별도 프로젝트로 유지한다.
-- 조직 Team-JEGL, backend 42jeelee, frontend ggyaal. Windows / PowerShell 7. 작업 루트 `C:\AI\ai-team`, backend `C:\AI\projects\backend`, frontend `C:\AI\projects\frontend`.
+- 조직 Team-JEGL, backend 42jeelee, frontend ggyaal. Windows / macOS / Linux, 자동화는 Node.js(Windows는 PowerShell 스크립트도 유지). 작업 루트 `AI_TEAM_ROOT/ai-team`, backend `AI_TEAM_ROOT/projects/backend`, frontend `AI_TEAM_ROOT/projects/frontend`.
 - Claude Code, Codex, Antigravity는 실제 사용 가능한 runner/model로 배정한다. 모델 이름을 다른 제공자에 강제하지 않는다. Git author 및 SSH identity를 확인하고 전역 Git 설정을 변경하지 않는다.
 - 먼저 기존 저장소 main, 열린 PR, CI, API/event 계약, DB migration, 테스트 및 배포 상태를 조사한다. 알려진 저장소: platform-common, infrastructure, auth-service, user-service, challenge-service, reward-service, notification-service, web-bff, ai-team. 최신 목록을 재조회한다. React 저장소는 별도로 확인한다.
 - 기존 완료 코드/진행 중 작업을 일괄 폐기하거나 재작성하지 않는다. 기존 계약과 데이터 보존, 점진적 migration 및 롤백 우선. 관련 없는 독립 작업은 병렬 진행한다.
