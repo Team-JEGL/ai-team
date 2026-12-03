@@ -466,7 +466,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
 
 선정 기준은 v3 Wave 1과 같다(저장소 있음, 입력 계약 고정, 사용자 결정 대기 없음). 여기에 V4.1 Phase 1 우선을 더했다. 각 Task는 소유 도메인, 의존성, AC, 테스트, 리뷰, CI, migration/rollback, 변경 파일을 PR에 기록한다(V4.1 §2).
 
-묶음 시작 전에 platform-common #5(봉투 1.1.0) 독립 리뷰를 짧은 리뷰 작업으로 처리한다. 리뷰 대기도 슬롯을 차지하기 때문이다(`docs/autonomous-operations.md`). 구현과 리뷰는 서로 다른 AI가 맡는다.
+구현과 리뷰는 서로 다른 AI가 맡는다. 진행 상태(ARCHITECTURE_GAP_ANALYSIS 9.3): platform-common #5(봉투 1.1.0)는 cezar task `135fc67b`·`2456d9f8` 독립 리뷰 후 2026-12-03 병합됐다(`a90da95`). B-1의 user-service #6은 cezar task `f4aedbfa` 독립 리뷰 후 2026-12-02 병합됐다(`99cc03a`). 두 PR 모두 GitHub 리뷰 기록이 아닌 cezar task 리뷰다.
 
 **B-1 · E1-01 user-service 타인 프로필 조회·검색·공개 범위** — 구현 Codex, 리뷰 Claude
 - 소유 도메인: User. 의존: T-C 계약(#11 user 0.2.0-draft) — **승인 충족**(PR #11 HEAD `270c46a`, Codex 태스크 `893495cb` 독립 재검토 승인, 2026-12-01 병합). platform-common `common-contracts` 1.0.0(`d59dc34`) 기준 재검증은 T-0 검증기 PASS 292 / FAIL 0, `check-e1` PASS 118 / FAIL 0이다(PR #14에서 재실행). Q-04·Q-05는 확정이다. 변경 파일: user-service `src/`, 새 Flyway 버전 파일, `contracts/`.

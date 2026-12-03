@@ -147,7 +147,7 @@ V4.1 지침 11절 원문이다. 제목 수준만 낮췄다. 기존 계약과의 
 
 근거는 다음과 같다.
 - platform-common `common-contracts` 1.0.0(main `d59dc34`)
-- 봉투 1.1.0: platform-common #5(열림, `564d2f3`), ai-team `contracts/common-platform/e1-v0.1.0/platform-common/schemas/cloudevent-envelope-1.1.0-proposed.schema.json`
+- 봉투 1.1.0: platform-common #5(2026-12-03 병합, `a90da95`), ai-team `contracts/common-platform/e1-v0.1.0/platform-common/schemas/cloudevent-envelope-1.1.0-proposed.schema.json`
 - infrastructure `config/kafka/topic-contracts.json`(#7)
 
 **CloudEvents 유지 + 매핑은 확정됐다**(Q-29, 사용자 결정 2026-12-02, DECISIONS D-V41-10). 아래 표의 매핑은 그 확정 방향이고, actorRef 위치·`source` 허용 방식·`adventure.events` 이름은 권장안이며 봉투 1.2.0 계약 리뷰에서 정한다. **기존 Topic 이름, type, 봉투 속성 이름은 바꾸지 않는다**(V4.1 §11 "기존 명칭 조사 전 변경 금지", 이 문서 원칙).
@@ -174,7 +174,7 @@ CloudEvents 1.0 확장 속성 이름은 소문자 영숫자만 허용한다. 그
 | 버전 | 상태 | `source`·`type` 허용 | V4.1 영향 |
 |---|---|---|---|
 | 1.0.0 | main | auth, user, challenge, reward, badge, notification | 변경 없음 |
-| 1.1.0 | platform-common #5 열림, CI success | + social, content | 충돌 없음. 독립 리뷰 후 병합 카드 |
+| 1.1.0 | main(platform-common #5 병합, 2026-12-03, `a90da95`). main CI success | + social, content | 충돌 없음. 독립 리뷰는 cezar task `135fc67b`·`2456d9f8`로 완료(GitHub 리뷰 기록이 아닌 cezar task 리뷰, ARCHITECTURE_GAP_ANALYSIS 9.3) |
 | 1.2.0 (제안) | 미작성 | + community, activity, schedule, asset, commerce, adventure, ai-agent 등. 또는 허용 목록 대신 패턴 `^/[a-z]+(-[a-z]+)*-service$` | Q-29 세부(1.2.0 계약 리뷰). 허용 목록을 유지하면 생산자가 늘 때마다 버전을 올려야 한다. 패턴으로 바꾸면 오타를 걸러내는 효과가 줄어든다. 권장: 계약 저장소의 서비스 목록과 대조하는 테스트를 두고 패턴으로 전환 |
 
 ### 8.3 V4.1 Topic 후보 대응
