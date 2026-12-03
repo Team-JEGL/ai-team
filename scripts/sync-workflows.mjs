@@ -1,0 +1,1 @@
+import {cli,options} from './lib/project.mjs';import {syncWorkflows} from './lib/sync.mjs';cli(()=>{const a=options(process.argv.slice(2),{'project-root':'str','dry-run':'bool'});if(!a['project-root'])throw Error('--project-root required');for(const r of syncWorkflows(a['project-root'],a['dry-run']))console.log(`[${r.status}] ${r.dest}`);});
