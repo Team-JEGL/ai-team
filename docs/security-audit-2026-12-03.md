@@ -73,7 +73,7 @@ Gitleaks 원본 리포트(JSON)는 저장소에 올리지 않았고 검사 후 �
 
 저장소에 Gitleaks 검사를 넣을 때 참고할 **예시**입니다.
 
-- PR과 `main` push에서는 그 ref의 이력을 검사합니다.
+- PR에서는 base 브랜치에 없는 커밋을, `main` push에서는 `main` 이력을 검사합니다.
 - 주간 스케줄과 수동 실행에서는 모든 브랜치·태그·`refs/pull/*`를 받아 전체를 검사합니다.
 - 브랜치 ruleset에서 이 job을 필수 체크로 지정해야 병합을 막는 효과가 있습니다.
 
@@ -127,35 +127,49 @@ jobs:
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
 
-          # Read the Gitleaks config and ignore list from the trusted branch only,
-          # so a pull request cannot weaken its own scan.
+          # Scan range: a pull request scans only the commits it adds on top of
+          # its base; schedule and manual runs scan every fetched ref; a push to
+          # main scans the history reachable from HEAD.
+          args=(git --redact=100 --no-banner --ignore-gitleaks-allow)
           trusted="HEAD"
-          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
-            trusted="origin/${BASE_REF}"
-          fi
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              trusted="origin/${BASE_REF}"
+              args+=(--log-opts="origin/${BASE_REF}..HEAD")
+              ;;
+            schedule | workflow_dispatch)
+              args+=(--log-opts="--all")
+              ;;
+          esac
+
+          # Take the config and the ignore list from the trusted branch only.
+          # Gitleaks always reads ./.gitleaksignore from the scanned folder, so
+          # the working-tree copy is removed and replaced by the trusted one.
+          # Inline "gitleaks:allow" comments are ignored (--ignore-gitleaks-allow).
           config="$RUNNER_TEMP/gitleaks.toml"
-          ignore="$RUNNER_TEMP/gitleaksignore"
           git show "${trusted}:.gitleaks.toml" > "$config" 2>/dev/null \
             || printf '[extend]\nuseDefault = true\n' > "$config"
-          git show "${trusted}:.gitleaksignore" > "$ignore" 2>/dev/null || : > "$ignore"
-
-          args=(git --redact=100 --no-banner --config "$config" --gitleaks-ignore-path "$ignore")
-          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            args+=(--log-opts="--all")
+          rm -f .gitleaksignore
+          if git show "${trusted}:.gitleaksignore" > "$RUNNER_TEMP/gitleaksignore" 2>/dev/null; then
+            cp "$RUNNER_TEMP/gitleaksignore" .gitleaksignore
           fi
-          "$RUNNER_TEMP/gitleaks" "${args[@]}" .
+
+          "$RUNNER_TEMP/gitleaks" "${args[@]}" --config "$config" .
 ```
 
 설계 메모:
 
 - **트리거**: `pull_request`만 쓰고 `pull_request_target`은 쓰지 않습니다. 외부 fork PR도 읽기 전용 토큰으로 실행되며, 이 job에는 비밀이 필요 없습니다.
 - **concurrency**: group에 `github.event_name`을 넣어, 같은 ref의 push 검사와 스케줄 전체 검사가 서로를 취소하지 않게 했습니다.
-- **설정 고정**: PR에서는 `.gitleaks.toml`과 `.gitleaksignore`를 base 브랜치에서 읽어 `--config`·`--gitleaks-ignore-path`로 넘깁니다. PR이 바꾼 allowlist는 병합된 뒤에야 적용됩니다.
-  - 대안: 두 파일과 `.github/workflows/`를 CODEOWNERS 리뷰 대상으로 지정하는 방법도 있습니다.
+- **검사 범위**: PR에서는 `--log-opts="origin/${BASE_REF}..HEAD"`로 base 브랜치에 없는 커밋(PR 커밋과 merge 커밋)만 검사합니다. `BASE_REF`는 `env`로만 넘기고, `run:` 안에서 `${{ }}` 식을 직접 쓰지 않습니다. `main` push에서는 HEAD에서 닿는 이력 전체를, 스케줄·수동 실행에서는 받은 모든 ref를 검사합니다.
+- **허용 목록 고정**: PR 검사에서는 `.gitleaks.toml`을 base 브랜치 버전으로 읽어 `--config`로 넘깁니다.
+  - Gitleaks는 `--gitleaks-ignore-path`를 주어도 검사 폴더의 `.gitleaksignore`를 추가로 읽습니다. 그래서 작업 트리의 `.gitleaksignore`를 지우고 base 브랜치 버전으로 덮어씁니다. PR에서 `.gitleaksignore`나 `.gitleaks.toml`을 바꿔도 그 PR 검사에는 반영되지 않고, 병합된 뒤의 검사부터 적용됩니다.
+  - `--ignore-gitleaks-allow`로 인라인 `gitleaks:allow` 주석을 무시합니다. 예외는 허용 목록 파일로만 관리합니다.
+  - 워크플로 파일 자체도 PR에서 바꿀 수 있습니다. 그래서 허용 목록 파일과 `.github/workflows/`를 CODEOWNERS 리뷰 대상으로 두는 것을 함께 권장합니다.
 - **다운로드**: tarball은 버전과 SHA-256을 고정하고, 일시적인 네트워크 오류에 대비해 `--retry`를 둡니다.
   - Dependabot은 `run:` 안의 URL을 갱신하지 못합니다. 버전을 올릴 때는 공식 `checksums.txt`에서 해시를 함께 바꿔야 합니다.
 - **로그**: 공개 저장소에서는 Actions 로그도 공개되므로 `--redact=100`을 유지합니다.
-- **오탐 처리**: 오탐은 변수 이름을 바꿔 피하지 말고, `.gitleaksignore`(검출 fingerprint)나 `.gitleaks.toml` allowlist에 명시한 뒤 리뷰를 받습니다.
+- **오탐 처리**: 오탐은 `.gitleaksignore`(검출 fingerprint)나 `.gitleaks.toml` allowlist에 기록하고, 그 변경을 리뷰합니다. 예외의 근거가 이력에 남습니다.
 - **역할 분담**: GitHub Secret scanning·Push protection과 함께 쓰는 보완 수단입니다. Push protection은 push 시점에 알려진 제공자의 토큰을 막고, Gitleaks는 일반 패턴과 이력 전체를 봅니다.
 
 ## 5. 검사 한계
