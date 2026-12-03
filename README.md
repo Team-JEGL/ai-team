@@ -5,4 +5,5 @@
 - [macOS 이전 방법](docs/migration-macos.md)
 - [설정](docs/setup.md)
 - [자율 운영](docs/autonomous-operations.md)
+- [공개 저장소 보안 감사 (2026-12-03)](docs/security-audit-2026-12-03.md)
 - [운영 정책](policies/global-instructions.md)
