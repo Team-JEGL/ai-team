@@ -1,0 +1,17 @@
+{
+  "ownerRef": {
+    "type": "USER",
+    "id": "01a22161-fe80-7000-8000-00000000a001"
+  },
+  "homeSpaceRef": {
+    "namespace": "community",
+    "type": "space",
+    "id": "01a22161-fe80-7000-8000-00000000f101"
+  },
+  "visibility": "RESTRICTED",
+  "audienceScopeRef": {
+    "kind": "CUSTOM",
+    "customAudienceId": "01a22161-fe80-7000-8000-00000000c501"
+  },
+  "policyVersion": 2
+}

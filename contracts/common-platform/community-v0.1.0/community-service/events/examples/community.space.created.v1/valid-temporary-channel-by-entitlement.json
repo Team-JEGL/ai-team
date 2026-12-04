@@ -1,0 +1,44 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee502",
+  "source": "/community-service",
+  "type": "community.space.created.v1",
+  "subject": "space/01a22161-fe80-7000-8000-00000000f101",
+  "time": "2026-12-04T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.created.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000f101",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee502",
+  "data": {
+    "spaceId": "01a22161-fe80-7000-8000-00000000f101",
+    "type": "CHANNEL",
+    "parentId": "01a22161-fe80-7000-8000-00000000f000",
+    "rootChannelId": "01a22161-fe80-7000-8000-00000000f101",
+    "ownerRef": {
+      "type": "USER",
+      "id": "01a22161-fe80-7000-8000-00000000a001"
+    },
+    "status": "DRAFT",
+    "policyVersion": 1,
+    "name": "임시 시장",
+    "joinPolicy": "Q08_JOIN_POLICY_B",
+    "memberLimit": null,
+    "temporary": true,
+    "scheduledStartAt": null,
+    "scheduledEndAt": "2026-12-11T00:00:00Z",
+    "openingId": "01a22161-fe80-7000-8000-00000000e602",
+    "createdBy": {
+      "principal": {
+        "type": "USER",
+        "id": "01a22161-fe80-7000-8000-00000000a001"
+      },
+      "executedBy": {
+        "type": "USER",
+        "id": "01a22161-fe80-7000-8000-00000000a001"
+      },
+      "authority": null
+    },
+    "createdAt": "2026-12-04T01:00:00Z"
+  }
+}

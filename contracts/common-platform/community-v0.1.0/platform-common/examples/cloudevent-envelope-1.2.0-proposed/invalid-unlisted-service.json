@@ -1,0 +1,13 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee401",
+  "source": "/adventure-service",
+  "type": "adventure.quest.started.v1",
+  "subject": "quest/01a22161-fe80-7000-8000-00000000d001",
+  "time": "2026-12-04T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:adventure-service:event:adventure.quest.started.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000d001",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee401",
+  "data": {}
+}

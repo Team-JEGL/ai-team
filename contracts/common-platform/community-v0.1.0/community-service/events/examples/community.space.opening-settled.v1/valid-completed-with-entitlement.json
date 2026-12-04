@@ -1,0 +1,40 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee521",
+  "source": "/community-service",
+  "type": "community.space.opening-settled.v1",
+  "subject": "space/01a22161-fe80-7000-8000-00000000f101",
+  "time": "2026-12-04T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.opening-settled.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000f101",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee521",
+  "data": {
+    "openingId": "01a22161-fe80-7000-8000-00000000e602",
+    "spaceId": "01a22161-fe80-7000-8000-00000000f101",
+    "type": "CHANNEL",
+    "method": "ENTITLEMENT_ITEM",
+    "outcome": "COMPLETED",
+    "assetOutcome": "CONFIRMED",
+    "failureCode": null,
+    "entitlementItemRef": {
+      "namespace": "asset",
+      "type": "item-instance",
+      "id": "01a22161-fe80-7000-8000-00000000e501"
+    },
+    "assetReservationId": "01a22161-fe80-7000-8000-00000000e701",
+    "requestedBy": {
+      "principal": {
+        "type": "USER",
+        "id": "01a22161-fe80-7000-8000-00000000a001"
+      },
+      "executedBy": {
+        "type": "USER",
+        "id": "01a22161-fe80-7000-8000-00000000a001"
+      },
+      "authority": null
+    },
+    "settledAt": "2026-12-04T01:00:03Z"
+  }
+}

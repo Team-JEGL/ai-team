@@ -1,0 +1,74 @@
+# OAuth2 scope · audience 카탈로그 — community 계약 초안(community-v0.1.0)용.
+# 원본: contracts/common-platform/e1-v0.1.0/auth-service/scopes.yaml(그 원본은 v0.1.0-draft). 원본 항목은 값 그대로 두고(tools/check-community.mjs 가 검사),
+# community-service 에 필요한 audience·scope 만 "# --- V41-C1 추가" 아래에 덧붙였다. e1 의 social.group:* · social.membership:read 는 superseded 예정이지만 파일 보존 원칙에 따라 그대로 둔다.
+# auth-service 가 실제 등록할 때까지는 제안이다. admin scope 의 역할 매핑은 D-B16 미확정.
+# kind: oidc = OIDC 표준 / user = 사용자 위임(Authorization Code + PKCE, web-bff가 보유) /
+#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임(역할·권한 매핑 미확정 D-B16)
+version: community-0.1.0-draft
+audiences:
+  - auth-service
+  - user-service
+  - challenge-service
+  - reward-service
+  - badge-service
+  - notification-service
+  # --- E1 추가
+  - social-service
+  - content-service
+  # --- V41-C1 추가
+  - community-service
+clients:
+  - clientId: web-bff
+    grantTypes: [authorization_code, refresh_token, client_credentials]
+    description: 기밀 클라이언트. 사용자 토큰과 자체 서비스 토큰을 모두 보유한다. 브라우저에 토큰을 노출하지 않는다.
+  - clientId: svc-auth-service
+    grantTypes: [client_credentials]
+  - clientId: svc-notification-service
+    grantTypes: [client_credentials]
+scopes:
+  - { name: openid, kind: oidc }
+  - { name: profile, kind: oidc }
+  - { name: email, kind: oidc }
+  - { name: offline_access, kind: oidc, description: Refresh Token 발급 (web-bff 전용) }
+
+  - { name: 'auth.account:read', kind: user, audience: auth-service, description: 내 계정 조회 }
+  - { name: 'auth.session:manage', kind: user, audience: auth-service, description: 내 세션 조회·폐기(세션별/전체 로그아웃) }
+  - { name: 'user.profile:read', kind: user, audience: user-service, description: 내 프로필 조회 }
+  - { name: 'user.profile:write', kind: user, audience: user-service, description: 내 프로필 수정 }
+  - { name: 'challenge.participation:read', kind: user, audience: challenge-service, description: 내 참여 조회 }
+  - { name: 'challenge.participation:write', kind: user, audience: challenge-service, description: 참여·직접 완료 }
+  - { name: 'reward:read', kind: user, audience: reward-service, description: 내 XP·레벨·재화·원장 조회 }
+  - { name: 'badge.award:read', kind: user, audience: badge-service, description: 배지 획득 이력 조회 }
+  - { name: 'notification:read', kind: user, audience: notification-service, description: 내 알림 조회·SSE 구독 }
+  - { name: 'notification:write', kind: user, audience: notification-service, description: 내 알림 읽음 처리 }
+
+  - { name: 'auth.account:register', kind: service, audience: auth-service, clients: [web-bff], description: 비로그인 사용자의 가입·이메일 인증 요청을 BFF가 대행 }
+  - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
+  - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
+  - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
+
+  - { name: 'challenge:manage', kind: admin, audience: challenge-service, description: 챌린지 생성·수정. 역할 매핑 미확정(D-B16) }
+  - { name: 'badge:manage', kind: admin, audience: badge-service, description: 배지 생성·수정·지급·회수. 역할 매핑 미확정(D-B16) }
+
+  # --- E1 추가 (user-service 확장)
+  - { name: 'user.profile.public:read', kind: user, audience: user-service, description: 다른 사용자 프로필 조회·검색(Q-04 공개 범위 적용, 로그인 사용자 전용) }
+  - { name: 'user.privacy:read', kind: user, audience: user-service, description: 내 프로필 공개 범위 설정 조회 }
+  - { name: 'user.privacy:write', kind: user, audience: user-service, description: 내 프로필 공개 범위 설정 변경 }
+  # --- E1 추가 (social-service)
+  - { name: 'social.relationship:read', kind: user, audience: social-service, description: 내 팔로우·팔로워·요청·차단·뮤트 조회 }
+  - { name: 'social.relationship:write', kind: user, audience: social-service, description: 팔로우·언팔로우·요청 처리·차단·뮤트 }
+  - { name: 'social.group:read', kind: user, audience: social-service, description: 그룹·멤버·가입 요청·받은 초대 조회 }
+  - { name: 'social.group:write', kind: user, audience: social-service, description: 그룹 생성·수정, 가입 신청, 초대 발송·수락·거절, 멤버·역할 관리 }
+  - { name: 'social.membership:read', kind: service, audience: social-service, clients: [], description: 서비스 간 그룹 멤버십·역할 조회(challenge·schedule·deliberation). 소비 서비스 클라이언트 등록은 각 Phase에서 }
+  # --- E1 추가 (content-service)
+  - { name: 'content.catalog:read', kind: user, audience: content-service, description: 콘텐츠·카테고리·태그 조회·검색 }
+  - { name: 'content.catalog:write', kind: user, audience: content-service, description: 콘텐츠 등록·수정. 등록 권한 범위 미확정(Q-09) }
+  - { name: 'content.review:manage', kind: admin, audience: content-service, description: 콘텐츠 검수 결정. 검수 정책 Q-09, 역할 매핑 D-B16 미확정 }
+  - { name: 'content.category:manage', kind: admin, audience: content-service, description: 카테고리 추가·수정(데이터로 확장). 역할 매핑 D-B16 미확정 }
+  # --- V41-C1 추가 (community-service)
+  - { name: 'community.space:read', kind: user, audience: community-service, description: '내 공간·멤버십·역할·정책·받은 초대·개설 요청 조회. 공간별 접근 검증(멤버십·행동별 권한)은 서비스가 따로 한다' }
+  - { name: 'community.space:write', kind: user, audience: community-service, description: '공간 개설 요청·수정·상태 변경, 가입 신청, 초대 발송·수락·거절, 멤버·역할·정책 관리. 실제 허용은 SpaceRole 권한(Q-08)' }
+  - { name: 'community.membership:read', kind: service, audience: community-service, clients: [], description: '서비스 간 멤버십·역할 조회(social.membership:read 대체). 소비 서비스 클라이언트 등록은 각 Phase에서' }
+  - { name: 'community.opening:system', kind: service, audience: community-service, clients: [], description: '승인된 AI 이벤트의 공간 개설 요청(AI_EVENT). 승인 범위 C1-P06 미확정이라 허용 클라이언트 없음(feature flag community.opening.ai-event 기본 OFF)' }
+  - { name: 'community.access:check', kind: service, audience: community-service, clients: [], description: '데이터 소유 서비스의 공간 접근 판정 조회(V4.1 §5 접근 검증). 소비 서비스 클라이언트 등록은 각 Phase에서' }
+  - { name: 'community.space:admin', kind: admin, audience: community-service, description: '플랫폼 관리자의 공간 운영 조치(정지·종료 등). 채널 역할과 분리되며 비공개 공간 데이터 열람 권한이 아니다. 역할 매핑 D-B16 미확정' }
