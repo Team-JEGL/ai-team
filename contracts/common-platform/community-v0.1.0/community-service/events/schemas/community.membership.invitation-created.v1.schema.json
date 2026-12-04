@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.membership.invitation-created.v1",
+  "title": "community.membership.invitation-created.v1 — 공간 초대 발송",
+  "description": "공간 명의로 초대를 보냈다(초대 ≠ 추천서). CREW·TEAM이면 issuedBy.principal은 이 공간(GROUP)이며 authority가 필수다. CHANNEL은 PrincipalRef에 대응 유형이 없어 principal이 요청 사용자(USER)이고 authority에 채널 역할을 기록한다. 수락 시 member-joined.v1(joinedVia INVITATION)이 나간다. 만료 기간은 E1-D04(미확정, 확정 전 null).",
+  "x-topic": "community.membership.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "notification-service (계획)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-pending-decision": [
+    "Q-08",
+    "E1-D04"
+  ],
+  "x-supersedes": [
+    "social.group.invitation-created.v1"
+  ],
+  "x-envelope-note": "cloudevent-envelope 1.2.0은 platform-common 변경 요청(PLATFORM_COMMON_CHANGES.md 2장). 1.1.0은 source /community-service를 거부한다",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.2.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.membership.invitation-created.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.membership.invitation-created.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "spaceId",
+        "spaceType",
+        "invitationId",
+        "inviteeId",
+        "issuedBy",
+        "expiresAt",
+        "createdAt"
+      ],
+      "properties": {
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceType": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "invitationId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "inviteeId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "issuedBy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/actorContext"
+            },
+            {
+              "type": "object",
+              "required": [
+                "authority"
+              ],
+              "properties": {
+                "authority": {
+                  "type": "object"
+                }
+              }
+            }
+          ]
+        },
+        "expiresAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "spaceType": {
+                "enum": [
+                  "CREW",
+                  "TEAM"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "issuedBy": {
+                "properties": {
+                  "principal": {
+                    "properties": {
+                      "type": {
+                        "const": "GROUP"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "spaceType": {
+                "const": "CHANNEL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "issuedBy": {
+                "properties": {
+                  "principal": {
+                    "properties": {
+                      "type": {
+                        "const": "USER"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "roleKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+      "description": "값 목록 미확정(Q-08). 결정 후 enum으로 좁힌다",
+      "x-pending-decision": [
+        "Q-08"
+      ]
+    },
+    "actorContext": {
+      "type": "object",
+      "description": "행위의 명의(principal)와 실제 실행자(executedBy, USER 또는 SYSTEM). principal이 GROUP(= CREW/TEAM 공간)이면 authority(실행 시점 공간 역할) 필수. principal이 USER이면 executedBy와 같은 사용자(생산자 검증). actorKind는 Q-29 세부(봉투 1.2.0 리뷰) 후 선택 필드로 추가",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "spaceId",
+                "role"
+              ],
+              "properties": {
+                "spaceId": {
+                  "$ref": "#/$defs/uuidV7"
+                },
+                "role": {
+                  "$ref": "#/$defs/roleKey"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "principal": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "authority"
+        ],
+        "properties": {
+          "authority": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

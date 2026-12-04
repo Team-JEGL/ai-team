@@ -1,0 +1,15 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee401",
+  "source": "/social-service",
+  "type": "social.relationship.follow-created.v1",
+  "subject": "relationship/01a22161-fe80-7000-8000-00000000b001",
+  "time": "2026-12-04T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:social-service:event:social.relationship.follow-created.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000b001",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee401",
+  "data": {
+    "relationshipId": "01a22161-fe80-7000-8000-00000000b001"
+  }
+}

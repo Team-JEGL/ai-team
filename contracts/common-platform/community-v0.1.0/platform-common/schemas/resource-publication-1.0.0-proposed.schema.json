@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:platform-common:schema:resource-publication:1.0.0",
+  "title": "ResourcePublication 1.0.0 PROPOSED — 공개 가능한 리소스 공통 계약 (V4.1 §5)",
+  "x-status": "proposed — platform-common 변경 요청(community-v0.1.0/PLATFORM_COMMON_CHANGES.md 1장). 배포본 아님",
+  "x-decision": [
+    "Q-30"
+  ],
+  "x-pending-decision": [
+    "C1-P04"
+  ],
+  "description": "공개 가능한 리소스가 공통으로 가지는 공개 속성 묶음. visibility는 공개 방식(PUBLIC=지정 범위 내 공개, 전역 공개가 아님 / PRIVATE=SELF / RESTRICTED=추가 대상 제한), audienceScopeRef는 대상 범위, homeSpaceRef는 원본 공간(공개 상한)이다. 실제 노출 대상은 homeSpace 상한 ∩ audience ∩ 접근 검증(인증·차단·현재 멤버십·행동별 권한)이다. 상한 확대 금지와 homeSpace 하위 여부는 스키마로 표현할 수 없어 데이터 소유 서비스의 계약 테스트로 검증한다(community-v0.1.0/CONTRACT_TESTS.md). Q-04 값(PUBLIC·FOLLOWERS·PRIVATE)을 쓰는 기존 계약(user)은 enum을 바꾸지 않고 매핑으로 이 구조를 만든다(D-V41-09). 기본 공개값은 정하지 않는다(C1-P04).",
+  "type": "object",
+  "required": [
+    "ownerRef",
+    "visibility",
+    "audienceScopeRef",
+    "policyVersion"
+  ],
+  "properties": {
+    "ownerRef": {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0",
+      "description": "소유 주체. GROUP이면 id는 CREW/TEAM 공간 ID다(D-V41-07, PrincipalRef 1.0.0 유지)"
+    },
+    "homeSpaceRef": {
+      "description": "원본 공간(공개 상한). null 또는 생략 = 공간 없는 개인·전역 데이터(예: 기존 user 프로필). 채널 생성 데이터는 그 채널, 하위 공간 생성 데이터는 그 공간이다(V4.1 §5)",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/spaceRef"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "visibility": {
+      "$ref": "#/$defs/visibility"
+    },
+    "audienceScopeRef": {
+      "$ref": "#/$defs/audienceScopeRef"
+    },
+    "policyVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "이 공개 값을 판정할 때 적용한 공개 정책 버전(homeSpace의 SpacePolicy.policyVersion 또는 데이터 소유 서비스의 정책 버전). 정책이 바뀌면 재판정 대상을 찾는 데 쓴다"
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "visibility": {
+            "const": "PRIVATE"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "audienceScopeRef": {
+            "properties": {
+              "kind": {
+                "const": "SELF"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "audienceScopeRef": {
+            "properties": {
+              "kind": {
+                "const": "SELF"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "visibility": {
+            "const": "PRIVATE"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "visibility": {
+            "const": "PUBLIC"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "audienceScopeRef": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "GLOBAL",
+                  "CHANNEL",
+                  "CREW",
+                  "TEAM"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "visibility": {
+            "const": "RESTRICTED"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "audienceScopeRef": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "FOLLOWERS",
+                  "CUSTOM"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "visibility": {
+      "description": "V4.1 §5 공개 방식. Q-04 값과의 대응: PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF) (D-V41-09)",
+      "enum": [
+        "PUBLIC",
+        "PRIVATE",
+        "RESTRICTED"
+      ]
+    },
+    "spaceRef": {
+      "description": "community 공간 참조. ResourceRef 1.0.0의 부분집합이다. type=space는 모든 공간, type=group은 CREW/TEAM 공간의 별칭이다(D-V41-07). group 별칭은 namespace community·social을 모두 받는다(#11 social 그룹 계약의 ID 의미 보존)",
+      "allOf": [
+        {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:resource-ref:1.0.0"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/uuidV7"
+            }
+          },
+          "anyOf": [
+            {
+              "properties": {
+                "namespace": {
+                  "const": "community"
+                },
+                "type": {
+                  "enum": [
+                    "space",
+                    "group"
+                  ]
+                }
+              }
+            },
+            {
+              "properties": {
+                "namespace": {
+                  "const": "social"
+                },
+                "type": {
+                  "const": "group"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "audienceScopeRef": {
+      "type": "object",
+      "description": "대상 범위. GLOBAL·CHANNEL·CREW·TEAM·SELF는 공간 축, FOLLOWERS·CUSTOM은 추가 대상 제한이며 homeSpace 상한과 교집합으로 적용한다(V4.1 §5). CHANNEL·CREW·TEAM은 spaceRef가, CUSTOM은 customAudienceId가 필수다",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "GLOBAL",
+            "CHANNEL",
+            "CREW",
+            "TEAM",
+            "SELF",
+            "FOLLOWERS",
+            "CUSTOM"
+          ]
+        },
+        "spaceRef": {
+          "$ref": "#/$defs/spaceRef"
+        },
+        "customAudienceId": {
+          "$ref": "#/$defs/uuidV7",
+          "description": "CUSTOM 대상 목록 ID. 목록의 소유·구성 계약은 이 버전에서 정하지 않는다(C1-P04)"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "CHANNEL",
+                  "CREW",
+                  "TEAM"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "spaceRef"
+            ],
+            "not": {
+              "required": [
+                "customAudienceId"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "CUSTOM"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "customAudienceId"
+            ],
+            "not": {
+              "required": [
+                "spaceRef"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "GLOBAL",
+                  "SELF",
+                  "FOLLOWERS"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "spaceRef"
+                  ]
+                },
+                {
+                  "required": [
+                    "customAudienceId"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

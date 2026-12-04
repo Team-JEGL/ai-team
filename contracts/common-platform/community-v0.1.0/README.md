@@ -1,0 +1,87 @@
+# Community/Privacy 계약 초안 community-v0.1.0 (ROADMAP 7.3 B-3, V41-C1)
+
+작성 2026-12-04 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
+요구: `docs/common-platfom/ROADMAP.md` 7.3 B-3, `PLATFORM_REQUIREMENTS.md` V4.1 §5, `ARCHITECTURE_GAP_ANALYSIS.md` C-02·C-06a·G41-04·G41-17, `MIGRATION_PLAN.md` 5장 G1.
+확정 결정: Q-27(Group은 Community로 시작, D-V41-07), Q-30(공개 모델은 Q-04 값 유지 + 매핑, D-V41-09), Q-29(CloudEvents 유지, D-V41-10).
+
+계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다(community-service 저장소 생성은 Q-32). platform-common은 고치지 않았고 변경 요청 문서만 냈다.
+`community-service/` 폴더는 저장소가 생기면 그 저장소의 `contracts/`로 옮긴다(D-V3-11).
+
+## 입력 (고정)
+
+| 입력 | 버전 |
+|---|---|
+| 계약 형식·검증기 | `contracts/common-platform/v0.1.0-draft/` (T-0). 이 폴더는 수정하지 않았다 |
+| 공통 참조 모델·봉투·Problem | platform-common `common-contracts` 1.0.0 스키마 5종 + 봉투 1.1.0 = platform-common main `a90da95`(PR #5 병합) |
+| 대체 대상(superseded) | `contracts/common-platform/e1-v0.1.0/social-service/`의 그룹 부분(ai-team #11). 이 폴더는 수정하지 않았다 |
+| 공개 모델 기준 | `e1-v0.1.0/user-service`의 `Visibility`(Q-04: PUBLIC·FOLLOWERS·PRIVATE) |
+
+## 구성
+
+| 경로 | 내용 |
+|---|---|
+| `community-service/openapi/community-service.openapi.yaml` | 0.1.0-draft. 공간 개설(개설권 흐름)·조회·수정·상태 전이, 정책, 역할, 구성원, 가입 신청, 초대, 외부 연동 조회, 서비스 간 멤버십 조회·접근 판정, 플랫폼 관리자 조치. 경로 21개, operation 27개 |
+| `community-service/events/` | 이벤트 8종(`community.space.events` 3, `community.membership.events` 4, `community.policy.events` 1)과 예시 47건(valid 19, invalid 28) |
+| `platform-common/schemas/` | T-A 1.0.0 스키마 5종·봉투 1.1.0 사본(원본과 일치 검사), **제안** 2종: 공통 공개 계약 `resource-publication` 1.0.0, 봉투 1.2.0 |
+| `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
+| `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함) |
+| `auth-service/scopes.yaml` | e1 scope 카탈로그 그대로 + community audience·scope 6개(제안) |
+| `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~I) |
+| [TRACEABILITY](TRACEABILITY.md) | V4.1 §5 항목별 대응표, #11 그룹 계약 100% 대응표 (AC 2·3) |
+| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상, 재처리 안전) (AC 2) |
+| [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 공통 공개 계약과 Q-04 매핑(C-06a), 봉투 1.2.0 변경 요청 (AC 4) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08, Q-14 등), 기술 선택 (AC 5) |
+| [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22 (AC 6) |
+| [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 (AC 1) |
+
+## 이벤트 type과 Topic
+
+T-0 검증기 규칙(type은 Topic 접두어로 시작)에 맞췄다. Topic 이름은 EVENT_CONTRACT_PLAN 8.3 후보를 그대로 쓴다. 파티션 키는 모두 `spaceId`다(개설 요청도 공간 ID를 미리 정한다).
+
+| Topic | 이벤트 | 대체하는 #11 이벤트 |
+|---|---|---|
+| `community.space.events` | `community.space.created.v1`, `community.space.status-changed.v1`, `community.space.opening-settled.v1` | `social.group.created.v1` |
+| `community.membership.events` | `community.membership.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` | `social.group.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` |
+| `community.policy.events` | `community.policy.updated.v1` | — (신규) |
+
+Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*` 추가와 `social.group.events` superseded 표시는 이 계약 승인 후 infrastructure 별도 PR이다(MIGRATION_PLAN 5장 G2). `EVENT_CONTRACT_PLAN.md` 표 갱신도 승인 후 문서 PR로 한다.
+
+## 오류 코드 (신규)
+
+| code | 상태 | 뜻 |
+|---|---|---|
+| `COMMUNITY_SPACE_NOT_FOUND`, `COMMUNITY_MEMBERSHIP_NOT_FOUND`, `COMMUNITY_OPENING_NOT_FOUND`, `COMMUNITY_INVITATION_NOT_FOUND`, `COMMUNITY_JOIN_REQUEST_NOT_FOUND` | 404 | 없음 또는 접근 불가(존재 숨김) |
+| `COMMUNITY_PERMISSION_DENIED` | 403 | 대상은 보이지만 행동 권한(Permission) 없음 |
+| `COMMUNITY_SPACE_FULL`, `COMMUNITY_ALREADY_MEMBER`, `COMMUNITY_JOIN_NOT_ALLOWED`, `COMMUNITY_LAST_MANAGER`, `COMMUNITY_INVITATION_NOT_PENDING` | 409 | #11 그룹 오류 대체(TRACEABILITY 2.4) |
+| `COMMUNITY_SPACE_STATUS_CONFLICT` | 409 | 허용되지 않은 상태 전이, 종료 공간 쓰기 |
+| `COMMUNITY_PARENT_NOT_ALLOWED`, `COMMUNITY_PARENT_MEMBERSHIP_REQUIRED` | 409 | 계층·상위 가입 규칙(C1-P01 확정 전 동작) |
+| `COMMUNITY_OPENING_METHOD_NOT_ALLOWED` | 409 | 허용되지 않은 개설 경로(C1-P05·C1-P06) |
+| `COMMUNITY_ENTITLEMENT_IN_USE` | 409 | 같은 개설권 아이템을 쓰는 다른 진행 중 요청 |
+
+## Feature flag (기본 OFF)
+
+| flag | 대상 | 해제 조건 |
+|---|---|---|
+| `community.opening.ai-event` | AI_EVENT 개설 경로 | C1-P06 결정 |
+| `community.external-binding` | 외부 연동(Discord) 등록·동기화 | C1-P03 결정, Discord API·권한 계약 검토 |
+
+## 이식 시 주의
+
+- 이벤트 스키마는 봉투·PrincipalRef·ResourceRef를 `$id`(URN)로 참조한다. 봉투는 `…:cloudevent-envelope:1.2.0`(platform-common 릴리스 전까지 제안 사본)이다.
+- OpenAPI는 자체 완결이다. 공통 컴포넌트는 `common-components.yaml` 복사본, PrincipalRef·ResourceRef는 `x-schema-id`가 붙은 T-A 사본, SpaceRef·PublicationVisibility·AudienceKind는 `x-proposed-schema-ref`가 붙은 제안 사본이다(드리프트는 검증기·보조 검사가 FAIL로 잡는다).
+- 예시의 `Q08_*`·`C1P0n_*` 값은 미결 정책 자리의 픽스처다. 정책 값이 아니다.
+- e1 `scopes.yaml`의 일부 설명은 YAML flow 매핑 안의 쉼표 때문에 잘려 파싱된다(예: `social.group:write`). 이 폴더는 e1 항목을 값 그대로 보존해야 해서 고치지 않았다. community scope는 설명을 따옴표로 감쌌다(check-community E가 확인).
+
+## 마이그레이션·롤백
+
+데이터·스키마 마이그레이션 없음. 계약 문서 추가만 있다(기존 계약 폴더 무변경). 되돌리기는 이 폴더 삭제 커밋으로 충분하다. #11 그룹 계약은 발행·구현 이력이 없어 소비자 이전이 없다(MIGRATION_PLAN 5장).
+
+## 검증
+
+```
+cd contracts/common-platform/community-v0.1.0
+node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml-dist-path>
+node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <common-contracts 스키마 폴더> --yaml <yaml-dist-path>
+```
+
+결과는 [VERIFICATION.md](VERIFICATION.md).
