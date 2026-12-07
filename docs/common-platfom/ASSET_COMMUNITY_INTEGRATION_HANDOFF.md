@@ -11,9 +11,9 @@
 
 | 검사 | 확보한 근거 | 추가 증적이 필요한 경계 |
 |---|---|---|
-| Asset 생산자 검사 `check-reservation-event.py` | 6/6 통과. 정상·반례, 전이 및 UUID v7, 토픽·Kafka 키, 재전달 ID 변경 반례, 고정된 platform-common 커밋 `00acb0329a3ebe0de375d39c2b87ab29e7a492d2`의 봉투 1.3.0 호환성 | 실제 브로커 전달·릴레이 재시작·산출물 배포 및 서비스 소비 버전 |
-| Community `check-opening-matrix.py` | 37/37 통과. O1~O14와 조회 12,096개·정산 이벤트 데이터 1,512개 조합 대조. 정산 이벤트에서 근거 없는 `NOT_RESERVED`, 조회 부재·타임아웃을 근거로 한 `NOT_RESERVED`, `UNKNOWN` 거부 | HTTP 응답 유실 시 전이·호출 억제, 실제 이벤트 건수 |
-| Asset T-0 `validate-contracts.mjs` | 68/68 통과. OpenAPI 예시 34개를 포함해 HTTP 응답·이벤트 스키마·라우팅을 검사하고 고정 커밋의 봉투 1.3.0을 사용했다. | 결과 영속성, 경합, 원장과 Outbox·감사 트랜잭션 |
+| [Asset 생산자 검사 재현 절차](../../contracts/common-platform/asset-opening-v0.1.0/asset-service/events/README.md#로컬-검증) | 6/6 통과. 정상·반례, 전이 및 UUID v7, 토픽·Kafka 키, 재전달 ID 변경 반례, 고정된 platform-common 커밋 `00acb0329a3ebe0de375d39c2b87ab29e7a492d2`의 봉투 1.3.0 호환성 | 실제 브로커 전달·릴레이 재시작·산출물 배포 및 서비스 소비 버전 |
+| [Community 상태 행렬 검사 결과](../../contracts/common-platform/community-v0.1.0/VERIFICATION.md#8-상태결과-조합-전수-검증-2026-12-07) | 37/37 통과. O1~O14와 조회 12,096개·정산 이벤트 데이터 1,512개 조합 대조. 정산 이벤트에서 근거 없는 `NOT_RESERVED`, 조회 부재·타임아웃을 근거로 한 `NOT_RESERVED`, `UNKNOWN` 거부 | HTTP 응답 유실 시 전이·호출 억제, 실제 이벤트 건수 |
+| [Asset T-0 실행 절차](../../contracts/common-platform/README.md) · [T-0 검증 결과 #35](https://github.com/Team-JEGL/ai-team/pull/35) | 68/68 통과. OpenAPI 예시 34개를 포함해 HTTP 응답·이벤트 스키마·라우팅을 검사하고 고정 커밋의 봉투 1.3.0을 사용했다. | 결과 영속성, 경합, 원장과 Outbox·감사 트랜잭션 |
 
 ## 승인 후 검증 순서와 수용 기준
 
@@ -21,16 +21,21 @@ CT-27 → CT-29 → CT-28 순서로 수행한다. 결함 주입 사례마다 독
 
 | 시나리오 | 담당·검증 경계 | 수용 기준 |
 |---|---|---|
-| CT-27 예약 응답 유실 | Community 스텁과 양 서비스 통합. Asset 예약 처리 직후 HTTP 201 유실 | O4 `REQUESTED/UNKNOWN`, `assetReservationId`·`notReservedBasis`·`settledAt` null, 미확인 중 정산 이벤트 0건. 같은 Community 키는 같은 `openingId`, 같은 아이템의 다른 키는 409 `COMMUNITY_ENTITLEMENT_IN_USE`. 최초 `openingId`로 Asset 예약 재시도 시 기존 201 및 예약 ID 재현. |
+| CT-27 예약 처리 후 응답 유실 | Community 스텁과 양 서비스 통합. Asset 예약 처리 직후 HTTP 201 유실 | O4 `REQUESTED/UNKNOWN`, `assetReservationId`·`notReservedBasis`·`settledAt` null, 미확인 중 정산 이벤트 0건. 같은 Community 키는 같은 `openingId`, 같은 아이템의 다른 키는 409 `COMMUNITY_ENTITLEMENT_IN_USE`. 최초 `openingId`로 Asset 예약 재시도 시 기존 201 및 예약 ID 재현. |
+| CT-27 예약 처리 전 타임아웃 | Community 스텁과 양 서비스 통합. 최초 요청이 Asset에서 처리되기 전에 끊고 예약과 커밋된 예약 명령 결과가 남지 않았음을 확인한다. | 응답 미확인 동안 처리 후 유실과 동일한 O4·키 동작·정산 이벤트 0건을 확인한다. 최초 요청을 전달하지 않은 상태에서 같은 `openingId`·키·입력으로 재시도한다. 예약 가능한 아이템으로 최초 201과 예약 ID가 생기는지, 동일 요청을 다시 보내면 그 결과가 재현되고 추가 예약이 생기지 않는지 확인한다. |
 | CT-29(a)~(c) 최종 확인 전 | Community 스텁과 통합. O8에 조회 부재, 타임아웃, 차단 보장 없는 `RESERVATION_ABSENT`를 각각 주입 | O8 `RELEASING/UNKNOWN`과 예약 ID·근거·정산 시각 null 유지, `NOT_RESERVED` 기록·정산 이벤트 0건. 재시도 상한 후에도 비종결 운영 확인 대상으로 유지. (c) 뒤 늦은 예약이 성립하면 동일 해제 명령으로 기존 예약을 찾아 한 번만 해제하고 O13. 같은 해제 재호출은 동일 예약 ID의 결과를 재현한다. |
 | CT-29(d) 명시적 fence | Community 스텁과 통합. Asset의 영속 차단 HTTP 확인 | O12 `FAILED/NOT_RESERVED/RESERVATION_FENCED`, `settledAt` 기록, Community 논리 정산 이벤트 1건, Asset 이벤트 0건. O8에서 늦은 예약의 거부만으로는 종결하지 않는다. |
 | CT-28 늦은 예약 및 reserve↔fence 경합 | Asset CI에서 같은 영속 `openingId`에 대한 양쪽 승자 순서를 강제. 통합에서 O12/O13 종결 뒤 구 요청 재전달 | fence 승리 시 늦은 예약 확정 거부. 예약 승리 시 기존 예약 ID·상태 반환, 해당 ID로 해제하고 확인 전 O8 유지. O12/O13 이후 구 키의 재예약·소모·원장 변경 0건, 기존 종결과 최초 논리 정산 이벤트 1건 유지. 새 키는 일반 검증 후 진행한다. |
-| 확정 응답 유실 중 해제 금지 | Community 호출 이력·상태, Asset 확정 재현·원장. O5에서 확정 응답 유실 뒤 취소 주입 | O5 `RESERVED`와 예약 ID 유지. 확인 전 O7 전이·해제 호출·정산 이벤트 각각 0건. 같은 키로 확정 재시도. 성공 확인 시 O6 및 1회 소모, 확정 거부 확인 시 O7 경로. |
+| 확정 응답 유실 중 해제 금지 | Community 호출 이력·상태, Asset 확정 재현·원장. O5에서 확정 응답 유실 뒤 취소 주입 | O5 `RESERVED`와 예약 ID 유지. 확인 전 O7 전이·해제 호출·정산 이벤트 각각 0건. 같은 키로 확정 재시도. 200 `CONFIRMED` 확인 시 같은 예약 ID로 O6 `ASSET_CONFIRMED/CONFIRMED` 전이와 원장 소모 1회를 확인한다. 앞서 들어온 취소로 O7 전이·해제 호출·자동 보상·`FAILED/CANCELLED` 정산이 발생하지 않는지 확인한다. 활성화가 완료되면 O10과 논리 정산 이벤트 1건을 확인한다. 운영상 포기는 별도 O9 보상 사례에서 검증한다. 확정 거부 확인 시 O7 경로를 검증한다. |
 | 보상 승인 대기 | Asset 승인·감사, Community O9·HTTP 확인 | 확정 후 운영상 포기한 O9에서 시작. 202 `APPROVAL_PENDING` 또는 응답 유실 중 O9 `COMPENSATING/CONFIRMED`, 기존 예약 ID, `settledAt` null 유지. 동일 키·입력은 기존 승인 건을 확인한다. 승인 대기 재시도에서 추가 승인 건·효과·성공 감사·이벤트 0건이며, 확정된 승인 결정 재조회에서 추가 결정 감사 0건. HTTP 보상 성공 확인 뒤 O14 및 논리 정산 이벤트 1건. |
 | 커밋·롤백과 Outbox·감사 | Asset CI에서 커밋 전 실패와 커밋 후 응답 유실을 분리 주입. Community 통합에서 종결 근거 확인 | 예약 상태 변경과 발행 의도를 함께 기록한다. 보상 커밋에서 원거래를 보존하고 원장 보상 효과·성공 감사·멱등 결과·Outbox를 함께 확정한다. 커밋 전 실패 시 네 항목의 성공 기록 0건. 별도 승인 결정 감사는 실제 승인자를, 효과 감사는 실행 주체를 기록한다. |
 | 재시도·재전달 ID 불변 | Asset HTTP·Outbox 릴레이·Kafka 및 Community 종결 관측. 커밋 후 응답 유실, 발행 확인 유실·릴레이 재시작 주입 | 동일 호출 서비스·행위·키·입력은 최초 확정 결과와 도메인 ID를 재현하며 효과·성공 감사·Outbox 추가 0건. 같은 Outbox 레코드의 모든 전달은 최초 CloudEvent `id` 및 Kafka 키 유지. 같은 예약의 다른 전이는 별도 이벤트 ID를 쓴다. Kafka 전달 횟수와 논리 이벤트 건수를 따로 기록한다. |
 
-D-V41-14에 따라 예약 ID 없는 fence는 HTTP `RESERVATION_FENCED`와 Community O12로 표현한다. Community 종결의 동기 근거는 Asset HTTP 결과다. 승인 결정과 실제 효과는 `reservationId`를 업무 기준으로 삼고 접근 제한된 Asset 내부 감사의 불투명한 승인 ID로 연결한다. 연결 정보는 내부 메타데이터에 두고 HTTP·Kafka·공통 감사 스키마는 그대로 사용한다.
+CT-27의 두 변형은 [Community CT-27](../../contracts/common-platform/community-v0.1.0/CONTRACT_TESTS.md#1-계약-테스트)의 미확인 상태와 [Asset HTTP 멱등 규칙](../../contracts/common-platform/asset-opening-v0.1.0/README.md#http-명령과-결과)의 최초 커밋 결과 재현을 함께 검증한다. 최초 요청 자체가 뒤늦게 도착하는 경우는 CT-28에서 다룬다.
+
+확정 성공 뒤 상태·효과의 검증 기준은 [Community 상태 흐름](../../contracts/common-platform/community-v0.1.0/OPENING_FLOW.md#1-상태-흐름)과 [Asset 확정·해제 계약](../../contracts/common-platform/asset-opening-v0.1.0/README.md#http-명령과-결과)에 따른다. **미결**은 미확인 중 들어온 취소 요청 자체의 응답·보관·후속 통지다. 이를 수용 기준으로 추가하려면 Community 계약에서 취소 접수 여부와 확정 성공 확인 뒤 앞선 요청을 어떻게 처리하고 요청자에게 알릴지 결정해야 한다.
+
+[D-V41-14](DECISIONS.md#v41-결정-2026-12-01)에 따라 예약 ID 없는 fence는 HTTP `RESERVATION_FENCED`와 Community O12로 표현한다. Community 종결의 동기 근거는 Asset HTTP 결과다. 승인 결정과 실제 효과는 `reservationId`를 업무 기준으로 삼고 접근 제한된 Asset 내부 감사의 불투명한 승인 ID로 연결한다. 연결 정보는 내부 메타데이터에 두고 HTTP·Kafka·공통 감사 스키마는 그대로 사용한다.
 
 ## 서비스 검증 착수 조건
 
