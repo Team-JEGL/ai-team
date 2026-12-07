@@ -1,0 +1,7 @@
+{
+  "name": "common-platform-contract-ci",
+  "private": true,
+  "dependencies": {
+    "yaml": "2.8.4"
+  }
+}
