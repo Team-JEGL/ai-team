@@ -36,7 +36,7 @@ def load_json(path):
 
 def load_pinned(repo, path):
     return json.loads(subprocess.check_output(
-        ['git', '-C', repo, 'show', f'{PIN}:{path}'], timeout=15,
+        ['git', '--no-replace-objects', '-C', repo, 'show', f'{PIN}:{path}'], timeout=15,
     ))
 
 
