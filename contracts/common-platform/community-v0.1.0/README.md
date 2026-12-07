@@ -1,6 +1,6 @@
 # Community/Privacy 계약 초안 community-v0.1.0 (ROADMAP 7.3 B-3, V41-C1)
 
-작성 2026-12-04 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
+작성 2026-12-04 · 재검증 2026-12-07 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
 요구: `docs/common-platfom/ROADMAP.md` 7.3 B-3, `PLATFORM_REQUIREMENTS.md` V4.1 §5, `ARCHITECTURE_GAP_ANALYSIS.md` C-02·C-06a·G41-04·G41-17, `MIGRATION_PLAN.md` 5장 G1.
 확정 결정: Q-27(Group은 Community로 시작, D-V41-07), Q-30(공개 모델은 Q-04 값 유지 + 매핑, D-V41-09), Q-29(CloudEvents 유지, D-V41-10).
 
@@ -80,8 +80,8 @@ Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*
 
 ```
 cd contracts/common-platform/community-v0.1.0
-node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml-dist-path>
-node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <common-contracts 스키마 폴더> --yaml <yaml-dist-path>
+node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml/dist/index.js>
+node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <common-contracts 스키마 폴더> --yaml <yaml/dist/index.js>
 ```
 
 결과는 [VERIFICATION.md](VERIFICATION.md).

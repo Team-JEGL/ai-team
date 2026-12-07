@@ -1,8 +1,10 @@
-# 검증 결과 (2026-12-04)
+# 검증 결과 (최초 2026-12-04, 재검증 2026-12-07)
+
+**재검증(2026-12-07).** 취소된 작업 브랜치의 보존 커밋 `0989c16`(부모 = ai-team main `53d9ecd`)을 새 작업 브랜치로 그대로 가져와 다시 실행했다. 그 사이 ai-team main과 platform-common main(`a90da95`, 2026-12-07 GitHub API로 확인)은 바뀌지 않았다. 결과: T-0 PASS 236 / FAIL 0, 보조 검사 PASS 191 / FAIL 0(F 묶음 2개 추가, 3장 "보조 검사 보강"), `npm test` 31/31.
 
 ## 실행 환경과 입력
 
-- Node.js v26.14.0. YAML 파서는 cezar 패키지에 들어 있는 `yaml`(eemeli/yaml, T-0·e1과 같은 것). 새로 설치한 도구 없음.
+- Node.js v26.14.0. YAML 파서는 cezar 패키지에 들어 있는 `yaml`(eemeli/yaml, T-0·e1과 같은 것). `--yaml`에는 디렉터리가 아니라 `…/node_modules/yaml/dist/index.js` 파일 경로를 넘긴다(디렉터리를 넘기면 ESM import 오류). 새로 설치한 도구 없음.
 - T-0 검증기: `contracts/common-platform/v0.1.0-draft/tools/validate-contracts.mjs`(수정하지 않음).
 - platform-common 기준 스키마: Team-JEGL/platform-common main `a90da95`의 `common-contracts/src/main/resources/schemas/` 6개 파일(1.0.0 5종 + 봉투 1.1.0). GitHub API(읽기 전용)로 받아 임시 폴더에 두고 `--platform-common`으로 넘겼다.
 - e1 기준: `contracts/common-platform/e1-v0.1.0/`(ai-team main, 수정하지 않음).
@@ -11,7 +13,7 @@
 
 ```
 cd contracts/common-platform/community-v0.1.0
-node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml-dist-path>
+node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml/dist/index.js>
 → 합계: PASS 236 / FAIL 0 (exit 0)
 ```
 
@@ -27,13 +29,13 @@ node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml-dist-path>
 | 서비스 OpenAPI의 공통 컴포넌트 복사본 == `common-components.yaml` | 1/1 |
 | Problem: OpenAPI 공통 컴포넌트 == `problem-details.schema.json`(T-A 1.0.0 사본) | 일치 |
 
-전체 출력은 PR에 첨부했다.
+전체 출력은 PR 본문에 첨부한다(접힌 블록).
 
 ## 2. 보조 검사 `tools/check-community.mjs`
 
 ```
-node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <a90da95 스키마 폴더> --yaml <yaml-dist-path>
-→ 합계: PASS 189 / FAIL 0 (exit 0)
+node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <a90da95 스키마 폴더> --yaml <yaml/dist/index.js>
+→ 합계: PASS 191 / FAIL 0 (exit 0)   (2026-12-04 최초 실행은 189. 2026-12-07 F 2개 추가)
 ```
 
 | 묶음 | 내용 | PASS |
@@ -43,7 +45,7 @@ node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <a90da95 �
 | C | 이벤트 8종이 봉투 1.2.0(제안) 참조, 외부 `$ref`가 T-A·제안 스키마로 해석됨 | 16 |
 | D | #11 그룹 operation 18개·이벤트 5종 전부 `x-supersedes`로 대응, 대응 대상이 실제 #11 그룹 operation인지, 상태 값·필드 보존, 그룹 명의 실행자 기록, PrincipalRef GROUP·ResourceRef group 수용, 오류 코드 8개·scope 3개 대응표 | 49 |
 | E | e1 scope 33개 값 그대로 보존, audiences 상위집합, community scope 규칙(서비스 scope 허용 클라이언트 없음, admin scope는 /admin 경로 1개에서만·일반 operation에 대안 없음) | 39 |
-| F | 결정 ID 13종 정의, AC 5 미결 정책 4종(C1-P01~P04) 예약·정의, 미결 값 자리 7곳에 enum 없음 | 29 |
+| F | 결정 ID 13종 정의, AC 5 미결 정책 4종(C1-P01~P04) 예약·정의, 미결 값 자리 7곳에 enum 없음, **같은 미결 필드 12곳 전체(OpenAPI 입력·수정·응답 스키마, 이벤트)와 PolicyKey 자리(OpenAPI·이벤트)에 enum 없음** | 31 |
 | G | e1 user Visibility(Q-04) 무변경, V4.1 visibility 3종·audience 7종·공통 필드 5종, Q-04 매핑 3건 예시와 문서 표 | 10 |
 | H | CommunitySpace 유형·상태·필수 필드, 구성 요소 스키마 5종, 개설 Idempotency-Key 필수·상태·결과·경로, FAILED 소모 금지, 종료 후 다시 열기 없음 | 14 |
 | I | CONTRACT_TESTS 22행, V4.1 §13 첫 항목 대상 11개 전부, 모든 행의 계약 근거가 실제 operation·이벤트 | 14 |
@@ -71,11 +73,25 @@ node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <a90da95 �
 
 결과: check-community는 14종 모두 검출, T-0 검증기는 6종 검출.
 
+### 3.1 재현과 보조 검사 보강 (2026-12-07)
+
+위 14종 가운데 4종과 새 2종을 같은 방법(임시 사본에 1종씩 주입, 사본 삭제)으로 다시 실행했다.
+
+| 주입한 결함 | check-community | T-0 검증기 |
+|---|---|---|
+| #11 `acceptInvitation` 대응(`x-supersedes`) 삭제 | D FAIL | 통과(못 잡음) |
+| 봉투 1.2.0 제안에 adventure 추가 | A FAIL 2건(source·type) | FAIL 1건: `invalid-unlisted-service`(adventure-service 사용)가 통과. 위 표의 "통과"는 다른 서비스 이름으로 주입한 경우이며, adventure로 주입하면 T-0도 잡는다 |
+| CONTRACT_TESTS의 첨부 행(CT-08) 삭제 | I FAIL | 통과 |
+| **신규** `SpacePolicyInput.discoveryPolicy`(개설 입력)에 enum 값 확정 | 보강 전 **통과(못 잡음)** → 보강 후 F FAIL | FAIL 2건(자리표시자 예시 위반) |
+| **신규** 이벤트 `space.created.v1`의 `$defs.policyKey`에 enum 값 확정 | 보강 후 F FAIL | FAIL 3건 |
+
+보강 내용: 기존 F는 미결 값 자리를 `SpacePolicy`·`ExternalBinding`의 필드로만 검사해, 같은 필드가 입력·수정 스키마(`SpacePolicyInput`·`SpacePolicyPatch`)나 이벤트 스키마에서 enum으로 확정돼도 T-0 예시가 없으면 통과했다. 정책 필드 이름(`joinPolicy`·`discoveryPolicy`·`parentMembershipRule`·`retentionPolicy`·`syncPolicy`)이 나오는 모든 `properties`(현재 12곳)와 `PolicyKey` 정의(OpenAPI 1, 이벤트 1)에 enum이 없는지 검사하는 2개 항목을 F에 더했다. 계약 파일은 바꾸지 않았다.
+
 ## 4. 저장소 검사
 
 ```
 npm test   (ai-team 루트)
-→ tests 31, pass 31, fail 0
+→ tests 31, pass 31, fail 0   (2026-12-04, 2026-12-07 재실행 모두)
 ```
 
 ai-team 저장소에는 GitHub Actions 워크플로가 없다(`.github/workflows` 없음, ARCHITECTURE_GAP_ANALYSIS 9.2). CI 대신 위 검증과 `npm test`를 로컬에서 실행했다.

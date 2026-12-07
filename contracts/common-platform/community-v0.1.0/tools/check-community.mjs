@@ -189,6 +189,21 @@ for (const q of ['Q-08', 'Q-14', 'Q-30', 'D-B16']) check(used.has(q), `F ${q} �
   const hasEnum = (n) => JSON.stringify(n).includes('"enum"');
   for (const [sch, fld] of POLICY_SLOTS) check(!hasEnum(S[sch].properties[fld]) && (S[sch].properties[fld]['x-pending-decision'] || S[sch]['x-pending-decision']), `F 미결 값 자리 ${sch}.${fld}: enum 없음·x-pending-decision`);
   check(!hasEnum(S.SpaceRoleKey) && S.SpaceRoleKey['x-pending-decision'].includes('Q-08'), 'F SpaceRoleKey: 역할 값 미확정(enum 없음, Q-08)');
+  // 같은 미결 필드가 입력·수정 스키마(SpacePolicyInput·SpacePolicyPatch 등)와 이벤트 스키마에 다시 나와도 enum 으로 값을 정하지 않는다
+  const POLICY_FIELDS = ['joinPolicy', 'discoveryPolicy', 'parentMembershipRule', 'retentionPolicy', 'syncPolicy'];
+  const slotsIn = (n, where, out = []) => {
+    if (Array.isArray(n)) n.forEach((x, i) => slotsIn(x, `${where}/${i}`, out));
+    else if (n && typeof n === 'object') for (const [k, v] of Object.entries(n)) {
+      if (k === 'properties' && v && typeof v === 'object') for (const f of POLICY_FIELDS) if (v[f]) out.push([`${where}.${f}`, v[f]]);
+      slotsIn(v, `${where}/${k}`, out);
+    }
+    return out;
+  };
+  const allSlots = [...slotsIn(S, 'OpenAPI'), ...events.flatMap(([f, ev]) => slotsIn(ev, path.basename(f)))];
+  const enumSlots = allSlots.filter(([, v]) => hasEnum(v)).map(([w]) => w);
+  check(allSlots.length >= 12 && enumSlots.length === 0, `F 미결 정책 필드 전체(${allSlots.length}곳: OpenAPI 입력·수정·응답, 이벤트) enum 없음`, enumSlots.join(', '));
+  const evPolicyKeys = events.map(([, ev]) => ev.$defs?.policyKey).filter(Boolean);
+  check(!hasEnum(S.PolicyKey) && evPolicyKeys.every((k) => !hasEnum(k)), `F PolicyKey 자리(OpenAPI 1, 이벤트 ${evPolicyKeys.length}) enum 없음`);
   const dp = S.SpacePolicy.properties.defaultPublication;
   check(dp.oneOf.some((b) => b.type === 'null') && dp['x-pending-decision'].includes('C1-P04'), 'F 기본 공개값(defaultPublication): null 허용·C1-P04, 값 미확정');
 }
