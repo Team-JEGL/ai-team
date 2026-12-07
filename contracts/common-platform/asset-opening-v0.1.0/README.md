@@ -28,6 +28,17 @@ Community가 발행하는 기존 [opening-settled.v1 스키마](../community-v0.
 
 [Asset 예약 상태 이벤트 생산자 계약 초안](asset-service/events/README.md)은 `asset.reservation.changed.v1`을 `asset.transaction.events`에 라우팅하며, platform-common PR #7 병합 SHA의 봉투 1.3.0과 호환성을 검증한다. 산출물 배포 여부는 미확인이다.
 
+예약 ID 없는 fence는 Asset의 HTTP `RESERVATION_FENCED` 확인과 Community의 O12 정산 이벤트로 표현한다. 별도 Asset fence 이벤트는 발행하지 않는다. Community는 Asset 이벤트 수신을 종결 조건으로 사용하지 않는다.
+
+## 보상 승인과 내부 감사
+
+[사용자 결정 D-V41-14](../../../docs/common-platfom/DECISIONS.md#v41-결정-2026-12-01)과 [V41-C2 감사 계약](../admin-audit-v0.1.0/README.md)을 적용한다. 승인 주체·범위·단계, 거부·만료 후 재승인, 보상 형태는 별도 운영 정책으로 결정한다(Q-36, C1-P05). 감사 조회 권한과 보존·삭제 기준도 기존 미결 정책(D-B13, D-B16, Q-13, Q-36)에 남긴다.
+
+- 업무 기준은 `reservationId`다. 승인 절차가 적용되는 보상 건에는 불투명한 내부 승인 ID를 부여하고, 승인 결정 기록과 실제 효과 커밋 기록을 서비스의 접근 제한된 감사 저장소에서 이 ID로 연결한다. 원거래와 보상 효과의 연결은 Asset 원장에 유지한다.
+- 승인 결정과 효과 커밋은 각각 실제 승인자와 실행 주체를 `actor`에 기록한다. 각 기록에는 안정적인 `action`, 검증된 `target`, 서버 허용 목록의 `reason` 코드, 확정 `time`, 승인 상태 또는 예약 상태를 요약한 `before`·`after`, 요청 경계의 `requestId`, 동일 실행 흐름에서 승계하는 `correlationid`를 남긴다. 자유 입력 사유 원문은 감사에 복사하지 않는다. 승인 연결은 내부 저장소 메타데이터로 관리하며 HTTP·Kafka·공통 감사 스키마의 필드는 그대로 유지한다.
+- 같은 호출 서비스·보상 행위·예약 ID의 동일 키와 입력은 진행 중인 승인 건을 다시 확인한다. `202 APPROVAL_PENDING`은 승인 결정을 확정하거나 새 승인 건·성공 감사·이벤트를 생성하지 않는다. Community는 O9를 유지한다. 이미 확정된 승인 결정을 다시 읽어도 결정 감사 기록은 추가하지 않는다.
+- 효과가 커밋될 때 원거래를 보존하고 보상 효과·성공 감사·멱등 결과·Outbox 기록을 함께 내구성 있게 확정한다. 커밋 전에 실패하면 성공 감사와 발행 기록도 확정하지 않는다. 커밋 후 응답이 유실되면 같은 키로 기존 성공을 재현한다. 새 보상 효과나 감사·이벤트를 만들지 않으며, 기존 Outbox 재전달은 최초 이벤트 ID를 유지한다. Community는 HTTP 성공 확인 뒤 O14를 확정한다.
+
 ## CT-27~29 검증 예시
 
 | 순서 | 입력과 확인 경로 | 기대 결과 |
