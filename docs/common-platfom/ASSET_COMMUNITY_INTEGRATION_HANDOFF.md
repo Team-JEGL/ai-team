@@ -33,9 +33,20 @@ CT-27 → CT-29 → CT-28 순서로 수행한다. 결함 주입 사례마다 독
 
 CT-27의 두 변형은 [Community CT-27](../../contracts/common-platform/community-v0.1.0/CONTRACT_TESTS.md#1-계약-테스트)의 미확인 상태와 [Asset HTTP 멱등 규칙](../../contracts/common-platform/asset-opening-v0.1.0/README.md#http-명령과-결과)의 최초 커밋 결과 재현을 함께 검증한다. 최초 요청 자체가 뒤늦게 도착하는 경우는 CT-28에서 다룬다.
 
-확정 성공 뒤 상태·효과의 검증 기준은 [Community 상태 흐름](../../contracts/common-platform/community-v0.1.0/OPENING_FLOW.md#1-상태-흐름)과 [Asset 확정·해제 계약](../../contracts/common-platform/asset-opening-v0.1.0/README.md#http-명령과-결과)에 따른다. **미결**은 미확인 중 들어온 취소 요청 자체의 응답·보관·후속 통지다. 이를 수용 기준으로 추가하려면 Community 계약에서 취소 접수 여부와 확정 성공 확인 뒤 앞선 요청을 어떻게 처리하고 요청자에게 알릴지 결정해야 한다.
-
 [D-V41-14](DECISIONS.md#v41-결정-2026-12-01)에 따라 예약 ID 없는 fence는 HTTP `RESERVATION_FENCED`와 Community O12로 표현한다. Community 종결의 동기 근거는 Asset HTTP 결과다. 승인 결정과 실제 효과는 `reservationId`를 업무 기준으로 삼고 접근 제한된 Asset 내부 감사의 불투명한 승인 ID로 연결한다. 연결 정보는 내부 메타데이터에 두고 HTTP·Kafka·공통 감사 스키마는 그대로 사용한다.
+
+### 취소 접수와 통지 검증
+
+사용자가 승인한 동작은 **접수하고 통지**다. 아래는 서비스 검증 시 확인할 수용 기준이다. [Community 결정 기록](../../contracts/common-platform/community-v0.1.0/DECISIONS_PENDING.md#11-개설권-확정-결과-미확인-중-취소-접수) · [상태 흐름과 정산 행렬](../../contracts/common-platform/community-v0.1.0/OPENING_FLOW.md#1-상태-흐름) · [Asset 확정·해제 계약](../../contracts/common-platform/asset-opening-v0.1.0/README.md#http-명령과-결과)
+
+| 시나리오 | 수용 기준 |
+|---|---|
+| 확정 미확인 중 접수 | 원 개설 요청자 본인의 취소 의사를 영속 저장한 뒤 접수와 확인 대기를 응답한다. 응답 유실·중복·재시작 뒤 같은 접수를 확인할 수 있다. 타인에게 접수와 결과를 노출하지 않는다. 확정과 접수가 경합해도 확인된 결과를 대기 상태로 되돌리지 않는다. O5, 예약 ID, 동일 확정 키·입력을 유지하고 O7 전이·해제·자동 보상·정산 이벤트는 각각 0건이다. |
+| 확정 성공 확인 | 같은 예약 ID의 O6, 원장 소모 1회를 확인한다. 요청자에게 취소 불가와 개설 계속을 통지한다. 해제·자동 보상·`FAILED/CANCELLED` 정산은 각각 0건이다. 활성화가 완료되면 O10과 논리 정산 이벤트 1건을 확인한다. |
+| 확정 거부 확인 | 확정 거부 `ASSET_CONFIRM_REJECTED`와 처리 중 409를 구분한다. O7 `RESERVATION_FAILED` 및 기존 예약 ID로 해제를 요청한다. 해제 응답 유실 중 같은 해제 명령으로 재확인하고 요청자에게 해제 확인 중임을 표시한다. HTTP `RELEASED` 확인 전 `settledAt`·정산 이벤트·최종 통지가 없다. 확인 뒤 O13 `FAILED/RELEASED`, 해제 효과 1회, 논리 정산 1건과 개설 실패·예약 해제 통지를 확인한다. |
+| 재시도와 통지 | 요청자가 같은 접수의 결과를 확인할 수 있고, 재요청·통지 재시도 후에도 최종 통지가 중복 표시되지 않는다. 통지 실패로 Asset 효과나 개설 정산을 반복하지 않는다. |
+
+취소 접수·조회 API 상세, 접수 기록의 보존 기간·삭제 기준, 알림 채널과 전달 재시도 규약은 미결이다.
 
 ## 서비스 검증 착수 조건
 

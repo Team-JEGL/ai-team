@@ -17,6 +17,18 @@
 | Q-29 | CloudEvents 유지 + 매핑(D-V41-10). 세부는 봉투 1.2.0 리뷰 | 이벤트 8종이 CloudEvents 봉투 1.2.0(제안) 참조. 세부(actorKind 위치, 허용 목록 방식)는 아래 2장 |
 | Q-35 | ROADMAP Phase 행 추가 안 함 | 해당 없음(문서 변경 없음) |
 
+### 1.1 개설권 확정 결과 미확인 중 취소 접수
+
+사용자 결정(2026-12-08) **취소 요청을 접수하고 요청자에게 결과를 통지한다.** 적용 범위는 예약 ID가 있고 Asset 확정 명령을 이미 보냈으나 결과가 미확인인 O5다.
+
+- 원 개설 요청자 본인의 취소 의사를 개설 건별로 영속 접수하고, 저장 완료 뒤 접수 사실과 확정 결과 확인 중임을 응답한다. 중복 요청은 기존 접수와 연결한다. 요청자는 재시작이나 응답 유실 후에도 접수 및 처리 결과를 확인할 수 있다.
+- 확정 결과 미확인 중에는 O5 `SPACE_DRAFTED/RESERVED`와 예약 ID를 유지하고 같은 예약 ID·키·입력으로 확정 명령을 재시도한다. O7 전이·해제·종결 정산은 확정 결과 확인 전까지 금지한다.
+- 확정 성공 확인 시 O6 `ASSET_CONFIRMED/CONFIRMED`로 진행하며, 요청자에게 개설권이 확정되어 취소할 수 없고 개설이 계속된다고 통지한다. 앞선 취소 접수로 해제·자동 보상·`FAILED/CANCELLED` 정산을 일으키지 않는다. 활성화 완료 시 O10에서 정산한다.
+- 확정 거부 확인 시 O7 `RELEASING/RESERVED`에 `RESERVATION_FAILED`를 기록하고 기존 예약 ID로 해제한다. 해제 확인 중임을 요청자가 확인할 수 있게 하고, Asset HTTP 해제 성공을 확인해 O13 `FAILED/RELEASED`로 종결한 뒤 개설 실패와 예약 해제를 통지한다.
+- 취소 접수 결과와 개설 정산은 별개다. 중복 접수나 통지 재시도는 Asset 효과나 논리 정산 이벤트를 추가하지 않는다.
+
+근거와 검증 시나리오는 [상태 흐름과 정산 행렬](OPENING_FLOW.md#1-상태-흐름), [Asset HTTP 계약](../asset-opening-v0.1.0/README.md#http-명령과-결과), [통합 검증 인계](../../../docs/common-platfom/ASSET_COMMUNITY_INTEGRATION_HANDOFF.md#취소-접수와-통지-검증)에 있다.
+
 ## 2. 미확정 결정 — 값 없이 구조만 예약함
 
 ### 2.1 ROADMAP 7.3 B-3 AC 5가 지정한 미결 정책 (V4.1 §14 → Q-36)
@@ -29,6 +41,8 @@
 | C1-P04 | 공개 기본값·외부 공유·발견: 공간 발견 정책 값(공개 목록·숨김), 비멤버 노출 범위, 공간 생성 리소스의 기본 visibility·audience, CUSTOM 대상 목록 계약, 외부 공유 | `SpacePolicy.discoveryPolicy`(PolicyKey), `SpacePolicy.defaultPublication`(null 허용), `SpacePolicyInput.discoveryPolicy`, 공통 공개 계약 `customAudienceId`, `getSpace`·`listChildSpaces`·`createSpaceJoinRequest` 설명 | 비멤버에게 공간이 보이지 않는다(404). 공간 검색 경로 없음. 단 #11에 이미 있던 ID 기반 초대 없는 가입 신청은 부모가 GLOBAL인 CREW에 한해 유지한다(근거 E4, AC 3 호환). CHANNEL에 대한 초대 없는 신청은 받지 않는다. 기본 공개값을 추정하지 않으며 생성 요청에 공개값 명시. 기본 상한은 생성 공간(V4.1 §5 확정 방향) | Q-36 |
 
 ### 2.2 그 밖의 미결 결정
+
+개설 취소 접수의 API 상세(경로·메서드·상태 코드·응답 및 조회 형식·멱등 키 규약), 접수 기록 보존 기간·삭제 기준, 요청자 알림 채널과 전달 재시도 규약은 별도 결정으로 남긴다.
 
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 전 동작 (계약) |
 |---|---|---|---|
