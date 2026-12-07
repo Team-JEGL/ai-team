@@ -20,12 +20,13 @@ stateDiagram-v2
   REQUESTED --> REQUESTED: 예약 응답 유실·시간 초과 → assetOutcome UNKNOWN 유지, 같은 openingId로 재시도
   REQUESTED --> FAILED: PERMISSION·AI_EVENT 실패 (NONE, O3) 또는 개설권 예약 요청의 거부 확정 응답 (NOT_RESERVED · RESERVE_REJECTED, O11)
   REQUESTED --> RELEASING: 예약 결과 미확인 상태에서 포기·취소 (assetOutcome UNKNOWN 유지)
-  ASSET_RESERVED --> RELEASING: 공간 생성 실패·취소
+  ASSET_RESERVED --> RELEASING: 공간 생성 실패·취소 (O5 → O7, 예약 ID 유지)
   SPACE_DRAFTED --> RELEASING: 확정 거부·취소
   RELEASING --> RELEASING: 해제 응답 없음·결과 미확인 → 같은 키로 재시도
+  RELEASING --> RELEASING: fence가 기존 예약을 반환 (O8 유지, 반환 ID로 해제 확인)
   RELEASING --> FAILED: Asset이 해제 성공 확인 (RELEASED) 또는 지연 요청까지 막는 최종 예약 없음 확인 (NOT_RESERVED · RESERVATION_FENCED)
   ASSET_CONFIRMED --> COMPENSATING: 개설 포기(운영 조치)
-  COMPENSATING --> COMPENSATING: 보상 응답 없음·결과 미확인 → 같은 키로 재시도
+  COMPENSATING --> COMPENSATING: 승인 대기·보상 응답 없음·결과 미확인 → 같은 키로 재시도
   COMPENSATING --> FAILED: Asset이 보상 성공을 확인 (COMPENSATED)
   COMPLETED --> [*]
   FAILED --> [*]
@@ -52,6 +53,11 @@ DRAFT 공간은 `FAILED`로 종결할 때 CLOSED(OPENING_FAILED)로 바꾼다. �
 | 보상 확인 대기(COMPENSATING) | 보상 요청(같은 예약 ID, 사유, 멱등)을 확인될 때까지 재시도 | — | Asset이 보상 성공 확인 → FAILED·COMPENSATED. 그 전에는 종결하지 않는다 |
 
 FAILED로 종결할 때 `space.opening-settled.v1`(FAILED)을 한 번 발행한다. DRAFT 공간이 있었다면 그때 `space.status-changed.v1`(DRAFT→CLOSED, OPENING_FAILED)도 발행한다.
+
+- O5에서 DRAFT 생성 실패 또는 확정 전 취소가 발생하면 O7로 전이한다. 조회에 예약 ID와 `RESERVED`를 유지하고, 해당 ID로 해제한 뒤 확인을 받아 O13으로 종결한다.
+- O8에서 fence가 기존 예약 ID를 반환하면 해당 ID로 해제를 요청한다. 해제 확인까지 조회는 O8(`UNKNOWN`, 예약 ID·`notReservedBasis`·`settledAt` null)을 유지한다. 해제 확인 뒤에만 O13에 예약 ID와 `settledAt`을 기록하고 정산 이벤트를 발행한다.
+- O7·O8에서 fence 또는 해제가 이미 확정된 상태를 반환하면 계약 불일치로 경보를 남기고 운영 확인 대상으로 넘긴다. 마지막 확인 상태와 필드를 유지하며 자동 보상과 종결을 차단한다.
+- 보상은 확정 확인 후 운영상 포기로 진입한 O9에서 시작한다. 승인 대기나 결과 미확인 동안 O9(`CONFIRMED`, 예약 ID 유지, `settledAt` null)를 유지하고 같은 보상 명령으로 확인을 재시도한다. 보상 성공 확인 뒤에만 O14와 정산 이벤트를 기록한다.
 
 ### 1.1 상태별 필드 조합 (조회 스키마·정산 이벤트의 기준)
 
@@ -110,7 +116,7 @@ V41-A1이 아래 보장 중 일부를 주지 않으면, community는 그 보장�
 | 예약(reserve) | 입력: 아이템 개체 참조, 보유자(USER), 목적(공간 개설), 멱등 키(`openingId`). 출력: 예약 ID. 소유권·현재 버전·행위 정책(usable)·귀속·잠금/예약을 같은 트랜잭션으로 검증한다(V4.1 §7.4). 사용자 잠금(User Lock)이 걸린 아이템은 예약하지 않는다 |
 | 확정(confirm) | 입력: 예약 ID. 멱등. 아이템 1회 소모(소모형) 또는 효과 사용 기록(소유형·횟수형). 원장·감사 이력 |
 | 해제(release) | 입력: 예약 ID 또는 `openingId`. 멱등. 아이템 상태 원복. 응답은 "해제됨", "이 키의 예약 없음", "이미 확정됨(해제 안 함)"을 구분한다. "예약 없음"은 예약 키 차단 보장을 함께 명시할 때만 `RESERVATION_FENCED` 근거가 되고, 그렇지 않으면 community는 차단을 요청하거나 재시도한다 |
-| 보상(compensate) | 입력: 확정된 예약 ID, 사유. 멱등. 운영 승인 정책은 Asset·관리자 승인 범위(Q-36) |
+| 보상(compensate) | 입력: 확정된 예약 ID, 사유. 멱등. 운영 승인 범위는 Q-36에서 결정한다. 승인 대기는 비종결이며 Asset은 보상 효과 커밋 뒤 성공을 확인한다. |
 | 예약 만료 | 예약에 만료가 있으면 그 값과 만료 시 처리(자동 해제)를 알려 준다. community는 만료 전에 확정하거나 해제한다 |
 
 ## 4. 경로별 권한 (확정 전 동작, C1-P01·C1-P05·C1-P06)
