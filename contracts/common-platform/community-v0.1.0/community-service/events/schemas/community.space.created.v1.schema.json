@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:community-service:event:community.space.created.v1",
   "title": "community.space.created.v1 — 공간 생성",
-  "description": "공간이 생겼다. CHANNEL·CREW·TEAM은 개설 요청 처리 중 DRAFT로 생기고 활성화는 status-changed.v1로 나간다. GLOBAL(ALL)은 SYSTEM이 ACTIVE로 한 번 만든다. 개설자의 가입은 membership.member-joined.v1(joinedVia FOUNDER)로 나간다. 계층 규칙은 OpenAPI CommunitySpace와 같다(채널 직속 TEAM은 C1-P01 확정 전 금지). joinPolicy·memberLimit 값은 Q-08.",
+  "description": "공간이 생겼다. CHANNEL·CREW·TEAM은 개설 요청 처리 중 DRAFT로 생기고 활성화는 status-changed.v1로 나간다. GLOBAL(ALL)은 SYSTEM이 ACTIVE로 한 번 만든다. 개설자의 가입은 membership.member-joined.v1(joinedVia FOUNDER)로 나간다. 계층 규칙은 OpenAPI CommunitySpace와 같다. 부모가 GLOBAL이 아닌 공간은 C1-P01 확정 전 생기지 않는다(flag community.nested-spaces OFF). 그런 예시는 구조 검증용이며 C1-P01 결정 결과를 뜻하지 않는다. joinPolicy·memberLimit 값은 Q-08.",
   "x-topic": "community.space.events",
   "x-producer": "community-service",
   "x-consumers": [

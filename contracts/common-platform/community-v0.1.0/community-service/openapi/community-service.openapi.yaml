@@ -45,13 +45,19 @@ paths:
         개설 경로는 셋이다(V4.1 §5): `PERMISSION`(개설 권한 보유 사용자), `ENTITLEMENT_ITEM`(개설권 아이템 보유 사용자), `AI_EVENT`(승인된 AI 이벤트).
         공간 유형별로 허용하는 경로와 개설권 소모·거래·양도 규칙은 C1-P05, AI 이벤트 개설 승인 범위는 C1-P06이다. 확정 전에는 다음만 허용한다.
         - CREW·TEAM: `PERMISSION`. 부모 공간에서 `SPACE_CREATE_CHILD` 권한이 필요하다(역할→권한 매핑 Q-08). 부모가 GLOBAL이면 로그인 사용자의 CREW 개설 허용 여부도 Q-08이며, 확정 전에는 #11 `createGroup`과 같이 허용한다.
+        - **하위 공간 보류(C1-P01).** 부모가 GLOBAL이 아닌 공간(CHANNEL 아래 CREW·TEAM, CREW 아래 TEAM)의 개설은 feature flag `community.nested-spaces`(기본 OFF)로 막는다. OFF이면 409 `COMMUNITY_POLICY_PENDING`.
+          채널 직속 TEAM 허용 여부, 상위 가입 요건, 상위 탈퇴 시 하위 멤버십 처리, 권한 상속은 C1-P01에서 함께 정하고 그때 flag를 켠다. 이 계약은 그 결과를 고르지 않는다.
         - CHANNEL: `PERMISSION`(플랫폼 관리자 위임 권한, D-B16) 또는 `ENTITLEMENT_ITEM`.
         - `AI_EVENT`: feature flag `community.opening.ai-event`(기본 OFF). OFF이면 409 `COMMUNITY_OPENING_METHOD_NOT_ALLOWED`.
 
         **개설권 흐름(ENTITLEMENT_ITEM).** Asset 예약 → Community 생성 대기(DRAFT) → Asset 확정(소모) → 활성화 순서다. 상태는 `SpaceOpening.status`로 본다.
         - Asset 예약 키는 `openingId`다. 같은 `Idempotency-Key` 재요청은 같은 `SpaceOpening`을 돌려준다. 다른 키로 같은 아이템 개체를 쓰는 진행 중 요청이 있으면 409 `COMMUNITY_ENTITLEMENT_IN_USE`.
-        - 확정 전 실패(예약 실패·공간 생성 실패·사용자 취소)는 예약을 해제한다. 아이템은 보존된다(`FAILED`, assetOutcome `RELEASED` 또는 `NOT_RESERVED`).
-        - 확정 후 활성화는 실패해도 재시도한다(내부 멱등 단계). 확정 후 개설을 포기해야 하면 Asset 보상 처리를 요청한다(`FAILED`, assetOutcome `COMPENSATED`).
+        - Asset이 예약 거부를 확정 응답하면(미보유·잠금·다른 예약·귀속 위반) 예약이 없으므로 바로 `FAILED`(assetOutcome `NOT_RESERVED`)다.
+        - 그 밖의 확정 전 실패(예약 결과 미확인 후 포기·공간 생성 실패·확정 거부·사용자 취소)는 `RELEASING`으로 바꾸고 예약 해제를 요청한다. Asset이 해제 성공(또는 예약 없음)을 **확인한 뒤에만** `FAILED`(assetOutcome `RELEASED` 또는 `NOT_RESERVED`)로 종결한다.
+        - 확정 후 활성화는 실패해도 재시도한다(내부 멱등 단계). 확정 후 개설을 포기해야 하면 `COMPENSATING`으로 바꾸고 보상을 요청한다. 보상 성공을 확인한 뒤에만 `FAILED`(assetOutcome `COMPENSATED`)로 종결한다.
+        - Asset 응답이 없거나(시간 초과·연결 끊김) 결과를 알 수 없는 오류면 결과를 추정하지 않는다. 같은 멱등 키로 같은 요청을 재시도해 결과를 확인한다. 확정 결과를 모르는 동안에는 해제를 요청하지 않는다.
+          `RELEASING`·`COMPENSATING`·결과 미확인 상태는 종결이 아니다. `settledAt`·`opening-settled.v1`을 남기지 않고, 같은 아이템의 다른 개설 요청은 계속 409 `COMMUNITY_ENTITLEMENT_IN_USE`다.
+          재시도 간격·횟수 상한·운영 경보는 구현 설정이며, 상한을 넘어도 종결하지 않고 운영 조치 대상으로 남긴다(OPENING_FLOW.md 2장).
         - 개설 완료 후 공간 소유권은 community가 관리한다. 아이템 소유와 공간 소유는 분리된다.
         Asset 쪽 인터페이스(예약·확정·해제·보상)는 V41-A1 계약에서 정한다. 요구 사항은 OPENING_FLOW.md에 있다.
 
@@ -68,6 +74,8 @@ paths:
         - D-B16
       x-feature-flags:
         - name: community.opening.ai-event
+          default: false
+        - name: community.nested-spaces
           default: false
       security:
         - platformOidc:
@@ -238,6 +246,31 @@ paths:
                       authority: null
                     createdAt: 2026-12-04T01:00:00Z
                     settledAt: 2026-12-04T01:00:05Z
+                releasingAwaitingAsset:
+                  summary: 공간 생성 실패 후 해제 확인 대기(응답 유실로 재시도 중). 종결 전이라 settledAt null, 결과 미기록
+                  value:
+                    openingId: 01a22161-fe80-7000-8000-00000000e604
+                    spaceId: 01a22161-fe80-7000-8000-00000000f103
+                    type: CHANNEL
+                    method: ENTITLEMENT_ITEM
+                    status: RELEASING
+                    entitlementItemRef:
+                      namespace: asset
+                      type: item-instance
+                      id: 01a22161-fe80-7000-8000-00000000e503
+                    assetReservationId: 01a22161-fe80-7000-8000-00000000e703
+                    assetOutcome: RESERVED
+                    failureCode: SPACE_CREATION_FAILED
+                    requestedBy:
+                      principal:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      executedBy:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      authority: null
+                    createdAt: 2026-12-04T01:00:00Z
+                    settledAt: null
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -285,6 +318,7 @@ paths:
       description: |
         현재 멤버(또는 GLOBAL)만 조회한다. 비멤버에게 공간을 보여 줄지(발견 정책·숨김 채널·공간 검색)는 C1-P04다.
         확정 전에는 비멤버·DRAFT(요청자 제외)·접근 불가 공간 모두 404 `COMMUNITY_SPACE_NOT_FOUND`다. 공간 검색 경로는 두지 않는다.
+        CLOSED·ARCHIVED 공간은 현재 멤버에게 이 응답(공간 자체의 식별·상태 정보)만 준다(노출 근거 E5). 공간 안의 기록 접근은 C1-P02 확정 전 모두 거부한다(ACCESS_DECISION.md).
       x-supersedes:
         - social-service#getGroup
       x-pending-decision:
@@ -385,7 +419,8 @@ paths:
         사용자가 요청할 수 있는 전이는 ACTIVE→CLOSED, SCHEDULED→CLOSED(`SPACE_CLOSE`), CLOSED→ARCHIVED(`SPACE_ARCHIVE`)다. 권한 매핑은 Q-08.
         DRAFT→SCHEDULED·ACTIVE, SCHEDULED→ACTIVE, 임시 공간의 종료 시각 도달은 SYSTEM이 한다. 다시 열기(CLOSED→ACTIVE)는 없다. 허용되지 않은 전이는 409 `COMMUNITY_SPACE_STATUS_CONFLICT`.
         GLOBAL은 닫을 수 없다(409). 종료 시 `community.space.status-changed.v1`을 발행한다. 진행 중 거래·퀘스트·일정 정리는 각 소유 서비스가 이 이벤트로 한다.
-        획득 보상은 유지된다. 종료·보관 공간 기록의 접근·보존 기간은 C1-P02다(확정 전에는 현재 멤버의 읽기만 유지, 쓰기 거부, 삭제 없음).
+        획득 보상은 유지된다. 종료·보관 공간 기록의 접근 범위·보존 기간·삭제·익명화는 C1-P02다. 확정 전에는 공간 안 기록의 읽기·쓰기 판정을 모두 DENY로 하고(`decideSpaceAccess`),
+        되돌릴 수 없는 보존 만료 처리(삭제·익명화)를 실행하지 않는다. 결정된 정책을 그 전에 종료된 공간에 어떻게 적용할지도 C1-P02에서 정한다.
       x-pending-decision:
         - Q-08
         - C1-P02
@@ -730,7 +765,7 @@ paths:
       description: |
         본인이면 탈퇴(reason LEFT), 다른 구성원이면 내보내기(reason REMOVED, `MEMBER_REMOVE`, Q-08)다.
         마지막 관리 역할 보유자의 탈퇴 처리는 Q-08이다(확정 전에는 409 `COMMUNITY_LAST_MANAGER`로 막는다).
-        하위 공간 멤버십의 연쇄 해제 여부는 C1-P01이다(확정 전에는 연쇄 해제하지 않는다. 하위 공간 접근은 하위 공간 멤버십으로만 판정한다).
+        상위 공간 탈퇴 시 하위 공간 멤버십 처리는 C1-P01이다. 확정 전에는 하위 공간(부모가 GLOBAL이 아닌 공간)이 생기지 않으므로(`community.nested-spaces` OFF) 처리할 대상이 없다.
         계정 탈퇴의 반영은 Q-14 결정까지 보류한다(구조만 둠, `MembershipEndReason`).
       x-supersedes:
         - social-service#removeGroupMember
@@ -760,9 +795,14 @@ paths:
       summary: 가입 신청 (사용자 → 공간)
       description: |
         공간의 `joinPolicy`(Q-08)에 따라 즉시 승인(status APPROVED, 멤버십 생성)되거나 PENDING으로 남는다.
-        상위 공간 가입 요건(`parentMembershipRule`)은 C1-P01이며, 확정 전에는 CHANNEL 하위 공간(CREW·TEAM) 가입에 부모 CHANNEL 현재 멤버십을 요구한다(불확실하면 거부).
         가입 신청을 받지 않는 정책이면 409 `COMMUNITY_JOIN_NOT_ALLOWED`, 인원 상한이면 409 `COMMUNITY_SPACE_FULL`, 이미 멤버면 409 `COMMUNITY_ALREADY_MEMBER`.
-        신청하려면 공간이 보여야 하므로 발견 정책(C1-P04) 확정 전에는 초대받은 사용자 외에는 사실상 404다.
+
+        **초대 없는 가입 신청(#11 `createJoinRequest` 호환, 노출 근거 E4).** 로그인 사용자는 초대 없이 공간 ID로 부모가 GLOBAL인 ACTIVE·SCHEDULED CREW(#11 그룹에 해당)에 신청할 수 있다.
+        발견 정책(C1-P04)과 무관하다. #11에서도 그룹 조회(`getGroup`)는 비멤버에게 404였지만 신청은 그룹 ID로 받았다. 응답은 신청 결과(`JoinRequest`)뿐이며 공간의 이름·구성원·정책을 주지 않는다.
+        공간 ID가 있는지는 #11과 같은 수준(404 대 201·409)으로만 드러난다.
+        - CHANNEL에 대한 초대 없는 신청은 #11에 없던 기능이고 숨김 채널·발견 정책(C1-P04)과 묶여 있어 확정 전에는 받지 않는다(404 `COMMUNITY_SPACE_NOT_FOUND`, 존재 숨김). 채널 가입은 초대 수락으로 한다.
+        - 부모가 GLOBAL이 아닌 공간은 C1-P01 확정 전 생기지 않는다(`community.nested-spaces` OFF). 상위 가입 요건(`parentMembershipRule`)은 그 결정과 함께 적용한다.
+        - GLOBAL·DRAFT·CLOSED·ARCHIVED 공간은 404다.
       x-supersedes:
         - social-service#createJoinRequest
       x-pending-decision:
@@ -914,7 +954,7 @@ paths:
         초대 권한(`INVITATION_ISSUE`)은 Q-08, 만료 기간은 E1-D04(확정 전 `expiresAt`은 null).
         `issuedBy`는 서버가 채운다: principal = 공간 명의(CREW·TEAM은 PrincipalRef GROUP. CHANNEL은 PrincipalRef에 대응 유형이 없어 요청 사용자 USER), executedBy = 요청 사용자, authority = 요청 시점 공간·역할.
         이미 멤버면 409 `COMMUNITY_ALREADY_MEMBER`, 같은 대상에게 PENDING 초대가 있으면 그 초대를 돌려준다(201 대신 200).
-        초대는 상위 공간 가입 요건(C1-P01)을 우회하지 않는다. 확정 전에는 수락 시점에 부모 CHANNEL 현재 멤버십을 요구한다.
+        초대는 상위 공간 가입 요건(C1-P01)을 우회하지 않는다. 확정 전에는 하위 공간이 생기지 않으므로(`community.nested-spaces` OFF) 적용할 대상이 없다.
       x-supersedes:
         - social-service#createGroupInvitation
       x-pending-decision:
@@ -1109,7 +1149,7 @@ paths:
       description: |
         수락하면 멤버십이 생기고 `community.membership.member-joined.v1`(joinedVia INVITATION, invitationId)을 발행한다.
         PENDING이 아니면 409 `COMMUNITY_INVITATION_NOT_PENDING`, 인원 상한이면 409 `COMMUNITY_SPACE_FULL`,
-        상위 공간 가입 요건(C1-P01, 확정 전 부모 CHANNEL 현재 멤버십)을 못 채우면 409 `COMMUNITY_PARENT_MEMBERSHIP_REQUIRED`. 멱등(이미 수락했으면 같은 멤버십).
+        상위 공간 가입 요건(C1-P01)을 못 채우면 409 `COMMUNITY_PARENT_MEMBERSHIP_REQUIRED`다. 이 오류는 C1-P01 확정과 `community.nested-spaces` ON 이후에만 생긴다. 멱등(이미 수락했으면 같은 멤버십).
       x-supersedes:
         - social-service#acceptInvitation
       x-pending-decision:
@@ -1177,8 +1217,13 @@ paths:
         데이터 소유 서비스가 "이 사용자가 이 공간에서 이 행동을 할 수 있는가"를 묻는 조회다(V4.1 §5 접근 검증 중 현재 멤버십·원본 공간 상한·행동별 권한).
         리소스 자체의 공개 판정(visibility·audience·차단)은 데이터 소유 서비스가 이 결과와 합쳐서 한다.
         - 입력 `spaceRef`는 ResourceRef다. `type=group`(namespace community 또는 social)은 CREW/TEAM 공간 별칭으로 받는다. group이 CHANNEL·GLOBAL을 가리키면 DENY(`SPACE_NOT_FOUND`).
-        - 공간이 없거나 DRAFT·CLOSED·ARCHIVED이거나 사용자가 멤버가 아니거나 판정 근거가 불확실하면 DENY다(불확실하면 거부). 판정 실패를 ALLOW로 바꾸지 않는다.
-        - CLOSED·ARCHIVED 공간의 읽기 허용 범위는 C1-P02다. 확정 전에는 `SPACE_VIEW`만 현재 멤버에게 ALLOW하고 그 밖은 DENY다.
+        **판정 순서(ACCESS_DECISION.md 2장).** 위에서부터 처음 걸리는 단계에서 끝난다. 앞 단계의 DENY를 뒤 단계나 다른 근거가 뒤집지 않는다. 이 판정에는 예외 경로가 없다.
+          1. 요청을 해석할 수 없거나 내부 오류·시간 초과로 근거를 확인하지 못함 → DENY `UNDETERMINED`
+          2. 공간 없음, group 별칭이 CREW·TEAM이 아님 → DENY `SPACE_NOT_FOUND`
+          3. 공간 상태가 ACTIVE·SCHEDULED가 아님(DRAFT·CLOSED·ARCHIVED) → 모든 행동 DENY `SPACE_INACTIVE`. CLOSED·ARCHIVED 기록의 접근 범위는 C1-P02이며 확정 전에는 승인된 노출 근거가 없으므로 예외를 두지 않는다
+          4. GLOBAL이 아니고 현재 멤버가 아님 → DENY `NOT_MEMBER`
+          5. 그 공간 역할에 행동 권한이 없음 → DENY `PERMISSION_MISSING`
+          6. ALLOW `MEMBER_PERMITTED`(GLOBAL은 `GLOBAL_DEFAULT`)
         - 응답 `membershipVersion`·`policyVersion`을 캐시 키로 쓰고 `community.membership.events`·`community.policy.events`로 무효화한다. 시간 기반 캐시 상한(TTL)은 이 계약에서 정하지 않는다.
         - 플랫폼 관리자 scope(`community.space:admin`)는 이 판정에 영향을 주지 않는다. 관리자도 멤버가 아니면 DENY다.
       x-pending-decision:
@@ -1489,7 +1534,8 @@ components:
     PermissionKey:
       description: |
         Permission(행동 단위). 이 계약의 operation이 요구하는 행동 목록이다. 어느 역할이 어느 권한을 갖는지는 Q-08이다.
-        권한은 그 공간 안에서만 효력이 있다. 하위·상위 공간으로 상속하는지는 C1-P01이며 확정 전에는 상속하지 않는다.
+        권한은 그 공간 안에서만 효력이 있다. 하위·상위 공간으로 상속하는지는 C1-P01이다. 확정 전에는 하위 공간이 생기지 않고(`community.nested-spaces` OFF) GLOBAL에는 역할이 없어 상속할 관계가 없다.
+        GLOBAL(ALL) 접근이 다른 공간 권한의 근거가 아니라는 점은 V4.1 §5 확정 사항이다.
         플랫폼 관리자 권한(admin scope)과 섞지 않는다.
       x-pending-decision:
         - Q-08
@@ -1585,8 +1631,9 @@ components:
       type: object
       description: |
         공통 CommunitySpace(V4.1 §5). 계층 규칙(구조): GLOBAL은 parentId·rootChannelId가 null이다. CHANNEL의 부모는 GLOBAL이고 rootChannelId는 자기 자신이다.
-        CREW의 부모는 GLOBAL 또는 CHANNEL, TEAM의 부모는 CREW다. CREW·TEAM의 rootChannelId는 조상 CHANNEL이며 GLOBAL 아래면 null이다.
-        채널 직속 TEAM과 상위 가입 규칙은 C1-P01이며 확정 전에는 TEAM 부모가 CHANNEL인 개설을 409 `COMMUNITY_PARENT_NOT_ALLOWED`로 거부한다.
+        CREW의 부모는 GLOBAL 또는 CHANNEL, TEAM의 부모는 CREW 또는 CHANNEL이다(구조상 자리). CREW·TEAM의 rootChannelId는 조상 CHANNEL이며 GLOBAL 아래면 null이다.
+        부모가 GLOBAL이 아닌 공간은 C1-P01 확정 전 개설하지 않는다(`community.nested-spaces` OFF, 409 `COMMUNITY_POLICY_PENDING`).
+        채널 직속 TEAM 허용 여부(거부 시 409 `COMMUNITY_PARENT_NOT_ALLOWED`), 상위 가입 요건, 상위 탈퇴 시 하위 멤버십 처리, 권한 상속은 C1-P01에서 함께 정한다.
         `policyVersion`은 현재 SpacePolicy 버전이다. 임시 공간(`temporary`)은 `scheduledEndAt`에 SYSTEM이 CLOSED로 바꾼다.
         숨김·초대형 채널은 유형이 아니라 정책으로 표현한다(발견 정책 C1-P04, 인원 상한 Q-08).
       x-pending-decision:
@@ -1780,18 +1827,23 @@ components:
     OpeningStatus:
       description: |
         개설 요청 상태. ENTITLEMENT_ITEM: REQUESTED → ASSET_RESERVED → SPACE_DRAFTED → ASSET_CONFIRMED → COMPLETED.
-        PERMISSION·AI_EVENT: REQUESTED → SPACE_DRAFTED → COMPLETED. 어느 단계에서든 FAILED로 끝날 수 있다(OPENING_FLOW.md).
+        PERMISSION·AI_EVENT: REQUESTED → SPACE_DRAFTED → COMPLETED.
+        ENTITLEMENT_ITEM 실패는 종결 전 정산 단계를 거친다: 확정 전 실패 → RELEASING(해제 확인 대기) → FAILED, 확정 후 포기 → COMPENSATING(보상 확인 대기) → FAILED.
+        RELEASING·COMPENSATING은 종결이 아니다. Asset이 해제·보상(또는 예약 없음)을 확인해야 FAILED가 된다. PERMISSION·AI_EVENT는 Asset 단계가 없어 바로 FAILED가 될 수 있다(OPENING_FLOW.md).
       enum:
         - REQUESTED
         - ASSET_RESERVED
         - SPACE_DRAFTED
         - ASSET_CONFIRMED
+        - RELEASING
+        - COMPENSATING
         - COMPLETED
         - FAILED
     AssetOutcome:
       description: |
         개설권 아이템의 처리 결과. NONE = Asset 단계 없음(PERMISSION·AI_EVENT), RESERVED·CONFIRMED = 진행 중·소모됨,
-        NOT_RESERVED = 예약 전 실패(아이템 그대로), RELEASED = 예약 해제(아이템 보존), COMPENSATED = 확정 후 보상 처리.
+        NOT_RESERVED = 예약이 없음을 Asset이 확인(아이템 그대로), RELEASED = 예약 해제를 Asset이 확인(아이템 보존), COMPENSATED = 확정 후 보상을 Asset이 확인.
+        NOT_RESERVED·RELEASED·COMPENSATED는 Asset 확인 응답을 받은 뒤에만 쓴다. 응답이 없거나 결과를 모르면 쓰지 않는다.
       enum:
         - NONE
         - RESERVED
@@ -2034,6 +2086,36 @@ components:
                 type: "null"
         - if:
             properties:
+              status:
+                const: RELEASING
+          then:
+            description: 해제 확인 대기. 실패 사유는 정해졌지만 종결되지 않았다. 예약 여부를 아직 모르면 assetReservationId가 null일 수 있다
+            properties:
+              method:
+                const: ENTITLEMENT_ITEM
+              failureCode:
+                $ref: "#/components/schemas/OpeningFailureCode"
+              settledAt:
+                type: "null"
+              assetOutcome:
+                const: RESERVED
+        - if:
+            properties:
+              status:
+                const: COMPENSATING
+          then:
+            description: 보상 확인 대기. 아이템은 확정(소모)됐고 개설을 포기했다
+            properties:
+              method:
+                const: ENTITLEMENT_ITEM
+              failureCode:
+                const: OPENING_ABANDONED
+              settledAt:
+                type: "null"
+              assetOutcome:
+                const: CONFIRMED
+        - if:
+            properties:
               method:
                 const: ENTITLEMENT_ITEM
               status:
@@ -2085,14 +2167,14 @@ components:
           x-pending-decision:
             - C1-P04
         parentMembershipRule:
-          description: 상위 공간 가입 규칙(CREW·TEAM). 값 목록은 C1-P01. GLOBAL·CHANNEL은 null. 확정 전에는 부모 CHANNEL 현재 멤버십을 요구한다
+          description: 상위 공간 가입 규칙(CREW·TEAM). 값 목록은 C1-P01. GLOBAL·CHANNEL과 부모가 GLOBAL인 CREW는 null. 확정 전에는 하위 공간이 생기지 않아(`community.nested-spaces` OFF) 모든 공간에서 null이다
           x-pending-decision:
             - C1-P01
           oneOf:
             - $ref: "#/components/schemas/PolicyKey"
             - type: "null"
         retentionPolicy:
-          description: 종료·보관 공간 기록의 보존 기간·접근 정책. 값은 C1-P02. null = 결정 전(삭제 없음, 현재 멤버 읽기만)
+          description: 종료·보관 공간 기록의 보존 기간·접근 정책. 값은 C1-P02. null = 결정 전. 이때 공간 안 기록의 접근 판정은 모두 DENY이고 보존 만료 처리(삭제·익명화)는 실행하지 않는다(ACCESS_DECISION.md)
           x-pending-decision:
             - C1-P02
           oneOf:

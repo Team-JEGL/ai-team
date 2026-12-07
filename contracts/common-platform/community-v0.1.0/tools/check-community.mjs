@@ -14,6 +14,7 @@
 //   G. 공통 공개 계약: Q-04 매핑(D-V41-09) 예시, e1 user enum 무변경
 //   H. V4.1 §5 대응: CommunitySpace 필드·유형·상태, 구성 요소 스키마, 개설권 흐름 구조
 //   I. CONTRACT_TESTS.md: V4.1 §13 첫 항목 대상 전부, 참조한 operation·이벤트 존재
+//   J. 노출 근거·판정 순서(ACCESS_DECISION.md), C1-P01·C1-P02 확정 전 동작이 결과를 고르지 않음, #11 초대 없는 가입 신청 유지
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -237,6 +238,15 @@ for (const k of ['Membership', 'SpaceRole', 'PermissionKey', 'SpacePolicy', 'Ext
   check(['ASSET_RESERVED', 'SPACE_DRAFTED', 'ASSET_CONFIRMED', 'COMPLETED', 'FAILED'].every((s) => S.OpeningStatus.enum.includes(s)), 'H 개설 상태: Asset 예약 → 생성 대기 → Asset 확정 → 완료/실패');
   check(['RELEASED', 'COMPENSATED', 'CONFIRMED'].every((s) => S.AssetOutcome.enum.includes(s)), 'H 실패 시 예약 해제(RELEASED)·보상(COMPENSATED) 결과 표현');
   check(deepEqual(S.OpeningMethod.enum, ['PERMISSION', 'ENTITLEMENT_ITEM', 'AI_EVENT']), 'H 개설 경로 3종(권한 유저·권한 아이템·승인된 AI 이벤트)');
+  check(['RELEASING', 'COMPENSATING'].every((s) => S.OpeningStatus.enum.includes(s)), 'H 개설 실패 정산: 해제·보상 확인 대기 상태(RELEASING·COMPENSATING)');
+  {
+    const clause = (st) => S.SpaceOpening.allOf.find((c) => c.if?.properties?.status?.const === st)?.then?.properties;
+    const rel = clause('RELEASING'), comp = clause('COMPENSATING');
+    check(!!rel && rel.settledAt?.type === 'null' && rel.assetOutcome?.const === 'RESERVED' && !!comp && comp.settledAt?.type === 'null' && comp.assetOutcome?.const === 'CONFIRMED', 'H RELEASING·COMPENSATING은 비종결(settledAt null, 해제·보상 결과 미기록)');
+    const failed = S.SpaceOpening.allOf.find((c) => c.if?.properties?.status?.const === 'FAILED')?.then?.properties;
+    check(!!failed && !failed.assetOutcome.enum.includes('RESERVED') && !failed.assetOutcome.enum.includes('CONFIRMED'), 'H FAILED 는 확인된 결과(NONE·NOT_RESERVED·RELEASED·COMPENSATED)만');
+    check(/확인한 뒤에만/.test(open.op.description) && /결과를 추정하지 않는다/.test(open.op.description), 'H 개설 설명: 확인 후 종결, 결과 미확인 시 추정 금지·재시도');
+  }
   const settled = events.find(([, s]) => s.properties.type.const === 'community.space.opening-settled.v1')?.[1];
   check(!!settled && JSON.stringify(settled).includes('"outcome":{"const":"FAILED"}'), 'H opening-settled.v1: FAILED 에서 CONFIRMED(소모) 금지 규칙');
   const sc = events.find(([, s]) => s.properties.type.const === 'community.space.status-changed.v1')?.[1];
@@ -258,6 +268,30 @@ const refs = lastCells.flatMap((c) => [...c.matchAll(/`([A-Za-z][A-Za-z0-9.-]*)`
 check(lastCells.every((c) => /`/.test(c)), 'I 모든 계약 테스트 행에 계약 근거(operation·이벤트) 있음');
 const unknown = [...new Set(refs)].filter((r) => !opIds.has(r) && !evTypes.has(r));
 check(refs.length > 0 && unknown.length === 0, 'I CONTRACT_TESTS 가 참조한 operation·이벤트가 모두 계약에 있음', unknown.join(','));
+
+// ---------- J. 노출 근거·판정 순서, 미결 정책 비고정 ----------
+{
+  const ad = fs.readFileSync(path.join(ROOT, 'ACCESS_DECISION.md'), 'utf8');
+  const bases = [...ad.matchAll(/^\|\s*(E\d+)\s*\|/gm)].map((m) => m[1]);
+  check(deepEqual(bases, ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7']), 'J 승인된 노출 근거 E1~E7 표', bases.join(','));
+  const steps = [...ad.matchAll(/^\|\s*(\d)\s*\|[^\n]*\|\s*(?:모든 행동 )?(DENY|ALLOW) `?([A-Z_]+)`?/gm)].map((m) => `${m[2]} ${m[3]}`);
+  check(deepEqual(steps, ['DENY UNDETERMINED', 'DENY SPACE_NOT_FOUND', 'DENY SPACE_INACTIVE', 'DENY NOT_MEMBER', 'DENY PERMISSION_MISSING', 'ALLOW MEMBER_PERMITTED']), 'J 판정 순서 6단계(판정 불가 → 공간 없음 → 상태 → 멤버십 → 권한 → ALLOW)', steps.join(' / '));
+  const reasons = S.AccessDecision.properties.reasonCode.enum;
+  check(['UNDETERMINED', 'SPACE_NOT_FOUND', 'SPACE_INACTIVE', 'NOT_MEMBER', 'PERMISSION_MISSING', 'MEMBER_PERMITTED', 'GLOBAL_DEFAULT'].every((r) => reasons.includes(r)), 'J 판정 순서의 reasonCode 가 AccessDecision 에 있음');
+  const dsa = cOps.find((o) => o.op.operationId === 'decideSpaceAccess').op.description;
+  check(/예외 경로가 없다/.test(dsa) && !/SPACE_VIEW`?만 현재 멤버에게 ALLOW/.test(dsa), 'J decideSpaceAccess: 예외 경로 없음, 종료 공간 멤버 읽기 예외 없음');
+  // C1-P01·C1-P02 의 답을 고르는 이전 문구가 계약·문서에 남아 있지 않다
+  const FIXED = [/부모 CHANNEL 현재 멤버십을 요구/, /연쇄 해제하지 않는다/, /확정 전에는 상속하지 않는다/, /현재 멤버의 읽기만/, /현재 멤버 읽기만/, /채널 직속 TEAM은 거부/, /채널 직속 TEAM은 C1-P01 확정 전 금지/];
+  const texts = [['OpenAPI', fs.readFileSync(oasFile, 'utf8')], ...events.map(([f]) => [path.basename(f), fs.readFileSync(f, 'utf8')]), ...['DECISIONS_PENDING.md', 'TRACEABILITY.md', 'OPENING_FLOW.md', 'CONTRACT_TESTS.md', 'README.md'].map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')])];
+  const hits = texts.flatMap(([n, t]) => FIXED.filter((re) => re.test(t)).map((re) => `${n}:${re.source}`));
+  check(hits.length === 0, 'J C1-P01·C1-P02 결과를 고르는 확정 전 문구 없음', hits.join(', '));
+  const open = cOps.find((o) => o.op.operationId === 'requestSpaceOpening').op;
+  check((open['x-feature-flags'] || []).some((f) => f.name === 'community.nested-spaces' && f.default === false) && /COMMUNITY_POLICY_PENDING/.test(open.description), 'J C1-P01: 하위 공간 개설은 flag community.nested-spaces(기본 OFF)·409 COMMUNITY_POLICY_PENDING');
+  const jr = cOps.find((o) => o.op.operationId === 'createSpaceJoinRequest').op.description;
+  check(/초대 없는 가입 신청/.test(jr) && /createJoinRequest/.test(jr) && !/사실상 404/.test(jr), 'J #11 초대 없는 가입 신청(ID 기반) 유지, 발견 정책으로 막지 않음');
+  const ct2 = fs.readFileSync(path.join(ROOT, 'CONTRACT_TESTS.md'), 'utf8');
+  check(!/X1a|크루 `X1`\(부모 X\)/.test(ct2), 'J 계약 테스트 픽스처에 C1-P01 확정 전 존재할 수 없는 하위 공간 없음');
+}
 
 console.log(`\n합계: PASS ${pass} / FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

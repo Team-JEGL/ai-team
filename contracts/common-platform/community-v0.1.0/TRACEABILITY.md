@@ -11,7 +11,7 @@
 | V4.1 §5 항목 | 상태 | 계약 위치 |
 |---|---|---|
 | CommunitySpace `type` GLOBAL/CHANNEL/CREW/TEAM | 계약 | `SpaceType`, `CommunitySpace.type`, `space.created.v1.type` |
-| `parentId` | 계약(계층 규칙 일부 예약 C1-P01) | `CommunitySpace.parentId` + allOf 계층 규칙, `listChildSpaces`, `space.created.v1`(TEAM 부모 없음 거부 예시) |
+| `parentId` | 계약(하위 공간은 C1-P01 확정 전 보류) | `CommunitySpace.parentId` + allOf 계층 규칙, `listChildSpaces`, `space.created.v1`(TEAM 부모 없음 거부 예시). 부모가 GLOBAL이 아닌 공간은 flag `community.nested-spaces` OFF(409 `COMMUNITY_POLICY_PENDING`) |
 | `rootChannelId` | 계약 | `CommunitySpace.rootChannelId`(CHANNEL은 자기 자신, GLOBAL 아래 CREW는 null), `AccessDecision.rootChannelId`, `space.status-changed.v1` |
 | `ownerRef` | 계약 | `CommunitySpace.ownerRef`(PrincipalRef 1.0.0), 공통 공개 계약 `ownerRef` |
 | `status` DRAFT/SCHEDULED/ACTIVE/CLOSED/ARCHIVED | 계약 | `SpaceStatus`(허용 전이 포함), `changeSpaceStatus`, `adminChangeSpaceStatus`, `space.status-changed.v1`(다시 열기 거부 예시) |
@@ -23,7 +23,7 @@
 | ExternalBinding | 예약(C1-P03) | `ExternalBinding`, `listSpaceExternalBindings`(조회만, flag OFF) |
 | ALL은 공용 활동 공간이며 전체 비공개 데이터 접근 권한 아님 | 계약 | OpenAPI 머리말, `listChildSpaces`(GLOBAL 하위는 내가 멤버인 공간만), `decideSpaceAccess`(GLOBAL만으로 다른 공간 ALLOW 없음), CT-05 |
 | 다중 가입 허용 방향 | 계약 | `listMySpaces`(여러 공간 멤버십), 공간별 독립 `Membership` |
-| 채널 직속 팀 및 상위 가입 규칙(상세 정책 후보) | 예약(C1-P01) | `SpacePolicy.parentMembershipRule`, `CommunitySpace` 설명, 오류 `COMMUNITY_PARENT_NOT_ALLOWED`·`COMMUNITY_PARENT_MEMBERSHIP_REQUIRED` |
+| 채널 직속 팀 및 상위 가입 규칙(상세 정책 후보) | 예약(C1-P01) | `SpacePolicy.parentMembershipRule`, `CommunitySpace` 계층 자리, flag `community.nested-spaces`(기본 OFF), 오류 `COMMUNITY_POLICY_PENDING`(확정 전)·`COMMUNITY_PARENT_NOT_ALLOWED`·`COMMUNITY_PARENT_MEMBERSHIP_REQUIRED`(결정 후). 확정 전 동작은 어느 답도 고르지 않는다(DECISIONS_PENDING 2.1, ACCESS_DECISION 3장) |
 
 ### 1.2 채널 개설·생명주기
 
@@ -38,7 +38,7 @@
 | 유형·발견·가입 정책 분리 | 계약(값 예약) | `type`(공간), `discoveryPolicy`(발견, C1-P04), `joinPolicy`(가입, Q-08)를 서로 다른 필드로 둠 |
 | DRAFT/SCHEDULED/ACTIVE/CLOSED/ARCHIVED 상태 | 계약 | 1.1 `status` 행 |
 | 종료 시 진행 거래·퀘스트·일정 정리, 획득 보상 유지 | 계약(정리는 각 소유 서비스) | `space.status-changed.v1`(소비자: asset·commerce·adventure·schedule), `changeSpaceStatus` 설명, CT-16 |
-| 기록은 접근·보존 정책 준수 | 예약(C1-P02) | `SpacePolicy.retentionPolicy`, `decideSpaceAccess` 설명(확정 전 현재 멤버 읽기만, 삭제 없음) |
+| 기록은 접근·보존 정책 준수 | 예약(C1-P02) | `SpacePolicy.retentionPolicy`, `decideSpaceAccess` 판정 순서 3단계(종료·보관 공간 기록 DENY, 예외 없음), 공간 자체 정보만 현재 멤버에게(ACCESS_DECISION E5). 보존 기간·열람 범위·삭제 시점은 고르지 않음 |
 
 ### 1.3 개설권 흐름
 
@@ -48,9 +48,9 @@
 | Community 생성 대기 | 계약 | `OpeningStatus.SPACE_DRAFTED`, 공간 DRAFT, `space.created.v1`(DRAFT) |
 | Asset 확정 | 계약 | `OpeningStatus.ASSET_CONFIRMED`, `AssetOutcome.CONFIRMED` |
 | 활성화 | 계약 | `OpeningStatus.COMPLETED`, `space.status-changed.v1`(OPENING_COMPLETED), `space.opening-settled.v1` |
-| 실패 시 예약 해제 | 계약 | `AssetOutcome.RELEASED`·`NOT_RESERVED`, `opening-settled.v1`(FAILED+CONFIRMED 거부) |
-| 실패 시 보상 처리 | 계약 | `AssetOutcome.COMPENSATED`, `OpeningFailureCode.OPENING_ABANDONED` |
-| 동일 요청 재처리 안전 | 계약 | `Idempotency-Key` 필수, Asset 멱등 키 = `openingId`, 409 `COMMUNITY_ENTITLEMENT_IN_USE`, CT-20 |
+| 실패 시 예약 해제 | 계약 | `OpeningStatus.RELEASING`(해제 확인 대기, 비종결) → Asset 확인 후에만 `AssetOutcome.RELEASED`·`NOT_RESERVED`와 FAILED, `opening-settled.v1`(FAILED+CONFIRMED 거부), CT-23 |
+| 실패 시 보상 처리 | 계약 | `OpeningStatus.COMPENSATING`(보상 확인 대기, 비종결) → Asset 확인 후에만 `AssetOutcome.COMPENSATED`와 FAILED, `OpeningFailureCode.OPENING_ABANDONED`, CT-24 |
+| 동일 요청 재처리 안전 | 계약 | `Idempotency-Key` 필수, Asset 멱등 키 = `openingId`(예약)·예약 ID(확정·해제·보상), 결과 미확인 시 추정 없이 같은 키로 재시도, 409 `COMMUNITY_ENTITLEMENT_IN_USE`, CT-20·CT-23 |
 | 개설 완료 후 소유권은 Community 관리 | 계약 | `CommunitySpace.ownerRef`, OPENING_FLOW 2장 "소유권 분리" |
 
 ### 1.4 Group 이전·공개 계약·접근 검증·기본값·Discord
@@ -63,7 +63,7 @@
 | PUBLIC은 지정 범위 내 공개, PRIVATE=SELF, 추가 대상 제한(교집합) | 요청 | 같은 스키마의 조합 규칙과 예시 |
 | 채널 생성 데이터 기본 해당 채널, 하위 공간 데이터는 그 공간으로 좁힘 | 계약(기본 visibility·audience 값은 C1-P04) | `SpacePolicy.defaultPublication` 설명, `homeSpaceRef` 정의, `valid-channel-data-public-in-channel` |
 | 공개 상한 임의 확대 금지, 별도 명시적 공유 정책 | 계약(외부 공유 C1-P04) | `updateSpacePolicy` 설명, CT-15 |
-| 접근 검증(인증·차단/제한·현재 멤버십·원본 공간 상한·공개 상태·행동별 권한) | 계약 | `decideSpaceAccess`(멤버십·상태·권한), 리소스 공개 판정은 데이터 소유 서비스(공통 공개 계약). 차단은 social(Q-07 잔여) |
+| 접근 검증(인증·차단/제한·현재 멤버십·원본 공간 상한·공개 상태·행동별 권한) | 계약 | `decideSpaceAccess` 판정 순서(판정 불가 → 공간 없음 → 상태 → 멤버십 → 권한, 앞 단계 DENY 우선), 승인된 노출 근거 E1~E7(ACCESS_DECISION). 리소스 공개 판정은 데이터 소유 서비스(공통 공개 계약). 차단은 social(Q-07 잔여) |
 | 데이터 소유 서비스에서 검사, BFF/UI 숨김으로 대체 금지 | 계약 | OpenAPI 머리말, CT-04 |
 | 검색·추천·피드·첨부·캐시·알림·AI 컨텍스트·통계·외부 연동에도 같은 정책 | 계약 | CONTRACT_TESTS CT-05~CT-12 |
 | 탈퇴·차단·권한 변경 즉시 또는 안전한 무효화 | 계약(계정 탈퇴 Q-14 보류) | `membershipVersion`·`policyVersion`, 이벤트 member-left·role-changed·policy.updated, CT-09·CT-13~CT-16·CT-22 |
@@ -90,7 +90,7 @@
 | `getGroupMembership` | GET /groups/{groupId}/members/{userId} | `getSpaceMembership` | 서비스 scope `community.membership:read`. 권한 목록·버전 추가 |
 | `changeGroupMemberRole` | PATCH …/members/{userId} | `changeSpaceMemberRole` | |
 | `removeGroupMember` | DELETE …/members/{userId} | `removeSpaceMember` | LEFT·REMOVED 유지 |
-| `createJoinRequest` | POST /groups/{groupId}/join-requests | `createSpaceJoinRequest` | |
+| `createJoinRequest` | POST /groups/{groupId}/join-requests | `createSpaceJoinRequest` | 초대 없이 그룹 ID로 신청하는 흐름 유지(부모 GLOBAL인 CREW, 노출 근거 E4) |
 | `listGroupJoinRequests` | GET …/join-requests | `listSpaceJoinRequests` | |
 | `closeJoinRequest` | DELETE …/join-requests/{id} | `closeSpaceJoinRequest` | |
 | `approveJoinRequest` | POST …/join-requests/{id}/approval | `approveSpaceJoinRequest` | 그룹 명의 실행자 기록 유지 |
@@ -103,11 +103,11 @@
 
 ### 2.2 기능 (ROADMAP AC 3이 지정한 5가지)
 
-| 기능 | #11 | community | 
+| 기능 | #11 | community |
 |---|---|---|
 | 역할 | `GroupRoleKey`(Q-08), `changeGroupMemberRole`, `role-changed.v1` | `SpaceRoleKey`(Q-08), `SpaceRole`·`PermissionKey`, `changeSpaceMemberRole`, `membership.role-changed.v1` |
 | 가입 방식 | `Group.joinPolicy`(Q-08), `memberLimit` | `SpacePolicy.joinPolicy`·`memberLimit`(Q-08), `SpacePolicyInput` |
-| 가입 신청 | join-requests 4개 operation, `JoinRequest`, `JoinRequestStatus` | 같은 4개(`createSpaceJoinRequest`·`listSpaceJoinRequests`·`closeSpaceJoinRequest`·`approveSpaceJoinRequest`), 상태 값 보존 |
+| 가입 신청 | join-requests 4개 operation, `JoinRequest`, `JoinRequestStatus`. 비멤버는 그룹 조회 404(E1-D07)지만 그룹 ID로 초대 없이 신청, `joinPolicy`에 따라 즉시 승인 또는 PENDING | 같은 4개(`createSpaceJoinRequest`·`listSpaceJoinRequests`·`closeSpaceJoinRequest`·`approveSpaceJoinRequest`), 상태 값 보존. 초대 없는 ID 기반 신청을 부모 GLOBAL인 CREW에 그대로 유지(발견 정책 C1-P04와 무관, ACCESS_DECISION E4). 공간 조회는 여전히 비멤버 404 |
 | 초대 | invitations 6개 operation, `Invitation`, `InvitationStatus`, `invitation-created.v1`, 만료 E1-D04 | 같은 6개, 상태 값·만료 자리 보존, `membership.invitation-created.v1` |
 | 그룹 명의 실행자 기록 | `ActorContext{principal, executedBy USER, authority{groupId, role}}`, GROUP이면 authority 필수 | `ActorContext{principal, executedBy USER·SYSTEM, authority{spaceId, role}}`, GROUP이면 authority 필수(예시로 검증) |
 

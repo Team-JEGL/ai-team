@@ -5,6 +5,8 @@
 
 **원칙.** 미결 정책은 값 없이 구조만 둔다(`x-pending-decision`). 값 자리는 `PolicyKey` 문자열 패턴(`^[A-Z][A-Z0-9_]{1,39}$`)이나 null이다. 예시의 `Q08_*`·`C1P0n_*`는 자리표시자 픽스처다. 추천 기본값을 운영 확정 정책으로 쓰지 않는다(V4.1 §14).
 "확정 전 동작"은 정책 값이 아니라 **값이 없을 때 안전하게 거부하는 방향의 계약 동작**이다(V4.1 §5 "불확실하면 거부"). 리뷰에서 바꿀 수 있다.
+확정 전 동작은 결정할 질문의 **어느 답도 고르지 않아야 한다**. 답에 따라 결과가 달라지는 상황이면, 그 상황이 생기지 않게 기능을 보류(flag OFF, 409 `COMMUNITY_POLICY_PENDING`)하거나 노출 근거 없음으로 거부한다.
+노출 근거 전체와 판정 순서는 [ACCESS_DECISION](ACCESS_DECISION.md)에 있다.
 
 ## 1. 확정 결정 — 계약에 반영함
 
@@ -21,10 +23,10 @@
 
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 전 동작 (계약) | 상위 |
 |---|---|---|---|---|
-| C1-P01 | 채널 직속 팀·상위 가입 규칙: TEAM을 CHANNEL 바로 아래 둘 수 있는지, 하위 공간 가입에 상위 공간 멤버십이 필요한지, 상위 탈퇴 시 하위 멤버십 연쇄 해제, 권한 상속 | `SpacePolicy.parentMembershipRule`(PolicyKey·null), `CommunitySpace` 계층 규칙, `PermissionKey` 상속 여부, `removeSpaceMember`·`createSpaceJoinRequest`·`acceptSpaceInvitation` 설명, 오류 `COMMUNITY_PARENT_NOT_ALLOWED`·`COMMUNITY_PARENT_MEMBERSHIP_REQUIRED` | TEAM 부모는 CREW만(채널 직속 TEAM 거부). CHANNEL 하위 공간 가입·초대 수락에 부모 CHANNEL 현재 멤버십 요구. 연쇄 해제 없음. 권한 상속 없음 | Q-36 |
-| C1-P02 | 보존기간: 종료·보관 공간 기록의 보존 기간, 접근 범위, 삭제·익명화 | `SpacePolicy.retentionPolicy`(PolicyKey·null), `changeSpaceStatus`·`decideSpaceAccess` 설명, `status-changed.v1` | 삭제 없음. CLOSED·ARCHIVED는 현재 멤버의 `SPACE_VIEW`만 ALLOW, 쓰기 거부 | Q-36 |
+| C1-P01 | 채널 직속 팀·상위 가입 규칙: TEAM을 CHANNEL 바로 아래 둘 수 있는지, 하위 공간 가입에 상위 공간 멤버십이 필요한지, 상위 탈퇴 시 하위 멤버십 처리(유지·해제), 권한 상속 | `SpacePolicy.parentMembershipRule`(PolicyKey·null), `CommunitySpace` 계층 자리(CREW 부모 GLOBAL·CHANNEL, TEAM 부모 CREW·CHANNEL), `PermissionKey` 상속 여부, feature flag `community.nested-spaces`(기본 OFF), 오류 `COMMUNITY_PARENT_NOT_ALLOWED`·`COMMUNITY_PARENT_MEMBERSHIP_REQUIRED`(결정 후 사용) | **하위 공간 보류.** 부모가 GLOBAL이 아닌 공간(CHANNEL 아래 CREW·TEAM, CREW 아래 TEAM)은 개설하지 않는다(409 `COMMUNITY_POLICY_PENDING`). 그래서 상위 가입 요건·연쇄 처리·상속이 적용될 관계가 생기지 않는다. 네 질문 모두 답을 고르지 않는다. #11 그룹(= 부모 GLOBAL인 CREW)은 영향 없음 | Q-36 |
+| C1-P02 | 보존기간: 종료·보관 공간 기록의 보존 기간, 접근 범위(멤버 열람 허용 여부 포함), 삭제·익명화 시점, 이미 종료된 공간에 대한 적용 | `SpacePolicy.retentionPolicy`(PolicyKey·null), `changeSpaceStatus`·`decideSpaceAccess` 설명, `status-changed.v1` | **노출 근거 없음 → 거부.** CLOSED·ARCHIVED 공간 안 기록의 판정은 현재 멤버에게도 DENY `SPACE_INACTIVE`(판정 순서 3단계, 예외 없음). 공간 자체의 식별·상태 정보만 현재 멤버에게 보인다(근거 E5). 되돌릴 수 없는 보존 만료 처리(삭제·익명화)는 값이 없으므로 실행하지 않는다. 보존 기간·열람 범위·삭제 시점은 고르지 않는다 | Q-36 |
 | C1-P03 | Discord 동기화: 계정 연결, 역할 동기화 방향·범위, 오류·철회 처리, 실제 API·권한 계약 | `ExternalBinding`(provider·externalKind·status·`syncPolicy` PolicyKey·null), `listSpaceExternalBindings`(조회만), feature flag `community.external-binding`(기본 OFF) | 등록·동기화 API 없음, 목록은 빈 결과, 비공개 정보 자동 전송 금지 | Q-36, Q-22 |
-| C1-P04 | 공개 기본값·외부 공유·발견: 공간 발견 정책 값(공개 목록·숨김), 비멤버 노출 범위, 공간 생성 리소스의 기본 visibility·audience, CUSTOM 대상 목록 계약, 외부 공유 | `SpacePolicy.discoveryPolicy`(PolicyKey), `SpacePolicy.defaultPublication`(null 허용), `SpacePolicyInput.discoveryPolicy`, 공통 공개 계약 `customAudienceId`, `getSpace`·`listChildSpaces`·`createSpaceJoinRequest` 설명 | 비멤버에게 공간이 보이지 않는다(404). 공간 검색 경로 없음. 기본 공개값을 추정하지 않으며 생성 요청에 공개값 명시. 기본 상한은 생성 공간(V4.1 §5 확정 방향) | Q-36 |
+| C1-P04 | 공개 기본값·외부 공유·발견: 공간 발견 정책 값(공개 목록·숨김), 비멤버 노출 범위, 공간 생성 리소스의 기본 visibility·audience, CUSTOM 대상 목록 계약, 외부 공유 | `SpacePolicy.discoveryPolicy`(PolicyKey), `SpacePolicy.defaultPublication`(null 허용), `SpacePolicyInput.discoveryPolicy`, 공통 공개 계약 `customAudienceId`, `getSpace`·`listChildSpaces`·`createSpaceJoinRequest` 설명 | 비멤버에게 공간이 보이지 않는다(404). 공간 검색 경로 없음. 단 #11에 이미 있던 ID 기반 초대 없는 가입 신청은 부모가 GLOBAL인 CREW에 한해 유지한다(근거 E4, AC 3 호환). CHANNEL에 대한 초대 없는 신청은 받지 않는다. 기본 공개값을 추정하지 않으며 생성 요청에 공개값 명시. 기본 상한은 생성 공간(V4.1 §5 확정 방향) | Q-36 |
 
 ### 2.2 그 밖의 미결 결정
 

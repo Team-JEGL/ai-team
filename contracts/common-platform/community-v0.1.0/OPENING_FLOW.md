@@ -17,32 +17,45 @@ stateDiagram-v2
   SPACE_DRAFTED --> ASSET_CONFIRMED: ENTITLEMENT_ITEM · Asset 확정(1회 소모)
   ASSET_CONFIRMED --> COMPLETED: 활성화(ACTIVE 또는 SCHEDULED)
   SPACE_DRAFTED --> COMPLETED: PERMISSION · AI_EVENT 활성화
-  REQUESTED --> FAILED: 권한·아이템 검증 실패 (NOT_RESERVED / NONE)
-  ASSET_RESERVED --> FAILED: 공간 생성 실패·취소 → 예약 해제 (RELEASED)
-  SPACE_DRAFTED --> FAILED: 확정 실패·취소 → 예약 해제 (RELEASED), DRAFT 공간 CLOSED(OPENING_FAILED)
-  ASSET_CONFIRMED --> FAILED: 개설 포기(운영 조치) → 보상 (COMPENSATED)
+  REQUESTED --> FAILED: 권한 검증 실패(Asset 호출 전) 또는 Asset이 예약 거부를 확정 응답 (NONE / NOT_RESERVED)
+  REQUESTED --> RELEASING: 예약 응답 미확인 후 포기·취소 (예약 여부 모름)
+  ASSET_RESERVED --> RELEASING: 공간 생성 실패·취소
+  SPACE_DRAFTED --> RELEASING: 확정 거부·취소
+  RELEASING --> RELEASING: 해제 응답 없음·결과 미확인 → 같은 키로 재시도
+  RELEASING --> FAILED: Asset이 해제 성공 또는 예약 없음을 확인 (RELEASED / NOT_RESERVED)
+  ASSET_CONFIRMED --> COMPENSATING: 개설 포기(운영 조치)
+  COMPENSATING --> COMPENSATING: 보상 응답 없음·결과 미확인 → 같은 키로 재시도
+  COMPENSATING --> FAILED: Asset이 보상 성공을 확인 (COMPENSATED)
   COMPLETED --> [*]
   FAILED --> [*]
 ```
 
+**종결 조건.** `FAILED`는 Asset이 결과를 확인한 뒤에만 기록한다. `RELEASING`·`COMPENSATING`과 Asset 결과를 모르는 동안은 종결이 아니다.
+그동안 `settledAt`은 null, `space.opening-settled.v1`은 발행하지 않으며, 같은 아이템을 쓰는 다른 개설 요청은 409 `COMMUNITY_ENTITLEMENT_IN_USE`다.
+DRAFT 공간은 `FAILED`로 종결할 때 CLOSED(OPENING_FAILED)로 바꾼다. 그 전까지는 DRAFT로 남고 요청자 외에는 보이지 않는다(ACCESS_DECISION E6).
+
 | 단계 | community가 하는 일 | 발행 이벤트 | 실패 시 |
 |---|---|---|---|
-| 접수 | 권한·입력 검증, `openingId`·`spaceId` 발급, `SpaceOpening` 저장(REQUESTED). 같은 `Idempotency-Key` 재요청은 저장된 `SpaceOpening` 재현 | — | 검증 실패는 동기 오류(400·403·404·409). 아이템 검증 실패는 FAILED·NOT_RESERVED |
-| Asset 예약 | Asset에 예약 요청(멱등 키 = `openingId`, 목적 = 공간 개설, 대상 = `entitlementItemRef`, 보유자 = 요청 사용자) | — | 예약 거부(미보유·잠금·다른 예약·귀속 위반) → FAILED·NOT_RESERVED, `ENTITLEMENT_UNAVAILABLE` 또는 `RESERVATION_FAILED` |
-| 생성 대기 | 공간을 DRAFT로 생성, 개설자 멤버십(FOUNDER) 생성 | `space.created.v1`(DRAFT), `membership.member-joined.v1`(FOUNDER) | 생성 실패 → 예약 해제 → FAILED·RELEASED, `SPACE_CREATION_FAILED` |
-| Asset 확정 | Asset에 확정 요청(같은 예약 ID, 멱등). 이때 아이템이 1회 소모된다 | — | 확정 거부(예약 만료 등) → 예약 해제 시도 → FAILED·RELEASED, DRAFT 공간 CLOSED(OPENING_FAILED) |
-| 활성화 | 공간을 ACTIVE(예약 시작이면 SCHEDULED)로 바꾼다. 확정 뒤 활성화는 내부 멱등 단계라 실패해도 재시도한다 | `space.status-changed.v1`(OPENING_COMPLETED, SYSTEM), `space.opening-settled.v1`(COMPLETED) | 운영자가 개설을 포기하면 Asset 보상 요청 → FAILED·COMPENSATED, `OPENING_ABANDONED` |
+| 접수 | 권한·입력 검증, `openingId`·`spaceId` 발급, `SpaceOpening` 저장(REQUESTED). 같은 `Idempotency-Key` 재요청은 저장된 `SpaceOpening` 재현 | — | 검증 실패는 동기 오류(400·403·404·409). 부모가 GLOBAL이 아니면 409 `COMMUNITY_POLICY_PENDING`(C1-P01, flag OFF) |
+| Asset 예약 | Asset에 예약 요청(멱등 키 = `openingId`, 목적 = 공간 개설, 대상 = `entitlementItemRef`, 보유자 = 요청 사용자) | — | Asset이 거부를 **확정 응답**(미보유·잠금·다른 예약·귀속 위반) → FAILED·NOT_RESERVED, `ENTITLEMENT_UNAVAILABLE`. 응답 없음·결과 미확인 → 같은 키로 재시도. 포기하면 RELEASING(예약 여부 모름, `RESERVATION_FAILED`) |
+| 생성 대기 | 공간을 DRAFT로 생성, 개설자 멤버십(FOUNDER) 생성 | `space.created.v1`(DRAFT), `membership.member-joined.v1`(FOUNDER) | 생성 실패 → RELEASING(`SPACE_CREATION_FAILED`) |
+| Asset 확정 | Asset에 확정 요청(같은 예약 ID, 멱등). 이때 아이템이 1회 소모된다 | — | 확정 거부(예약 만료 등)를 확정 응답 → RELEASING. 응답 없음·결과 미확인 → 확정을 같은 키로 재시도해 결과를 먼저 확인(확인 전 해제 요청 금지) |
+| 해제 확인 대기(RELEASING) | 예약 해제 요청(같은 예약 ID 또는 예약 ID를 모르면 `openingId`, 멱등)을 확인될 때까지 재시도 | — | Asset이 해제 성공 확인 → FAILED·RELEASED. 예약이 없었다고 확인 → FAILED·NOT_RESERVED. 둘 다 아니면 종결하지 않는다 |
+| 활성화 | 공간을 ACTIVE(예약 시작이면 SCHEDULED)로 바꾼다. 확정 뒤 활성화는 내부 멱등 단계라 실패해도 재시도한다 | `space.status-changed.v1`(OPENING_COMPLETED, SYSTEM), `space.opening-settled.v1`(COMPLETED) | 운영자가 개설을 포기하면 COMPENSATING(`OPENING_ABANDONED`) |
+| 보상 확인 대기(COMPENSATING) | 보상 요청(같은 예약 ID, 사유, 멱등)을 확인될 때까지 재시도 | — | Asset이 보상 성공 확인 → FAILED·COMPENSATED. 그 전에는 종결하지 않는다 |
 
-FAILED로 끝나면 `space.opening-settled.v1`(FAILED)을 한 번 발행한다. DRAFT 공간이 있었다면 `space.status-changed.v1`(DRAFT→CLOSED, OPENING_FAILED)도 발행한다.
+FAILED로 종결할 때 `space.opening-settled.v1`(FAILED)을 한 번 발행한다. DRAFT 공간이 있었다면 그때 `space.status-changed.v1`(DRAFT→CLOSED, OPENING_FAILED)도 발행한다.
 
 ## 2. 보장 (계약 테스트 CT-20·CT-21)
 
 | 보장 | 방법 |
 |---|---|
-| 같은 요청 재처리 안전 | `Idempotency-Key` 필수. 같은 키 → 같은 `openingId`. Asset 호출의 멱등 키는 `openingId`라 재시도해도 예약·확정·해제가 한 번만 일어난다 |
+| 같은 요청 재처리 안전 | `Idempotency-Key` 필수. 같은 키 → 같은 `openingId`. Asset 호출의 멱등 키는 `openingId`(예약)·예약 ID(확정·해제·보상)라 재시도해도 예약·확정·해제·보상이 한 번만 일어난다 |
+| 결과 미확인 시 추정 금지 | Asset 응답이 없거나 결과를 알 수 없으면 성공·실패 어느 쪽으로도 기록하지 않는다. 같은 키로 같은 요청을 재시도해 확인한다. 확정 결과를 모르는 동안 해제를 요청하지 않는다(확정됐을 수 있는 아이템을 해제로 처리하지 않기 위해) |
+| 확인 후에만 종결 | `RELEASED`·`NOT_RESERVED`·`COMPENSATED`와 `FAILED`·`settledAt`·`opening-settled.v1`은 Asset의 확인 응답을 받은 뒤에만 기록한다. 재시도 간격·횟수 상한·운영 경보는 구현 설정(V41-CM1)이며, 상한을 넘어도 종결하지 않고 운영 조치 대상으로 남긴다 |
 | 개설권 중복 소모 없음 | 확정은 예약 1건에 대해서만, 1회. 다른 키로 같은 아이템을 쓰는 진행 중 요청은 409 `COMMUNITY_ENTITLEMENT_IN_USE`(Asset 예약도 거부). `opening-settled.v1`에서 COMPLETED+ENTITLEMENT_ITEM이면 assetOutcome은 반드시 CONFIRMED |
-| 실패 시 자산 보존 | 확정 전 실패는 모두 해제(RELEASED) 또는 미예약(NOT_RESERVED). `opening-settled.v1`에서 FAILED+CONFIRMED는 스키마가 거부한다 |
-| 확정 후 실패 | 활성화는 재시도로 끝까지 진행한다. 개설을 포기할 때만 보상(COMPENSATED)한다. 보상의 형태(같은 아이템 재지급·대체 지급)는 Asset 정책이다(C1-P05·V41-A1) |
+| 실패 시 자산 보존 | 확정 전 실패는 모두 해제 확인(RELEASED) 또는 예약 없음 확인(NOT_RESERVED)으로 끝난다. `opening-settled.v1`에서 FAILED+CONFIRMED는 스키마가 거부한다 |
+| 확정 후 실패 | 활성화는 재시도로 끝까지 진행한다. 개설을 포기할 때만 보상하며, 보상 확인 뒤에만 FAILED·COMPENSATED로 끝난다. 보상의 형태(같은 아이템 재지급·대체 지급)는 Asset 정책이다(C1-P05·V41-A1) |
 | 소유권 분리 | 개설 완료 후 공간 소유(`ownerRef`)는 community가 관리한다. 아이템 소유권·양도는 공간 소유에 영향을 주지 않는다. 아이템은 플랫폼 관리자 권한이나 다른 공간 데이터 접근권을 주지 않는다 |
 
 ## 3. Asset 쪽에 요구하는 인터페이스 (V41-A1 계약에서 정함)
@@ -51,16 +64,17 @@ asset-service 계약은 아직 없다(E6-01·V41-A1, V4.1 Phase 3). community �
 
 | 요구 | 의미 |
 |---|---|
+| 결과 확인 가능 | 모든 호출은 멱등이며, 같은 키로 다시 부르면 처음 결과를 그대로 돌려준다(성공·확정 거부 구분). 결과를 모르는 호출자가 재시도로 결과를 확인할 수 있어야 한다 |
 | 예약(reserve) | 입력: 아이템 개체 참조, 보유자(USER), 목적(공간 개설), 멱등 키(`openingId`). 출력: 예약 ID. 소유권·현재 버전·행위 정책(usable)·귀속·잠금/예약을 같은 트랜잭션으로 검증한다(V4.1 §7.4). 사용자 잠금(User Lock)이 걸린 아이템은 예약하지 않는다 |
 | 확정(confirm) | 입력: 예약 ID. 멱등. 아이템 1회 소모(소모형) 또는 효과 사용 기록(소유형·횟수형). 원장·감사 이력 |
-| 해제(release) | 입력: 예약 ID. 멱등. 아이템 상태 원복 |
+| 해제(release) | 입력: 예약 ID 또는 `openingId`. 멱등. 아이템 상태 원복. 응답은 "해제됨"과 "이 키의 예약 없음"을 구분하고, 이미 확정된 예약이면 해제하지 않고 그 사실을 돌려준다 |
 | 보상(compensate) | 입력: 확정된 예약 ID, 사유. 멱등. 운영 승인 정책은 Asset·관리자 승인 범위(Q-36) |
 | 예약 만료 | 예약에 만료가 있으면 그 값과 만료 시 처리(자동 해제)를 알려 준다. community는 만료 전에 확정하거나 해제한다 |
 
-## 4. 경로별 권한 (확정 전 동작, C1-P05·C1-P06)
+## 4. 경로별 권한 (확정 전 동작, C1-P01·C1-P05·C1-P06)
 
 | 경로 | CHANNEL | CREW | TEAM |
 |---|---|---|---|
-| PERMISSION | 플랫폼 관리자 위임 권한(D-B16) | 부모(GLOBAL·CHANNEL)에서 `SPACE_CREATE_CHILD`(Q-08). GLOBAL 아래는 #11 `createGroup`처럼 허용 | 부모 CREW에서 `SPACE_CREATE_CHILD`(Q-08). 채널 직속 TEAM은 거부(C1-P01) |
+| PERMISSION | 플랫폼 관리자 위임 권한(D-B16) | 부모 GLOBAL: `SPACE_CREATE_CHILD`(Q-08), #11 `createGroup`처럼 허용. 부모 CHANNEL: C1-P01 확정 전 409 `COMMUNITY_POLICY_PENDING` | C1-P01 확정 전 409 `COMMUNITY_POLICY_PENDING`(TEAM은 부모가 항상 CHANNEL·CREW) |
 | ENTITLEMENT_ITEM | 허용 | 거부(C1-P05 확정 전) | 거부(C1-P05 확정 전) |
 | AI_EVENT | flag `community.opening.ai-event` OFF → 409 | 같음 | 같음 |

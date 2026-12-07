@@ -1,6 +1,6 @@
 # Community/Privacy 계약 초안 community-v0.1.0 (ROADMAP 7.3 B-3, V41-C1)
 
-작성 2026-12-04 · 재검증 2026-12-07 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
+작성 2026-12-04 · 재검증·리뷰 반영 2026-12-07 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
 요구: `docs/common-platfom/ROADMAP.md` 7.3 B-3, `PLATFORM_REQUIREMENTS.md` V4.1 §5, `ARCHITECTURE_GAP_ANALYSIS.md` C-02·C-06a·G41-04·G41-17, `MIGRATION_PLAN.md` 5장 G1.
 확정 결정: Q-27(Group은 Community로 시작, D-V41-07), Q-30(공개 모델은 Q-04 값 유지 + 매핑, D-V41-09), Q-29(CloudEvents 유지, D-V41-10).
 
@@ -24,14 +24,15 @@
 | `community-service/events/` | 이벤트 8종(`community.space.events` 3, `community.membership.events` 4, `community.policy.events` 1)과 예시 47건(valid 19, invalid 28) |
 | `platform-common/schemas/` | T-A 1.0.0 스키마 5종·봉투 1.1.0 사본(원본과 일치 검사), **제안** 2종: 공통 공개 계약 `resource-publication` 1.0.0, 봉투 1.2.0 |
 | `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
-| `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함) |
+| `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함). 24건(valid 11, invalid 13). 폴더 전체 예시는 71건(valid 30, invalid 41) |
 | `auth-service/scopes.yaml` | e1 scope 카탈로그 그대로 + community audience·scope 6개(제안) |
 | `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~I) |
 | [TRACEABILITY](TRACEABILITY.md) | V4.1 §5 항목별 대응표, #11 그룹 계약 100% 대응표 (AC 2·3) |
-| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상, 재처리 안전) (AC 2) |
+| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 결과 미확인 시 재시도, 재처리 안전) (AC 2) |
+| [ACCESS_DECISION](ACCESS_DECISION.md) | 승인된 노출 근거 E1~E7, 접근 판정 순서(앞 단계 DENY 우선), 미결 정책과의 관계 (AC 2·3·5) |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 공통 공개 계약과 Q-04 매핑(C-06a), 봉투 1.2.0 변경 요청 (AC 4) |
 | [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08, Q-14 등), 기술 선택 (AC 5) |
-| [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22 (AC 6) |
+| [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22, 개설권 정산·#11 호환·하위 공간 보류 CT-23~CT-26 (AC 6) |
 | [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 (AC 1) |
 
 ## 이벤트 type과 Topic
@@ -54,7 +55,8 @@ Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*
 | `COMMUNITY_PERMISSION_DENIED` | 403 | 대상은 보이지만 행동 권한(Permission) 없음 |
 | `COMMUNITY_SPACE_FULL`, `COMMUNITY_ALREADY_MEMBER`, `COMMUNITY_JOIN_NOT_ALLOWED`, `COMMUNITY_LAST_MANAGER`, `COMMUNITY_INVITATION_NOT_PENDING` | 409 | #11 그룹 오류 대체(TRACEABILITY 2.4) |
 | `COMMUNITY_SPACE_STATUS_CONFLICT` | 409 | 허용되지 않은 상태 전이, 종료 공간 쓰기 |
-| `COMMUNITY_PARENT_NOT_ALLOWED`, `COMMUNITY_PARENT_MEMBERSHIP_REQUIRED` | 409 | 계층·상위 가입 규칙(C1-P01 확정 전 동작) |
+| `COMMUNITY_POLICY_PENDING` | 409 | 결과가 미결 정책에 달린 기능을 결정 전에 요청함(하위 공간 개설, C1-P01, flag `community.nested-spaces` OFF) |
+| `COMMUNITY_PARENT_NOT_ALLOWED`, `COMMUNITY_PARENT_MEMBERSHIP_REQUIRED` | 409 | 계층·상위 가입 규칙. C1-P01 결정 후에만 쓴다(자리 예약) |
 | `COMMUNITY_OPENING_METHOD_NOT_ALLOWED` | 409 | 허용되지 않은 개설 경로(C1-P05·C1-P06) |
 | `COMMUNITY_ENTITLEMENT_IN_USE` | 409 | 같은 개설권 아이템을 쓰는 다른 진행 중 요청 |
 
@@ -64,6 +66,7 @@ Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*
 |---|---|---|
 | `community.opening.ai-event` | AI_EVENT 개설 경로 | C1-P06 결정 |
 | `community.external-binding` | 외부 연동(Discord) 등록·동기화 | C1-P03 결정, Discord API·권한 계약 검토 |
+| `community.nested-spaces` | 부모가 GLOBAL이 아닌 공간(채널 아래 크루·팀, 크루 아래 팀) 개설 | C1-P01 결정(채널 직속 팀, 상위 가입 요건, 상위 탈퇴 시 하위 멤버십 처리, 권한 상속) |
 
 ## 이식 시 주의
 
