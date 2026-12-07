@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:platform-common:schema:admin-audit-record:1",
   "title": "V41-C2 Admin Audit Record (draft)",
   "type": "object",
   "additionalProperties": false,

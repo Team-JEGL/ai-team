@@ -1,14 +1,14 @@
 # V41-C2 관리자 감사·feature flag 공통 계약 초안
 
-상태 **독립 리뷰 전**. [ROADMAP §7.3](../../../docs/common-platfom/ROADMAP.md)의 V41-C2는 선행 의존성이 없다. 기계 판독 계약은 [관리자 감사 레코드 JSON Schema](schemas/admin-audit-record.schema.json)다. 서비스별 감사 저장소에 남기는 논리 레코드 형식이다.
+상태 **독립 리뷰 전**. [ROADMAP §7.3](../../../docs/common-platfom/ROADMAP.md#73-v41-첫-병렬-묶음-동시-3개)의 V41-C2는 선행 의존성이 없다. 기계 판독 계약은 [관리자 감사 레코드 JSON Schema](schemas/admin-audit-record.schema.json)다. 서비스별 감사 저장소에 남기는 논리 레코드 형식이다.
 
 ## 근거와 필드
 
-[V4.1 §10·§11·§14](../../../docs/common-platfom/PLATFORM_REQUIREMENTS.md)의 관리자 조치 감사와 민감 원문 최소화를 적용한다. [EVENT_CONTRACT_PLAN §3·§4.3](../../../docs/common-platfom/EVENT_CONTRACT_PLAN.md)의 서비스별 감사 저장, `PrincipalRef`·`ResourceRef`·`correlationid`를 재사용한다. 식별자와 시각은 [공통 규약 §2·§3](../v0.1.0-draft/platform-common/CONVENTIONS.md)을 따른다. 아래 필드는 모두 필수다.
+[V4.1 §10 관리자 조치 감사](../../../docs/common-platfom/PLATFORM_REQUIREMENTS.md#10-ai-agent--admin-console)와 [§11 공통 연동](../../../docs/common-platfom/EVENT_CONTRACT_PLAN.md#11-공통-연동--migration)의 민감 원문 최소화를 적용한다. [EVENT_CONTRACT_PLAN §3·§4.3](../../../docs/common-platfom/EVENT_CONTRACT_PLAN.md)의 서비스별 감사 저장, `PrincipalRef`·`ResourceRef`·`correlationid`를 재사용한다. 식별자와 시각은 [공통 규약 §2·§3](../v0.1.0-draft/platform-common/CONVENTIONS.md)을 따른다. 아래 필드는 모두 필수다.
 
 | 필드 | 작성 규칙 |
 | --- | --- |
-| `actor` | 인증·실행 문맥에서 확인한 `PrincipalRef {type,id}`. 위임 호출에서도 실제 실행 주체를 식별한다. |
+| `actor` | 인증·실행 문맥에서 확인한 `PrincipalRef {type,id}`. 위임 호출에서도 실제 실행 주체를 식별한다. 공통 참조 모델의 UUID 형식을 바탕으로, 이 감사 레코드의 플랫폼 발급 주체 ID에는 공통 식별자 규약의 소문자 UUID v7 정규형을 적용한다. |
 | `action` | 처리 서비스에서 정의한 안정적인 행위 코드. |
 | `target` | 소유 서비스가 확인한 `ResourceRef {namespace,type,id}`. 플랫폼 대상 ID는 소문자 UUID v7. 외부 ID도 민감 정보가 없는 불투명 식별자여야 한다. |
 | `reason` | 서버가 허용 목록에서 확인한 사유 코드. 사용자 입력 설명을 복사하지 않는다. |
@@ -33,8 +33,17 @@
 | D-B16 · Q-13 · Q-36 | 변경·조회·승인 권한과 역할 매트릭스, 고위험 승인 범위. [기존 권한 초안 §6](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스--미확정-d-b16)과 관리자 MFA 요구를 따른다. |
 | Q-36 | 환경별 사용 승인, 배포 순서·시점, 점진 적용 범위와 롤백 정책 |
 
-결정 출처는 [DECISIONS](../../../docs/common-platfom/DECISIONS.md)와 [기존 계약의 미결 목록](../v0.1.0-draft/DECISIONS_PENDING.md)이다.
+결정 출처는 [V4.1 §14 Decision Log](../../../docs/common-platfom/DECISIONS.md#14-decision-log--확정-방향과-미결-상세-정책)와 [기존 계약의 미결 목록](../v0.1.0-draft/DECISIONS_PENDING.md)이다.
 
 ## 검증
 
-이 디렉터리에서 `python3 verify.py`를 실행한다(Python `jsonschema[format]` 필요). Draft 2020-12 메타스키마와 레코드 형식, 필수 필드 누락, 민감 원문 속성, flag 형식·무변경 거부를 확인한다. 별도 구현 검증에서 유효값 판정, 서버 게이트, 변경과 감사의 동시 확정, 재시도 및 코드 허용 목록을 확인할 수 있다.
+저장소 루트에서 Python 3.10 이상과 `venv`·`pip`로 격리 환경을 만든다. 날짜·시간 검증에는 `rfc3339-validator`가 필요하며, UUID 검증은 `jsonschema`에 포함된다.
+
+```bash
+v41c2_venv=$(mktemp -d)
+python3 -m venv "$v41c2_venv"
+"$v41c2_venv/bin/python" -m pip install 'jsonschema==4.25.1' 'rfc3339-validator==0.1.4'
+"$v41c2_venv/bin/python" contracts/common-platform/admin-audit-v0.1.0/verify.py
+```
+
+Draft 2020-12 메타스키마와 레코드 형식, 필수 필드 누락, 민감 원문 속성, flag 형식·무변경 거부를 확인한다. 별도 구현 검증에서 유효값 판정, 서버 게이트, 변경과 감사의 동시 확정, 재시도 및 코드 허용 목록을 확인할 수 있다.

@@ -59,6 +59,10 @@ def main():
         "sub-millisecond time": {**audit, "time": "2026-12-07T09:00:00.1234Z"},
         "flag string value": {**flag, "after": {"enabled": "true"}},
         "flag target with another action": {**flag, "action": audit["action"]},
+        "flag target ID is a name": {**flag, "target": {**flag["target"], "id": "example-flag"}},
+        "flag target ID is not UUID v7": {
+            **flag, "target": {**flag["target"], "id": "01900000-0000-4000-8000-000000000002"},
+        },
         "flag action with another target": {**flag, "target": audit["target"]},
         "flag without flag snapshot": {**flag, "before": audit["before"]},
         "domain with flag snapshot": {**audit, "before": flag["before"]},
