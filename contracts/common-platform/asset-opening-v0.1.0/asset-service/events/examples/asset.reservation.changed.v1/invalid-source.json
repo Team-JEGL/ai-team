@@ -1,0 +1,17 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee404",
+  "source": "/community-service",
+  "type": "asset.reservation.changed.v1",
+  "subject": "reservation/01a22161-fe80-7000-8000-00000000f201",
+  "time": "2026-12-04T01:00:04Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:asset-service:event:asset.reservation.changed.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000f201",
+  "data": {
+    "openingId": "01a22161-fe80-7000-8000-00000000f101",
+    "reservationId": "01a22161-fe80-7000-8000-00000000f201",
+    "previousStatus": "CONFIRMED",
+    "reservationStatus": "COMPENSATED"
+  }
+}
