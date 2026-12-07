@@ -2038,7 +2038,7 @@ components:
                 $ref: "#/components/schemas/Instant"
     SpaceOpening:
       type: object
-      description: 개설 요청. `openingId`는 Asset 예약 멱등 키다. 상태 규칙은 OpeningStatus·AssetOutcome과 OPENING_FLOW.md
+      description: 개설 요청. `openingId`는 Asset 예약 멱등 키다. 상태 규칙은 OpeningStatus·AssetOutcome과 OPENING_FLOW.md. 상태별 필드 조합은 OPENING_FLOW.md 1.1 표(O1~O14)와 1:1인 oneOf로만 유효하다
       required:
         - openingId
         - spaceId
@@ -2108,10 +2108,6 @@ components:
             properties:
               entitlementItemRef:
                 type: "null"
-              assetReservationId:
-                type: "null"
-              assetOutcome:
-                const: NONE
         - if:
             properties:
               method:
@@ -2120,137 +2116,254 @@ components:
             properties:
               entitlementItemRef:
                 $ref: "#/components/schemas/ResourceRef"
-        - if:
-            properties:
-              status:
-                const: COMPLETED
-          then:
-            properties:
-              failureCode:
-                type: "null"
-              settledAt:
-                $ref: "#/components/schemas/Instant"
-        - if:
-            properties:
-              status:
-                const: FAILED
-          then:
-            properties:
-              failureCode:
-                $ref: "#/components/schemas/OpeningFailureCode"
-              settledAt:
-                $ref: "#/components/schemas/Instant"
-              assetOutcome:
-                enum:
-                  - NONE
-                  - NOT_RESERVED
-                  - RELEASED
-                  - COMPENSATED
-        - if:
-            properties:
-              status:
-                enum:
-                  - REQUESTED
-                  - ASSET_RESERVED
-                  - SPACE_DRAFTED
-                  - ASSET_CONFIRMED
-          then:
-            properties:
-              failureCode:
-                type: "null"
-              settledAt:
-                type: "null"
-        - if:
-            properties:
-              status:
-                const: RELEASING
-          then:
-            description: 해제 확인 대기. 실패 사유는 정해졌지만 종결되지 않았다. 예약 성립이 확인됐으면 RESERVED(예약 ID 있음), 예약 결과를 모르면 UNKNOWN(예약 ID null)이다
-            properties:
-              method:
-                const: ENTITLEMENT_ITEM
-              failureCode:
-                $ref: "#/components/schemas/OpeningFailureCode"
-              settledAt:
-                type: "null"
-              assetOutcome:
-                enum:
-                  - RESERVED
-                  - UNKNOWN
-        - if:
-            properties:
-              status:
-                const: COMPENSATING
-          then:
-            description: 보상 확인 대기. 아이템은 확정(소모)됐고 개설을 포기했다
-            properties:
-              method:
-                const: ENTITLEMENT_ITEM
-              failureCode:
-                const: OPENING_ABANDONED
-              settledAt:
-                type: "null"
-              assetOutcome:
-                const: CONFIRMED
-        - if:
-            properties:
-              method:
-                const: ENTITLEMENT_ITEM
-              status:
-                const: COMPLETED
-          then:
-            properties:
-              assetOutcome:
-                const: CONFIRMED
-        - if:
-            properties:
-              method:
-                const: ENTITLEMENT_ITEM
-              status:
-                const: REQUESTED
-          then:
-            description: 예약 결과를 아직 확인하지 못했다(요청 전·진행 중·응답 유실). 거부가 확정되면 곧바로 FAILED·NOT_RESERVED(RESERVE_REJECTED)다
-            properties:
-              assetOutcome:
-                const: UNKNOWN
-        - if:
-            properties:
-              assetOutcome:
-                const: UNKNOWN
-          then:
-            properties:
-              status:
-                enum:
-                  - REQUESTED
-                  - RELEASING
-              assetReservationId:
-                type: "null"
-        - if:
-            properties:
-              assetOutcome:
-                enum:
-                  - RESERVED
-                  - CONFIRMED
-                  - RELEASED
-                  - COMPENSATED
-          then:
-            properties:
-              assetReservationId:
-                $ref: "#/components/schemas/Uuid7"
-        - if:
-            properties:
-              assetOutcome:
-                const: NOT_RESERVED
-          then:
-            properties:
-              notReservedBasis:
-                $ref: "#/components/schemas/NotReservedBasis"
-              assetReservationId:
-                type: "null"
-          else:
-            properties:
-              notReservedBasis:
-                type: "null"
+      oneOf:
+        # OPENING_FLOW.md 1.1 표의 행(O1~O14)과 1:1. 표에 없는 상태·결과·필드 조합은 모두 거부한다(tools/check-opening-matrix.py)
+        - title: O1
+          properties:
+            method:
+              enum:
+                - PERMISSION
+                - AI_EVENT
+            status:
+              enum:
+                - REQUESTED
+                - SPACE_DRAFTED
+            assetOutcome:
+              const: NONE
+            assetReservationId:
+              type: "null"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O2
+          properties:
+            method:
+              enum:
+                - PERMISSION
+                - AI_EVENT
+            status:
+              const: COMPLETED
+            assetOutcome:
+              const: NONE
+            assetReservationId:
+              type: "null"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O3
+          properties:
+            method:
+              enum:
+                - PERMISSION
+                - AI_EVENT
+            status:
+              const: FAILED
+            assetOutcome:
+              const: NONE
+            assetReservationId:
+              type: "null"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              enum:
+                - SPACE_CREATION_FAILED
+                - CANCELLED
+        - title: O4
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: REQUESTED
+            assetOutcome:
+              const: UNKNOWN
+            assetReservationId:
+              type: "null"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O5
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              enum:
+                - ASSET_RESERVED
+                - SPACE_DRAFTED
+            assetOutcome:
+              const: RESERVED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O6
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: ASSET_CONFIRMED
+            assetOutcome:
+              const: CONFIRMED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O7
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: RELEASING
+            assetOutcome:
+              const: RESERVED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              enum:
+                - RESERVATION_FAILED
+                - SPACE_CREATION_FAILED
+                - CANCELLED
+        - title: O8
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: RELEASING
+            assetOutcome:
+              const: UNKNOWN
+            assetReservationId:
+              type: "null"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              enum:
+                - RESERVATION_FAILED
+                - CANCELLED
+        - title: O9
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: COMPENSATING
+            assetOutcome:
+              const: CONFIRMED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              type: "null"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              const: OPENING_ABANDONED
+        - title: O10
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: COMPLETED
+            assetOutcome:
+              const: CONFIRMED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              type: "null"
+        - title: O11
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: FAILED
+            assetOutcome:
+              const: NOT_RESERVED
+            assetReservationId:
+              type: "null"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              const: RESERVE_REJECTED
+            failureCode:
+              const: ENTITLEMENT_UNAVAILABLE
+        - title: O12
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: FAILED
+            assetOutcome:
+              const: NOT_RESERVED
+            assetReservationId:
+              type: "null"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              const: RESERVATION_FENCED
+            failureCode:
+              enum:
+                - RESERVATION_FAILED
+                - CANCELLED
+        - title: O13
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: FAILED
+            assetOutcome:
+              const: RELEASED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              enum:
+                - RESERVATION_FAILED
+                - SPACE_CREATION_FAILED
+                - CANCELLED
+        - title: O14
+          properties:
+            method:
+              const: ENTITLEMENT_ITEM
+            status:
+              const: FAILED
+            assetOutcome:
+              const: COMPENSATED
+            assetReservationId:
+              $ref: "#/components/schemas/Uuid7"
+            settledAt:
+              $ref: "#/components/schemas/Instant"
+            notReservedBasis:
+              type: "null"
+            failureCode:
+              const: OPENING_ABANDONED
     SpacePolicy:
       type: object
       description: |

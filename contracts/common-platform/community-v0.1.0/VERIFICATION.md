@@ -1,4 +1,7 @@
-# 검증 결과 (최초 2026-12-04, 재검증 2026-12-07, 리뷰 반영 2026-12-07, 재리뷰 반영 2026-12-07)
+# 검증 결과 (최초 2026-12-04, 재검증 2026-12-07, 리뷰 반영 2026-12-07, 재리뷰 반영 2026-12-07, 상태·결과 조합 정합화 2026-12-07)
+
+**상태·결과 조합 정합화(2026-12-07, 재검토 HEAD 755657d).** 조회 스키마가 ASSET_RESERVED+NOT_RESERVED+RESERVATION_FENCED, ASSET_CONFIRMED+NOT_RESERVED+RESERVE_REJECTED처럼 계약과 모순되는 조합을 허용했다. 지적된 두 조합만 막지 않았다. 먼저 OPENING_FLOW 1.1에 상태별 필드 조합 표(O1~O14: method·status·assetOutcome·assetReservationId·settledAt·notReservedBasis·failureCode의 필수·금지·허용 값)를 만들었다. 그다음 `SpaceOpening`과 `opening-settled.v1` data를 그 표의 행과 1:1인 `oneOf`로 다시 썼다. 상태·결과 규칙은 `if/then`으로 흩어져 있던 것을 모두 걷어 냈다. NOT_RESERVED는 FAILED(O11·O12)에서만 허용한다. ASSET_RESERVED는 RESERVED+예약 ID, ASSET_CONFIRMED는 CONFIRMED+예약 ID를 요구한다.
+결과: T-0 PASS 249 / FAIL 0. 보조 검사 PASS 212 / FAIL 0(H를 if/then 대조에서 표↔oneOf 대조로 교체). 상태·결과 전수 검사 `tools/check-opening-matrix.py`(Draft 2020-12)는 PASS 37 / FAIL 0으로, 조회 12,096개 조합(유효 28)과 이벤트 1,512개 조합(유효 14)을 표의 기대와 하나하나 대조했다. `npm test` 31/31, 후행 공백 0건. 8장.
 
 **재리뷰 반영(2026-12-07, 재리뷰 971199c3 HEAD 9d9d769 남은 AC 2).** 예약 결과 미확인을 조회 계약에 `AssetOutcome.UNKNOWN`(예약 ID null, REQUESTED·RELEASING에서만)으로 사실대로 나타내고, `NOT_RESERVED` 종결에 근거 `notReservedBasis`(RESERVE_REJECTED: 그 예약 요청의 거부 확정 응답, RESERVATION_FENCED: 같은 openingId의 지연·재전송 요청도 막는 Asset 최종 확인)를 필수로 했다. 단순 조회 "없음"·시간 초과는 근거가 아니다. 차단 보장은 Asset 의존 계약(OPENING_FLOW 3장, 예약 키 단일 성립·예약 키 차단)이며 보장이 없으면 비종결 조회·재시도·정산 이벤트 금지를 유지한다.
 결과: T-0 PASS 249 / FAIL 0, 보조 검사 PASS 210 / FAIL 0(H 7개 추가), Draft 2020-12 PASS 132 / FAIL 0(응답 유실·최종 확인 탐침 포함 20건). 지연 요청은 Asset 런타임 동작이라 스키마로 표현할 수 없어 계약 테스트 CT-28과 의존 계약(OPENING_FLOW 3장)으로 둔다, `npm test` 31/31, 후행 공백 0건. 7장.
@@ -41,7 +44,7 @@ node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml/dist/index.js>
 
 ```
 node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <a90da95 스키마 폴더> --yaml <yaml/dist/index.js>
-→ 합계: PASS 210 / FAIL 0 (exit 0)   (최초 189 → 재검증 191 → 리뷰 반영 203 → 재리뷰 반영 H 7개 추가 210)
+→ 합계: PASS 212 / FAIL 0 (exit 0)   (최초 189 → 재검증 191 → 리뷰 반영 203 → 재리뷰 반영 H 7개 추가 210 → 조합 정합화 H 교체 212)
 ```
 
 | 묶음 | 내용 | PASS |
@@ -141,6 +144,32 @@ YAML은 타임스탬프를 문자열로 읽도록(YAML 1.2, T-0의 eemeli `yaml`
 | OPENING_FLOW에서 "예약 키 차단(fence)" 의존 계약 행 삭제 | H FAIL | 통과 | 통과 |
 | 이벤트에서 NOT_RESERVED 근거 규칙 삭제 | H FAIL | FAIL(무효 예시 2건 통과) | FAIL |
 | REQUESTED(개설권)에 RESERVED 강제 | H FAIL | FAIL(`requestedReserveUnknown`) | FAIL |
+
+## 8. 상태·결과 조합 전수 검증 (2026-12-07)
+
+```
+python3 -I tools/check-opening-matrix.py .     # jsonschema 4.19.2, referencing 0.36.2, PyYAML 6.0.3
+→ 합계: PASS 37 / FAIL 0 (exit 0)
+```
+
+오라클은 OPENING_FLOW 1.1 표다. 스키마에서 기대값을 끌어오지 않는다.
+
+| 검사 | 결과 |
+|---|---|
+| oneOf 분기 제목 == 표의 행(조회 O1~O14, 이벤트 O2·O3·O10~O14), 표 행끼리 겹침 없음 | PASS |
+| 조회 `SpaceOpening` 전수: method 3 × status 8 × assetOutcome 7 × 예약 ID {null, UUIDv7} × settledAt {null, 시각} × notReservedBasis {null, 2종} × failureCode {null, 5종} = 12,096 | 유효 28 / 무효 12,068, 표 기대와 불일치 0 |
+| 이벤트 data 전수: method 3 × outcome 2 × assetOutcome 7 × 예약 ID 2 × 근거 3 × failureCode 6 = 1,512 | 유효 14 / 무효 1,498, 불일치 0 |
+| 이름 붙인 회귀 사례 10건(지적 조합 ASSET_RESERVED+NOT_RESERVED+RESERVATION_FENCED, ASSET_CONFIRMED+NOT_RESERVED+RESERVE_REJECTED 포함) | 모두 기대대로 거부·허용 |
+| OpenAPI `SpaceOpening` 예시와 `opening-settled.v1` 예시 전부 → 표의 행 대응 | PASS |
+
+결함 주입(임시 사본, 원본 무변경):
+
+| 주입한 결함 | check-opening-matrix | check-community |
+|---|---|---|
+| 조회 O5(ASSET_RESERVED) 결과에 NOT_RESERVED 추가 | FAIL 1 | FAIL 1 |
+| 조회 O6(ASSET_CONFIRMED)의 예약 ID 요구 제거 | FAIL 1 | FAIL 1 |
+| 표 O12의 근거를 RESERVE_REJECTED로 바꿈(스키마는 그대로) | FAIL 3 | FAIL 2 |
+| 이벤트 O14 분기 삭제 | FAIL 2 | FAIL 1 |
 
 ## 미검증 (해야 할 것)
 

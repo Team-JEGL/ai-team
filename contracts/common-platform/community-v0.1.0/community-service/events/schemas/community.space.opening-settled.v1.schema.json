@@ -163,13 +163,7 @@
           },
           "then": {
             "properties": {
-              "assetOutcome": {
-                "const": "NONE"
-              },
               "entitlementItemRef": {
-                "type": "null"
-              },
-              "assetReservationId": {
                 "type": "null"
               }
             }
@@ -190,124 +184,188 @@
               }
             }
           }
-        },
+        }
+      ],
+      "oneOf": [
         {
-          "if": {
-            "properties": {
-              "outcome": {
-                "const": "COMPLETED"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "failureCode": {
-                "type": "null"
-              }
+          "title": "O2",
+          "properties": {
+            "method": {
+              "enum": [
+                "PERMISSION",
+                "AI_EVENT"
+              ]
+            },
+            "outcome": {
+              "const": "COMPLETED"
+            },
+            "assetOutcome": {
+              "const": "NONE"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "type": "null"
             }
           }
         },
         {
-          "if": {
-            "properties": {
-              "outcome": {
-                "const": "COMPLETED"
-              },
-              "method": {
-                "const": "ENTITLEMENT_ITEM"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "assetOutcome": {
-                "const": "CONFIRMED"
-              },
-              "assetReservationId": {
-                "$ref": "#/$defs/uuidV7"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "outcome": {
-                "const": "FAILED"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "failureCode": {
-                "enum": [
-                  "ENTITLEMENT_UNAVAILABLE",
-                  "RESERVATION_FAILED",
-                  "SPACE_CREATION_FAILED",
-                  "CANCELLED",
-                  "OPENING_ABANDONED"
-                ]
-              },
-              "assetOutcome": {
-                "enum": [
-                  "NONE",
-                  "NOT_RESERVED",
-                  "RELEASED",
-                  "COMPENSATED"
-                ]
-              }
+          "title": "O3",
+          "properties": {
+            "method": {
+              "enum": [
+                "PERMISSION",
+                "AI_EVENT"
+              ]
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NONE"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "enum": [
+                "SPACE_CREATION_FAILED",
+                "CANCELLED"
+              ]
             }
           }
         },
         {
-          "if": {
-            "properties": {
-              "assetOutcome": {
-                "enum": [
-                  "RELEASED",
-                  "COMPENSATED"
-                ]
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "assetReservationId": {
-                "$ref": "#/$defs/uuidV7"
-              }
+          "title": "O10",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "COMPLETED"
+            },
+            "assetOutcome": {
+              "const": "CONFIRMED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "type": "null"
             }
           }
         },
         {
-          "if": {
-            "properties": {
-              "assetOutcome": {
-                "const": "NOT_RESERVED"
-              }
+          "title": "O11",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NOT_RESERVED"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "const": "RESERVE_REJECTED"
+            },
+            "failureCode": {
+              "const": "ENTITLEMENT_UNAVAILABLE"
             }
-          },
-          "then": {
-            "properties": {
-              "notReservedBasis": {
-                "enum": [
-                  "RESERVE_REJECTED",
-                  "RESERVATION_FENCED"
-                ]
-              },
-              "assetReservationId": {
-                "type": "null"
-              }
+          }
+        },
+        {
+          "title": "O12",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NOT_RESERVED"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "const": "RESERVATION_FENCED"
+            },
+            "failureCode": {
+              "enum": [
+                "RESERVATION_FAILED",
+                "CANCELLED"
+              ]
             }
-          },
-          "else": {
-            "properties": {
-              "notReservedBasis": {
-                "type": "null"
-              }
+          }
+        },
+        {
+          "title": "O13",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "RELEASED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "enum": [
+                "RESERVATION_FAILED",
+                "SPACE_CREATION_FAILED",
+                "CANCELLED"
+              ]
+            }
+          }
+        },
+        {
+          "title": "O14",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "COMPENSATED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "const": "OPENING_ABANDONED"
             }
           }
         }
-      ]
+      ],
+      "x-matrix": "OPENING_FLOW.md 1.1 표의 종결 행(O2·O3·O10~O14)과 1:1. status 대신 outcome"
     },
     "uuidV7": {
       "type": "string",

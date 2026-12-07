@@ -26,9 +26,10 @@
 | `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
 | `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함). 24건(valid 11, invalid 13). 폴더 전체 예시는 76건(valid 31, invalid 45) |
 | `auth-service/scopes.yaml` | e1 scope 카탈로그 그대로 + community audience·scope 6개(제안) |
-| `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~I) |
+| `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~J) |
+| `tools/check-opening-matrix.py` | OPENING_FLOW 1.1 상태별 필드 조합 표를 기준으로 개설 조회·정산 이벤트 스키마의 상태×결과 조합을 Draft 2020-12로 전수 검증(python `jsonschema`·`referencing`·PyYAML) |
 | [TRACEABILITY](TRACEABILITY.md) | V4.1 §5 항목별 대응표, #11 그룹 계약 100% 대응표 (AC 2·3) |
-| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 예약 결과 미확인 `UNKNOWN` 표현과 재시도, 예약 없음 종결 근거 `notReservedBasis`, Asset 의존 계약(예약 키 단일 성립·차단)) (AC 2) |
+| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 예약 결과 미확인 `UNKNOWN` 표현과 재시도, 예약 없음 종결 근거 `notReservedBasis`, Asset 의존 계약(예약 키 단일 성립·차단)) 상태별 필드 조합 표 O1~O14(1.1)) (AC 2) |
 | [ACCESS_DECISION](ACCESS_DECISION.md) | 승인된 노출 근거 E1~E7, 접근 판정 순서(앞 단계 DENY 우선), 미결 정책과의 관계 (AC 2·3·5) |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 공통 공개 계약과 Q-04 매핑(C-06a), 봉투 1.2.0 변경 요청 (AC 4) |
 | [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08, Q-14 등), 기술 선택 (AC 5) |
@@ -85,6 +86,7 @@ Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*
 cd contracts/common-platform/community-v0.1.0
 node ../v0.1.0-draft/tools/validate-contracts.mjs . --yaml <yaml/dist/index.js>
 node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <common-contracts 스키마 폴더> --yaml <yaml/dist/index.js>
+python3 -I tools/check-opening-matrix.py .
 ```
 
 결과는 [VERIFICATION.md](VERIFICATION.md).

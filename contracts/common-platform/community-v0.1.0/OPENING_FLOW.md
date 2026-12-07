@@ -18,7 +18,7 @@ stateDiagram-v2
   ASSET_CONFIRMED --> COMPLETED: 활성화(ACTIVE 또는 SCHEDULED)
   SPACE_DRAFTED --> COMPLETED: PERMISSION · AI_EVENT 활성화
   REQUESTED --> REQUESTED: 예약 응답 유실·시간 초과 → assetOutcome UNKNOWN 유지, 같은 openingId로 재시도
-  REQUESTED --> FAILED: 권한 검증 실패(Asset 호출 전, NONE) 또는 그 예약 요청의 거부 확정 응답 (NOT_RESERVED · RESERVE_REJECTED)
+  REQUESTED --> FAILED: PERMISSION·AI_EVENT 실패 (NONE, O3) 또는 개설권 예약 요청의 거부 확정 응답 (NOT_RESERVED · RESERVE_REJECTED, O11)
   REQUESTED --> RELEASING: 예약 결과 미확인 상태에서 포기·취소 (assetOutcome UNKNOWN 유지)
   ASSET_RESERVED --> RELEASING: 공간 생성 실패·취소
   SPACE_DRAFTED --> RELEASING: 확정 거부·취소
@@ -46,12 +46,42 @@ DRAFT 공간은 `FAILED`로 종결할 때 CLOSED(OPENING_FAILED)로 바꾼다. �
 | 접수 | 권한·입력 검증, `openingId`·`spaceId` 발급, `SpaceOpening` 저장(REQUESTED). 같은 `Idempotency-Key` 재요청은 저장된 `SpaceOpening` 재현 | — | 검증 실패는 동기 오류(400·403·404·409). 부모가 GLOBAL이 아니면 409 `COMMUNITY_POLICY_PENDING`(C1-P01, flag OFF) |
 | Asset 예약 | Asset에 예약 요청(멱등 키 = `openingId`, 목적 = 공간 개설, 대상 = `entitlementItemRef`, 보유자 = 요청 사용자). 결과 확인 전 assetOutcome `UNKNOWN` | — | 그 요청에 거부 **확정 응답**(미보유·잠금·다른 예약·귀속 위반) → FAILED·NOT_RESERVED(`RESERVE_REJECTED`), `ENTITLEMENT_UNAVAILABLE`. 응답 없음·결과 미확인 → `UNKNOWN` 유지, 같은 키로 재시도. 포기하면 RELEASING(`UNKNOWN`, `RESERVATION_FAILED`) |
 | 생성 대기 | 공간을 DRAFT로 생성, 개설자 멤버십(FOUNDER) 생성 | `space.created.v1`(DRAFT), `membership.member-joined.v1`(FOUNDER) | 생성 실패 → RELEASING(`SPACE_CREATION_FAILED`) |
-| Asset 확정 | Asset에 확정 요청(같은 예약 ID, 멱등). 이때 아이템이 1회 소모된다 | — | 확정 거부(예약 만료 등)를 확정 응답 → RELEASING. 응답 없음·결과 미확인 → 확정을 같은 키로 재시도해 결과를 먼저 확인(확인 전 해제 요청 금지) |
+| Asset 확정 | Asset에 확정 요청(같은 예약 ID, 멱등). 이때 아이템이 1회 소모된다 | — | 확정 거부(예약 만료 등)를 확정 응답 → RELEASING(`RESERVATION_FAILED`). 응답 없음·결과 미확인 → 확정을 같은 키로 재시도해 결과를 먼저 확인(확인 전 해제 요청 금지) |
 | 해제 확인 대기(RELEASING) | 예약 해제 요청(같은 예약 ID, 예약 ID를 모르면 `openingId`, 멱등)을 확인될 때까지 재시도. 예약 결과를 모르면 예약 키 차단(3장)을 요청 | — | Asset이 해제 성공 확인 → FAILED·RELEASED. 지연 요청까지 막는 최종 예약 없음 확인 → FAILED·NOT_RESERVED(`RESERVATION_FENCED`). 단순 조회 없음·보장 없는 없음·시간 초과 → 종결하지 않고 재시도 |
 | 활성화 | 공간을 ACTIVE(예약 시작이면 SCHEDULED)로 바꾼다. 확정 뒤 활성화는 내부 멱등 단계라 실패해도 재시도한다 | `space.status-changed.v1`(OPENING_COMPLETED, SYSTEM), `space.opening-settled.v1`(COMPLETED) | 운영자가 개설을 포기하면 COMPENSATING(`OPENING_ABANDONED`) |
 | 보상 확인 대기(COMPENSATING) | 보상 요청(같은 예약 ID, 사유, 멱등)을 확인될 때까지 재시도 | — | Asset이 보상 성공 확인 → FAILED·COMPENSATED. 그 전에는 종결하지 않는다 |
 
 FAILED로 종결할 때 `space.opening-settled.v1`(FAILED)을 한 번 발행한다. DRAFT 공간이 있었다면 그때 `space.status-changed.v1`(DRAFT→CLOSED, OPENING_FAILED)도 발행한다.
+
+### 1.1 상태별 필드 조합 (조회 스키마·정산 이벤트의 기준)
+
+`SpaceOpening`(OpenAPI)과 `community.space.opening-settled.v1`(이벤트)은 **아래 행 중 정확히 하나**에 맞아야 한다. 표에 없는 조합은 모두 계약 위반이다.
+스키마는 행마다 `oneOf` 분기 하나(`title` = 행 ID)로 이 표를 그대로 옮겼다. 이벤트는 종결 행(COMPLETED·FAILED)만 싣고 status 대신 `outcome`을 쓴다.
+"필수" = 값이 있어야 함(예약 ID는 UUID v7, settledAt은 시각), "금지" = null이어야 함. 값 목록은 그 값 중 하나여야 함. `tools/check-opening-matrix.py`가 이 표를 읽어 모든 조합을 Draft 2020-12로 대조한다.
+
+| 행 | method | status | assetOutcome | assetReservationId | settledAt | notReservedBasis | failureCode | 뜻 |
+|---|---|---|---|---|---|---|---|---|
+| O1 | PERMISSION·AI_EVENT | REQUESTED·SPACE_DRAFTED | NONE | 금지 | 금지 | 금지 | 금지 | Asset 단계 없음, 진행 중 |
+| O2 | PERMISSION·AI_EVENT | COMPLETED | NONE | 금지 | 필수 | 금지 | 금지 | 활성화 완료 |
+| O3 | PERMISSION·AI_EVENT | FAILED | NONE | 금지 | 필수 | 금지 | SPACE_CREATION_FAILED·CANCELLED | Asset 없이 실패 |
+| O4 | ENTITLEMENT_ITEM | REQUESTED | UNKNOWN | 금지 | 금지 | 금지 | 금지 | 예약 요청 전·진행 중·응답 유실(결과 미확인) |
+| O5 | ENTITLEMENT_ITEM | ASSET_RESERVED·SPACE_DRAFTED | RESERVED | 필수 | 금지 | 금지 | 금지 | 예약 성립 확인, 공간 DRAFT 생성 전후 |
+| O6 | ENTITLEMENT_ITEM | ASSET_CONFIRMED | CONFIRMED | 필수 | 금지 | 금지 | 금지 | 확정(1회 소모) 확인, 활성화 진행 중 |
+| O7 | ENTITLEMENT_ITEM | RELEASING | RESERVED | 필수 | 금지 | 금지 | RESERVATION_FAILED·SPACE_CREATION_FAILED·CANCELLED | 예약 성립 확인 뒤 실패, 해제 확인 대기 |
+| O8 | ENTITLEMENT_ITEM | RELEASING | UNKNOWN | 금지 | 금지 | 금지 | RESERVATION_FAILED·CANCELLED | 예약 결과 미확인 상태에서 포기, 해제·차단 확인 대기 |
+| O9 | ENTITLEMENT_ITEM | COMPENSATING | CONFIRMED | 필수 | 금지 | 금지 | OPENING_ABANDONED | 확정 뒤 포기, 보상 확인 대기 |
+| O10 | ENTITLEMENT_ITEM | COMPLETED | CONFIRMED | 필수 | 필수 | 금지 | 금지 | 활성화 완료 |
+| O11 | ENTITLEMENT_ITEM | FAILED | NOT_RESERVED | 금지 | 필수 | RESERVE_REJECTED | ENTITLEMENT_UNAVAILABLE | 예약 요청에 거부 확정 응답 |
+| O12 | ENTITLEMENT_ITEM | FAILED | NOT_RESERVED | 금지 | 필수 | RESERVATION_FENCED | RESERVATION_FAILED·CANCELLED | 결과 미확인 뒤 예약 키 차단 확인(O8에서) |
+| O13 | ENTITLEMENT_ITEM | FAILED | RELEASED | 필수 | 필수 | 금지 | RESERVATION_FAILED·SPACE_CREATION_FAILED·CANCELLED | 해제 확인(O7 또는 O8에서) |
+| O14 | ENTITLEMENT_ITEM | FAILED | COMPENSATED | 필수 | 필수 | 금지 | OPENING_ABANDONED | 보상 확인(O9에서) |
+
+읽는 법.
+- `NOT_RESERVED`는 FAILED(O11·O12)에서만 나온다. ASSET_RESERVED·SPACE_DRAFTED는 RESERVED+예약 ID, ASSET_CONFIRMED·COMPENSATING·COMPLETED(개설권)는 CONFIRMED+예약 ID만 허용한다.
+- `UNKNOWN`은 REQUESTED·RELEASING(O4·O8)에서만, 예약 ID 없이 나온다. 종결 행에는 없다.
+- `settledAt`은 종결(COMPLETED·FAILED)에만, `notReservedBasis`는 NOT_RESERVED에만 있다.
+- 개설권 요청은 `NONE`을 쓰지 않는다. Asset 호출 전 입력·권한 검증 실패는 `SpaceOpening`을 만들지 않는 동기 오류다(접수 단계).
+- 실패 코드 뜻: `ENTITLEMENT_UNAVAILABLE` = 예약 요청 거부 확정(미보유·잠금·다른 예약·귀속 위반), `RESERVATION_FAILED` = 예약 결과 미확인 뒤 포기 또는 확정 거부(예약 만료 등), `SPACE_CREATION_FAILED` = 공간 DRAFT 생성 실패, `CANCELLED` = 확정 전 사용자 취소, `OPENING_ABANDONED` = 확정 뒤 운영 조치로 개설 포기.
 
 ## 2. 보장 (계약 테스트 CT-20·CT-21·CT-23·CT-24·CT-27~CT-29)
 

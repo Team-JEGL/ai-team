@@ -55,8 +55,9 @@ T-0 검증기가 `invalid-*` 예시로 확인한다. 구현 테스트에서 생�
 | GLOBAL 멤버십 이벤트 없음 | `community.membership.member-joined.v1/invalid-global-membership` |
 | 종료 공간 다시 열기 없음, GLOBAL 종료 없음 | `community.space.status-changed.v1/invalid-reopen-closed-space`, `invalid-global-closed` |
 | 개설 실패에서 아이템 소모 금지, 완료는 확정 1회 | `community.space.opening-settled.v1/invalid-failed-but-item-consumed`, `invalid-completed-entitlement-released` |
-| 해제·보상 확인 대기(RELEASING·COMPENSATING)는 종결 아님(settledAt null, 실패 결과 미기록) | OpenAPI `SpaceOpening` allOf(이벤트에는 종결만 실린다) |
-| 예약 결과 미확인은 UNKNOWN·예약 ID null(REQUESTED·RELEASING만), 이벤트에 UNKNOWN 없음 | OpenAPI `SpaceOpening` allOf, 예시 `requestedReserveUnknown`·`releasingReservationUnknown`, `community.space.opening-settled.v1/invalid-unknown-asset-outcome-settled` |
+| 해제·보상 확인 대기(RELEASING·COMPENSATING)는 종결 아님(settledAt null, 실패 결과 미기록) | OpenAPI `SpaceOpening` oneOf O7~O9(이벤트에는 종결만 실린다) |
+| 예약 결과 미확인은 UNKNOWN·예약 ID null(REQUESTED·RELEASING만), 이벤트에 UNKNOWN 없음 | OpenAPI `SpaceOpening` oneOf O4·O8, 예시 `requestedReserveUnknown`·`releasingReservationUnknown`, `community.space.opening-settled.v1/invalid-unknown-asset-outcome-settled` |
+| 상태별 필드 조합은 OPENING_FLOW 1.1 표(O1~O14)만 유효. NOT_RESERVED는 FAILED에서만, ASSET_RESERVED·ASSET_CONFIRMED는 RESERVED·CONFIRMED+예약 ID 필수 | `tools/check-opening-matrix.py` 전수 대입(조회 12,096·이벤트 1,512), OpenAPI `SpaceOpening`·이벤트 data oneOf |
 | NOT_RESERVED는 근거(RESERVE_REJECTED·RESERVATION_FENCED) 필수, 그 밖의 결과에는 근거 없음 | `community.space.opening-settled.v1/valid-failed-before-reservation`·`valid-failed-not-reserved-fenced`, `invalid-not-reserved-without-basis`·`invalid-not-reserved-by-lookup-or-timeout`·`invalid-basis-with-released` |
 | 정책 이벤트에 정책 값 미포함(조회로만) | `community.policy.updated.v1/invalid-policy-values-included` |
 | PRIVATE=SELF, PUBLIC은 공간 범위, Q-04 값을 visibility로 쓰지 않음 | `resource-publication-1.0.0-proposed/invalid-private-with-global-audience`, `invalid-public-with-followers`, `invalid-q04-value-used-as-visibility` |

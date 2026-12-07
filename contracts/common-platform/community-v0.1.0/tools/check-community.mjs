@@ -241,31 +241,39 @@ for (const k of ['Membership', 'SpaceRole', 'PermissionKey', 'SpacePolicy', 'Ext
   check(deepEqual(S.OpeningMethod.enum, ['PERMISSION', 'ENTITLEMENT_ITEM', 'AI_EVENT']), 'H 개설 경로 3종(권한 유저·권한 아이템·승인된 AI 이벤트)');
   check(['RELEASING', 'COMPENSATING'].every((s) => S.OpeningStatus.enum.includes(s)), 'H 개설 실패 정산: 해제·보상 확인 대기 상태(RELEASING·COMPENSATING)');
   {
-    const clause = (st) => S.SpaceOpening.allOf.find((c) => c.if?.properties?.status?.const === st)?.then?.properties;
-    const rel = clause('RELEASING'), comp = clause('COMPENSATING');
-    check(!!rel && rel.settledAt?.type === 'null' && deepEqual(rel.assetOutcome?.enum, ['RESERVED', 'UNKNOWN']) && !!comp && comp.settledAt?.type === 'null' && comp.assetOutcome?.const === 'CONFIRMED', 'H RELEASING·COMPENSATING은 비종결(settledAt null, 해제·보상 결과 미기록)');
-    const failed = S.SpaceOpening.allOf.find((c) => c.if?.properties?.status?.const === 'FAILED')?.then?.properties;
-    check(!!failed && !failed.assetOutcome.enum.includes('RESERVED') && !failed.assetOutcome.enum.includes('CONFIRMED'), 'H FAILED 는 확인된 결과(NONE·NOT_RESERVED·RELEASED·COMPENSATED)만');
-    check(/확인한 뒤에만/.test(open.op.description) && /결과를 추정하지 않는다/.test(open.op.description), 'H 개설 설명: 확인 후 종결, 결과 미확인 시 추정 금지·재시도');
-    // 예약 결과 미확인(UNKNOWN)의 사실 표현과 NOT_RESERVED 종결 근거
-    check(S.AssetOutcome.enum.includes('UNKNOWN') && rel?.assetOutcome?.enum?.includes('UNKNOWN') && rel?.assetOutcome?.enum?.includes('RESERVED'), 'H 예약 결과 미확인: AssetOutcome UNKNOWN, RELEASING 은 RESERVED·UNKNOWN');
-    const ifOutcome = (v) => S.SpaceOpening.allOf.find((c) => c.if?.properties?.assetOutcome?.const === v);
-    const unk = ifOutcome('UNKNOWN')?.then?.properties;
-    check(!!unk && unk.assetReservationId?.type === 'null' && deepEqual(unk.status?.enum, ['REQUESTED', 'RELEASING']), 'H UNKNOWN 은 REQUESTED·RELEASING 에서만, 예약 ID null');
-    const reqd = S.SpaceOpening.allOf.find((c) => c.if?.properties?.status?.const === 'REQUESTED' && c.if?.properties?.method?.const === 'ENTITLEMENT_ITEM')?.then?.properties;
-    check(reqd?.assetOutcome?.const === 'UNKNOWN', 'H REQUESTED(개설권)은 예약 결과를 UNKNOWN 으로 표시(RESERVED 강제 없음)');
-    const nr = ifOutcome('NOT_RESERVED');
-    check(deepEqual(S.NotReservedBasis?.enum, ['RESERVE_REJECTED', 'RESERVATION_FENCED']) && S.SpaceOpening.required.includes('notReservedBasis') && nr?.then?.properties?.notReservedBasis?.$ref === '#/components/schemas/NotReservedBasis' && nr?.else?.properties?.notReservedBasis?.type === 'null', 'H NOT_RESERVED 근거(notReservedBasis) 필수, 값은 RESERVE_REJECTED·RESERVATION_FENCED 만');
-    const ev = settledSchema();
-    const evd = ev?.$defs?.data ?? ev?.properties?.data;
-    const evNr = evd?.allOf?.find((c) => c.if?.properties?.assetOutcome?.const === 'NOT_RESERVED');
-    check(!!evd && !evd.properties.assetOutcome.enum.includes('UNKNOWN') && evd.required.includes('notReservedBasis') && deepEqual(evNr?.then?.properties?.notReservedBasis?.enum, ['RESERVE_REJECTED', 'RESERVATION_FENCED']) && evNr?.else?.properties?.notReservedBasis?.type === 'null', 'H opening-settled.v1: UNKNOWN 없음, NOT_RESERVED 근거 필수(OpenAPI 와 같은 값)');
+    // OPENING_FLOW 1.1 상태별 필드 조합 표(O1~O14) ↔ SpaceOpening·opening-settled.v1 의 oneOf 분기 구조 대조.
+    // 의미 수준 전수 대입(Draft 2020-12)은 tools/check-opening-matrix.py 가 한다.
     const flow = fs.readFileSync(path.join(ROOT, 'OPENING_FLOW.md'), 'utf8');
+    const rowsM = flow.split('\n').filter((l) => /^\|\s*O\d+\s*\|/.test(l)).map((l) => {
+      const c = l.trim().replace(/^\||\|$/g, '').split('|').map((x) => x.trim());
+      return { id: c[0], method: c[1].split('·'), status: c[2].split('·'), outcome: c[3], rid: c[4], settled: c[5], basis: c[6], failure: c[7] };
+    });
+    check(deepEqual(rowsM.map((r) => r.id), Array.from({ length: 14 }, (_, k) => `O${k + 1}`)), 'H 개설 상태별 필드 조합 표 O1~O14(OPENING_FLOW 1.1)');
+    const vals = (sch) => (sch?.const !== undefined ? [sch.const] : sch?.enum ?? null);
+    const spec = (sch, ref) => (sch?.type === 'null' ? '금지' : sch?.$ref === ref ? '필수' : (vals(sch) || []).join('·'));
+    const sameRow = (b, r, statusKey, uuidRef, instRef) => !!b && deepEqual(vals(b.properties.method), r.method) && deepEqual(vals(b.properties[statusKey]), r.status)
+      && deepEqual(vals(b.properties.assetOutcome), [r.outcome]) && spec(b.properties.assetReservationId, uuidRef) === r.rid
+      && (instRef === null || spec(b.properties.settledAt, instRef) === r.settled)
+      && spec(b.properties.notReservedBasis, null) === r.basis && spec(b.properties.failureCode, null) === r.failure;
+    const so = S.SpaceOpening.oneOf || [];
+    const soBad = rowsM.filter((r) => !sameRow(so.find((b) => b.title === r.id), r, 'status', '#/components/schemas/Uuid7', '#/components/schemas/Instant')).map((r) => r.id);
+    check(so.length === rowsM.length && soBad.length === 0, 'H SpaceOpening oneOf 분기가 표의 행과 1:1·값 일치(상태·결과·예약 ID·settledAt·근거·실패 코드)', soBad.join(','));
+    check(!(S.SpaceOpening.allOf || []).some((c) => ['status', 'assetOutcome', 'settledAt', 'notReservedBasis', 'failureCode', 'assetReservationId'].some((k) => c.if?.properties?.[k] || c.then?.properties?.[k])), 'H SpaceOpening allOf 에 표 밖 상태·결과 규칙 없음(조합은 oneOf 행으로만)');
+    const evd = settledSchema()?.$defs?.data;
+    const term = rowsM.filter((r) => r.status.some((x) => x === 'COMPLETED' || x === 'FAILED'));
+    const evBad = term.filter((r) => !sameRow((evd?.oneOf || []).find((b) => b.title === r.id), r, 'outcome', '#/$defs/uuidV7', null)).map((r) => r.id);
+    check(!!evd && (evd.oneOf || []).length === term.length && evBad.length === 0 && term.every((r) => r.settled === '필수'), 'H opening-settled.v1 oneOf 분기가 표의 종결 행(O2·O3·O10~O14)과 1:1·값 일치', evBad.join(','));
+    const by = (pred) => rowsM.filter(pred);
+    check(by((r) => r.outcome === 'NOT_RESERVED').every((r) => deepEqual(r.status, ['FAILED']) && r.rid === '금지' && r.basis !== '금지'), 'H NOT_RESERVED 는 FAILED 에서만, 예약 ID 금지·근거 필수');
+    check(by((r) => r.status.includes('ASSET_RESERVED') || r.status.includes('ASSET_CONFIRMED')).every((r) => r.method.length === 1 && r.method[0] === 'ENTITLEMENT_ITEM' && ['RESERVED', 'CONFIRMED'].includes(r.outcome) && r.rid === '필수' && (r.status.includes('ASSET_CONFIRMED') ? r.outcome === 'CONFIRMED' : r.outcome === 'RESERVED')), 'H ASSET_RESERVED 는 RESERVED+예약 ID, ASSET_CONFIRMED 는 CONFIRMED+예약 ID');
+    check(by((r) => r.outcome === 'UNKNOWN').every((r) => r.status.every((x) => ['REQUESTED', 'RELEASING'].includes(x)) && r.rid === '금지' && r.settled === '금지'), 'H UNKNOWN 은 REQUESTED·RELEASING 에서만, 예약 ID·settledAt 없음');
+    check(rowsM.every((r) => (r.settled === '필수') === r.status.every((x) => ['COMPLETED', 'FAILED'].includes(x))) && by((r) => r.status.includes('FAILED')).every((r) => r.outcome !== 'CONFIRMED'), 'H settledAt 은 종결(COMPLETED·FAILED)에만, FAILED 에 CONFIRMED(소모) 없음');
+    check(by((r) => ['RELEASING', 'COMPENSATING'].some((x) => r.status.includes(x))).every((r) => r.settled === '금지' && r.failure !== '금지'), 'H RELEASING·COMPENSATING 은 비종결(settledAt 없음, 실패 사유만)');
+    check(deepEqual(S.NotReservedBasis?.enum, ['RESERVE_REJECTED', 'RESERVATION_FENCED']) && S.SpaceOpening.required.includes('notReservedBasis') && evd?.required?.includes('notReservedBasis') && !evd.properties.assetOutcome.enum.includes('UNKNOWN') && S.AssetOutcome.enum.includes('UNKNOWN'), 'H AssetOutcome UNKNOWN·NotReservedBasis 2종, 이벤트에 UNKNOWN 없음');
+    check(/확인한 뒤에만/.test(open.op.description) && /결과를 추정하지 않는다/.test(open.op.description), 'H 개설 설명: 확인 후 종결, 결과 미확인 시 추정 금지·재시도');
     check(/예약 키 차단\(fence\)/.test(flow) && /지연·재전송/.test(flow) && /단순 조회 API의 "없음"은 이 보장이 아니다/.test(flow) && /예약 키 단일 성립/.test(flow), 'H Asset 의존 계약: 예약 키 단일 성립·차단(지연 요청 불성립), 단순 조회 없음은 근거 아님');
     check(/단순 예약 조회의 "없음"/.test(open.op.description) && /RESERVATION_FENCED/.test(open.op.description), 'H 개설 설명: NOT_RESERVED 근거 두 가지, 단순 조회·시간 초과 제외');
   }
-  const settled = events.find(([, s]) => s.properties.type.const === 'community.space.opening-settled.v1')?.[1];
-  check(!!settled && JSON.stringify(settled).includes('"outcome":{"const":"FAILED"}'), 'H opening-settled.v1: FAILED 에서 CONFIRMED(소모) 금지 규칙');
   const sc = events.find(([, s]) => s.properties.type.const === 'community.space.status-changed.v1')?.[1];
   const pairs = sc.$defs.data.anyOf.map((b) => `${b.properties.fromStatus.const}>${b.properties.toStatus.const}`);
   check(!pairs.some((p) => /^(CLOSED|ARCHIVED)>(ACTIVE|SCHEDULED|DRAFT)$/.test(p)) && pairs.includes('ACTIVE>CLOSED') && pairs.includes('CLOSED>ARCHIVED'), 'H 상태 전이: 종료 후 다시 열기 없음');
