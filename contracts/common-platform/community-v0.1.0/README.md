@@ -3,7 +3,7 @@
 작성 2026-12-04 · 재검증·리뷰 반영 2026-12-07 · 상태 **계약 승인·병합(V41-C1), 구현·배포 전** · 작성 Claude(Architect), 리뷰 Codex.
 
 **상태 (2026-12-07).**
-- 승인: 독립 리뷰 cezar task `971199c3`가 PR #24 HEAD `4220f8f`를 승인했다(GitHub 리뷰 기록이 아닌 cezar task 리뷰). 같은 날 squash 병합 `840ef90`. 이 폴더는 `4220f8f`와 차이가 없다.
+- 승인: 독립 리뷰 cezar task `971199c3`가 PR #24 HEAD `4220f8f`를 승인했다(GitHub 리뷰 기록이 아닌 cezar task 리뷰). 같은 날 squash 병합 `840ef90`. **PR #24 병합 시점(`840ef90`)** 이 폴더의 계약 트리는 `4220f8f`와 같다. 그 뒤의 변경(이 상태 절 등)은 그 승인 범위에 들어가지 않는다.
 - 병합 커밋 재검증: T-0 PASS 249 / FAIL 0, 보조 검사 PASS 212 / FAIL 0, `check-opening-matrix` PASS 37 / FAIL 0, `npm test` 31/31.
 - 아직 안 된 것:
   - Asset 실제 연동: asset 계약(V41-A1)과 asset-service가 없다. OPENING_FLOW 3장의 의존 계약은 V41-A1 리뷰에서 대조한다. CT-20·21·23·24·27~29의 Asset 연동 부분은 그때 실행한다.
@@ -55,7 +55,7 @@ T-0 검증기 규칙(type은 Topic 접두어로 시작)에 맞췄다. Topic 이�
 | `community.membership.events` | `community.membership.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` | `social.group.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` |
 | `community.policy.events` | `community.policy.updated.v1` | — (신규) |
 
-Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*` 추가와 `social.group.events` superseded 표시는 이 계약 승인 후 infrastructure 별도 PR이다(MIGRATION_PLAN 5장 G2). `EVENT_CONTRACT_PLAN.md` 표 갱신도 승인 후 문서 PR로 한다.
+Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*` 추가와 `social.group.events` superseded 표시는 이 계약 승인 후 infrastructure 별도 PR이다(MIGRATION_PLAN 5장 G2). `EVENT_CONTRACT_PLAN.md` 표 갱신은 승인 뒤 문서 PR(ai-team #26)에서 한다.
 
 ## 오류 코드 (신규)
 

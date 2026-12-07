@@ -187,7 +187,7 @@ E6-02 착수 전에 설계 PR에서 정하고 리뷰를 받는다.
 | 단계 | 내용 | 확인 | 되돌리기 |
 |---|---|---|---|
 | G0 | Q-27 결정(**완료, 2026-12-02**)과 community-service 저장소 생성 승인(Q-32 community 부분 확정 2026-12-07, D-V41-13: Community 개발 착수 때 `Team-JEGL/community-service` 공개 생성. 아직 생성 전) | 결정 기록(DECISIONS D-V41-07) | — |
-| G1 | community 계약 초안 작성(V41-C1). CommunitySpace(type GLOBAL/CHANNEL/CREW/TEAM), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding. #11 그룹 계약의 기능(역할·가입 방식·초대·가입 신청·그룹 명의 실행자)을 모두 대응시킨 표를 넣는다 | 대응표 누락 0, 계약 검증 PASS | 계약 PR 미병합 |
+| G1 | community 계약 초안 작성(V41-C1)(**완료: 승인·병합 2026-12-07, ai-team #24 `840ef90`. 저장소 생성·구현은 아직 안 함**). CommunitySpace(type GLOBAL/CHANNEL/CREW/TEAM), Membership, SpaceRole, Permission, SpacePolicy, ExternalBinding. #11 그룹 계약의 기능(역할·가입 방식·초대·가입 신청·그룹 명의 실행자)을 모두 대응시킨 표를 넣는다 | 대응표 누락 0, 계약 검증 PASS | 계약 PR 미병합 |
 | G2 | #11 social 계약의 그룹 부분에 `x-status: superseded`와 대체 계약 링크를 추가한다(파일 삭제 없음). Topic 선언에서 `social.group.events`를 `superseded`로 바꾸고 `community.space.events`·`community.membership.events`를 추가한다 | 선언 일관성 검사(infrastructure CI) | 선언 되돌리기(발행 이력이 없으므로 영향 없음) |
 | G3 | ID 호환: PrincipalRef `GROUP`의 `id`와 ResourceRef `group`의 `id`는 CREW/TEAM 공간 ID로 해석한다. community는 `type=group` ResourceRef를 계속 받는다 | 계약 테스트: `group` 참조로 멤버십 조회가 된다 | — |
 | G4 | 소비 서비스(challenge V2, schedule, deliberation, social 추천서)는 멤버십 조회를 community API로 한다 | 각 작업의 계약 테스트 | — |
