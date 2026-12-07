@@ -1,0 +1,6 @@
+# 기존 AUTH_INTERFACE를 따르는 계약 초안. 서비스 등록 및 권한 부여는 별도 작업이다.
+audiences:
+  - asset-service
+scopes:
+  - { name: 'asset.opening:settle', kind: service, audience: asset-service, clients: [], description: 개설권 예약·확정·해제·차단 }
+  - { name: 'asset.opening:compensate', kind: service, audience: asset-service, clients: [], description: O9 개설권 보상 확인 }

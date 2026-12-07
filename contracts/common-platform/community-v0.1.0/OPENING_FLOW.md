@@ -21,7 +21,8 @@ stateDiagram-v2
   REQUESTED --> FAILED: PERMISSION·AI_EVENT 실패 (NONE, O3) 또는 개설권 예약 요청의 거부 확정 응답 (NOT_RESERVED · RESERVE_REJECTED, O11)
   REQUESTED --> RELEASING: 예약 결과 미확인 상태에서 포기·취소 (assetOutcome UNKNOWN 유지)
   ASSET_RESERVED --> RELEASING: 공간 생성 실패·취소 (O5 → O7, 예약 ID 유지)
-  SPACE_DRAFTED --> RELEASING: 확정 거부·취소
+  SPACE_DRAFTED --> SPACE_DRAFTED: 확정 결과 미확인 (O5 유지, 같은 키로 재시도)
+  SPACE_DRAFTED --> RELEASING: 확정 거부 또는 확정 요청 전 취소
   RELEASING --> RELEASING: 해제 응답 없음·결과 미확인 → 같은 키로 재시도
   RELEASING --> RELEASING: fence가 기존 예약을 반환 (O8 유지, 반환 ID로 해제 확인)
   RELEASING --> FAILED: Asset이 해제 성공 확인 (RELEASED) 또는 지연 요청까지 막는 최종 예약 없음 확인 (NOT_RESERVED · RESERVATION_FENCED)
@@ -54,7 +55,7 @@ DRAFT 공간은 `FAILED`로 종결할 때 CLOSED(OPENING_FAILED)로 바꾼다. �
 
 FAILED로 종결할 때 `space.opening-settled.v1`(FAILED)을 한 번 발행한다. DRAFT 공간이 있었다면 그때 `space.status-changed.v1`(DRAFT→CLOSED, OPENING_FAILED)도 발행한다.
 
-- O5에서 DRAFT 생성 실패 또는 확정 전 취소가 발생하면 O7로 전이한다. 조회에 예약 ID와 `RESERVED`를 유지하고, 해당 ID로 해제한 뒤 확인을 받아 O13으로 종결한다.
+- O5에서 DRAFT 생성 실패 또는 취소 시 확정 요청 전이거나 확정 거부를 확인한 경우 O7로 전이한다. 확정 결과가 미확인이면 O5의 `RESERVED`와 예약 ID를 유지하고 같은 예약 ID·멱등 키로 확정을 재시도한다. 결과 확인 전에는 O7 전이와 해제를 금지한다. 확정 성공을 확인하면 O6으로, 거부를 확인하면 O7로 진행한다. O7에서는 기존 예약 ID로 해제하고 확인 뒤 O13으로 종결한다.
 - O8에서 fence가 기존 예약 ID를 반환하면 해당 ID로 해제를 요청한다. 해제 확인까지 조회는 O8(`UNKNOWN`, 예약 ID·`notReservedBasis`·`settledAt` null)을 유지한다. 해제 확인 뒤에만 O13에 예약 ID와 `settledAt`을 기록하고 정산 이벤트를 발행한다.
 - O7·O8에서 fence 또는 해제가 이미 확정된 상태를 반환하면 계약 불일치로 경보를 남기고 운영 확인 대상으로 넘긴다. 마지막 확인 상태와 필드를 유지하며 자동 보상과 종결을 차단한다.
 - 보상은 확정 확인 후 운영상 포기로 진입한 O9에서 시작한다. 승인 대기나 결과 미확인 동안 O9(`CONFIRMED`, 예약 ID 유지, `settledAt` null)를 유지하고 같은 보상 명령으로 확인을 재시도한다. 보상 성공 확인 뒤에만 O14와 정산 이벤트를 기록한다.
