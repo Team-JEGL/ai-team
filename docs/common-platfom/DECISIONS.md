@@ -83,6 +83,7 @@ ADR 047의 "포인트 환전" 제외와 V4.1 §7.1의 관계: V4.1도 "현금 �
 | D-V41-10 | **이벤트 형식은 CloudEvents를 유지한다(ADR 016).** V4.1 envelope 필드는 CloudEvents 속성의 논리 이름으로 매핑한다(D-V41-06) | V4.1 §11, ADR 016, C-04 | **확정. 사용자 결정 2026-12-02(Q-29)** |
 | D-V41-11 | **팔로우: 공개 계정은 즉시 팔로우, 비공개 계정은 요청·승인.** 차단·뮤트의 세부 효과는 이 결정에 포함하지 않는다(Q-07 잔여) | V4.1 §4 Social, Q-07 | **확정. 사용자 결정 2026-12-02(Q-07 팔로우 부분)** |
 | D-V41-12 | **V4.1 Phase(0~8)를 ROADMAP Phase 행으로 추가하지 않는다.** E0~E9와 진행 자동화는 그대로 두고, V4.1 순서는 대응표와 Task 선행 관계로 반영한다(ROADMAP 7.1) | V4.1 §12, ai-team #12 | **확정. 사용자 결정 2026-12-02(Q-35)** |
+| D-V41-13 | **community-service 저장소는 Community 개발 착수 때 `Team-JEGL/community-service`라는 이름의 공개 저장소로 생성한다.** 생성 시점은 착수 때이며 지금 만들지 않는다. 범위는 community-service 하나다. Q-02의 일반 방침(Phase 착수 때 비공개 생성)과 다른 저장소(adventure·ai-agent 포함)의 공개 범위는 바꾸지 않는다 | V4.1 §4, Q-02, Q-27(D-V41-07) | **확정. 사용자 결정 2026-12-07(Q-32 community 부분: "착수 시 공개")** |
 
 ## V4.1 충돌 목록
 
@@ -178,7 +179,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-29 | **확정 2026-12-02** (세부는 봉투 1.2.0) | envelope 매핑과 actorRef 위치, 봉투 `source` 허용 목록 방식, `adventure.events` 이름(C-04) | **확정(D-V41-10): CloudEvents 유지 + 매핑(EVENT_CONTRACT_PLAN 8.1).** 아래 세부는 권장안이며 봉투 1.2.0 계약 리뷰에서 정한다: actorRef는 `data.actor`(PrincipalRef + actorKind). 허용 목록 대신 패턴 + 서비스 목록 대조 테스트. `adventure.events`는 D-V3-06과 같은 예외로 기록 | 봉투 1.2.0, V41-C1 이벤트, 신규 생산자 |
 | Q-30 | **확정 2026-12-02** | 공개 모델 매핑(C-06a): Q-04 값과 V4.1 visibility·audience·policyVersion | **확정(D-V41-09):** 기존 값(Q-04) 유지. PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF). 공통 필드는 선택 필드로 추가 | V41-C1 승인, E1-05, 공개 백필(MIGRATION_PLAN 6장) |
 | Q-31 | **확정 2026-12-02** | Q-03(E1과 함께 platform-web 생성)과 V4.1 프론트 게이트(C-06b) | **확정(D-V41-08):** 게이트 우선. 저장소는 프론트 시작 사용자 승인 때 생성한다. 승인 전 생성 금지 | T-G(프론트 승인까지 차단 유지) |
-| Q-32 | V4.1-P1 | 신규 논리 서비스 community·adventure·ai-agent의 저장소 생성 시점과 이름 | Q-02와 같은 방식(해당 Phase 착수 때 비공개, 42jeelee). community는 Q-27 결정 직후 | V41-CM1, V41-ADV1, V41-AI1 |
+| Q-32 | V4.1-P1 (**community 부분 확정 2026-12-07**) | 신규 논리 서비스 community·adventure·ai-agent의 저장소 생성 시점과 이름 | **community 확정(D-V41-13):** Community 개발 착수 때 `Team-JEGL/community-service`를 공개 저장소로 생성한다. **adventure·ai-agent는 미결**이다. 권장안은 그대로 Q-02와 같은 방식(해당 Phase 착수 때 비공개, 42jeelee)이다 | V41-CM1(community), V41-ADV1, V41-AI1 |
 | Q-33 | V4.1-P1 (Phase 4 전) | ADR 048 변경: AI Gateway·AI Agent를 V4.1 Phase 4에 둠(C-07). 월 예산 **[비용]** | V4.1 순서로 갱신. 예산은 실측 후 운영자 확정. 그 전까지 외부 모델 호출 0 | V41-AI1, E5-04 |
 | Q-34 | V4.1-P2 (프론트 승인 전) | ADR 037 변경: Admin 프론트를 별도 앱으로(C-08) | V4.1 방향(별도 Admin 앱, Admin API는 BFF 내부 모듈) | Admin Console 계획 |
 | Q-35 | **확정 2026-12-02** | V4.1 Phase(0~8)를 ROADMAP Phase 행으로 추가할지 | **확정(D-V41-12):** 추가하지 않는다. E0~E9와 진행 자동화는 그대로 두고, V4.1 순서는 대응표와 Task 선행 관계로 반영한다(ROADMAP 7.1) | 없음 |
@@ -208,7 +209,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | 5 | Q-07 팔로우 정책 | E1-02 social Relationship의 정책 차단이다 | 팔로우 부분 확정 2026-12-02. 차단·뮤트 세부 남음 |
 | 6 | Q-35 로드맵 번호 처리 | 권장안대로면 추가 작업이 없다 | 확정 2026-12-02(추가하지 않음) |
 | 7 | Q-28 배포 방식 | D2 배포 전까지. OPS-01a 실측 결과를 보고 정한다 | 대기 |
-| 8 | Q-32, Q-33, Q-34, Q-36 | 해당 Phase 착수 전 | 대기 |
+| 8 | Q-32, Q-33, Q-34, Q-36 | 해당 Phase 착수 전 | Q-32 community 부분 확정 2026-12-07(D-V41-13). 나머지는 대기 |
 
 기존 "미확정 비즈니스 정책"(아래)과 계약 초안의 D-B01~D-B16도 계속 유효하다. 위 표와 겹치는 항목은 Q 번호를 따른다.
 
@@ -245,6 +246,7 @@ Approval Status:
 | 2026-11-30 | 사용자 P0 결정 Q-01~Q-06 확정 반영 | 사용자 결정 |
 | 2026-12-01 | V4.1 반영: D-V41-01~06, 충돌 목록 C-01~C-08, Q-27~Q-36, 기존 Q 항목 갱신, 프론트 게이트 상태. C-01(인증 서버 SAS 유지, Keycloak은 OIDC 연계 후보)은 사용자 확정. PR #14 검토 반영(프론트 게이트 충돌 문구 정비·Q-03 보류 표시, T-C 승인 근거 정정, D2 산식 6.0 GiB 및 GB/GiB·SeaweedFS 정합화) | V4.1 지침, 사용자 결정 2026-12-01, PR #14 독립 검토 `2f7fec12` |
 | 2026-12-02 | V4.1-P0 사용자 결정 반영: D-V41-07~12 추가, Q-27·Q-29·Q-30·Q-31·Q-35 확정, Q-07 팔로우 부분 확정, Q-03은 Q-31로 대체, C-02·C-04·C-06a·C-06b 확정 | 사용자 결정 2026-12-02 |
+| 2026-12-07 | Q-32 community 부분 확정: D-V41-13 추가(Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성). adventure·ai-agent와 Q-02 일반 방침은 그대로다 | 사용자 결정 2026-12-07 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 

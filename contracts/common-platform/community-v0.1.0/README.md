@@ -1,10 +1,19 @@
 # Community/Privacy 계약 초안 community-v0.1.0 (ROADMAP 7.3 B-3, V41-C1)
 
-작성 2026-12-04 · 재검증·리뷰 반영 2026-12-07 · 상태 **초안(독립 리뷰 대기, 승인 전)** · 작성 Claude(Architect), 리뷰 Codex.
+작성 2026-12-04 · 재검증·리뷰 반영 2026-12-07 · 상태 **계약 승인·병합(V41-C1), 구현·배포 전** · 작성 Claude(Architect), 리뷰 Codex.
+
+**상태 (2026-12-07).**
+- 승인: 독립 리뷰 cezar task `971199c3`가 PR #24 HEAD `4220f8f`를 승인했다(GitHub 리뷰 기록이 아닌 cezar task 리뷰). 같은 날 squash 병합 `840ef90`. **PR #24 병합 시점(`840ef90`)** 이 폴더의 계약 트리는 `4220f8f`와 같다. 그 뒤의 변경(이 상태 절 등)은 그 승인 범위에 들어가지 않는다.
+- 병합 커밋 재검증: T-0 PASS 249 / FAIL 0, 보조 검사 PASS 212 / FAIL 0, `check-opening-matrix` PASS 37 / FAIL 0, `npm test` 31/31.
+- 아직 안 된 것:
+  - Asset 실제 연동: asset 계약(V41-A1)과 asset-service가 없다. OPENING_FLOW 3장의 의존 계약은 V41-A1 리뷰에서 대조한다. CT-20·21·23·24·27~29의 Asset 연동 부분은 그때 실행한다.
+  - 공통 계약: 봉투 1.2.0과 `resource-publication` 1.0.0은 제안 사본이다. platform-common에 반영·배포되지 않았다(main `a90da95` 기준).
+  - 연결 작업: community-service 저장소, community DB, infrastructure Topic 선언이 없다. 저장소는 Q-32 community 부분이 확정됐다(2026-12-07, D-V41-13). Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성하며, 아직 만들지 않았다.
+- 그대로 두는 것: Q-08과 C1-P01~P06 등 미결 정책값은 값 없이 예약된 상태다(DECISIONS_PENDING).
 요구: `docs/common-platfom/ROADMAP.md` 7.3 B-3, `PLATFORM_REQUIREMENTS.md` V4.1 §5, `ARCHITECTURE_GAP_ANALYSIS.md` C-02·C-06a·G41-04·G41-17, `MIGRATION_PLAN.md` 5장 G1.
 확정 결정: Q-27(Group은 Community로 시작, D-V41-07), Q-30(공개 모델은 Q-04 값 유지 + 매핑, D-V41-09), Q-29(CloudEvents 유지, D-V41-10).
 
-계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다(community-service 저장소 생성은 Q-32). platform-common은 고치지 않았고 변경 요청 문서만 냈다.
+계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다(community-service 저장소는 D-V41-13에 따라 Community 개발 착수 때 공개 생성). platform-common은 고치지 않았고 변경 요청 문서만 냈다.
 `community-service/` 폴더는 저장소가 생기면 그 저장소의 `contracts/`로 옮긴다(D-V3-11).
 
 ## 입력 (고정)
@@ -46,7 +55,7 @@ T-0 검증기 규칙(type은 Topic 접두어로 시작)에 맞췄다. Topic 이�
 | `community.membership.events` | `community.membership.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` | `social.group.member-joined.v1`, `…member-left.v1`, `…role-changed.v1`, `…invitation-created.v1` |
 | `community.policy.events` | `community.policy.updated.v1` | — (신규) |
 
-Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*` 추가와 `social.group.events` superseded 표시는 이 계약 승인 후 infrastructure 별도 PR이다(MIGRATION_PLAN 5장 G2). `EVENT_CONTRACT_PLAN.md` 표 갱신도 승인 후 문서 PR로 한다.
+Topic 선언(infrastructure `config/kafka/topic-contracts.json`)의 `community.*` 추가와 `social.group.events` superseded 표시는 이 계약 승인 후 infrastructure 별도 PR이다(MIGRATION_PLAN 5장 G2). `EVENT_CONTRACT_PLAN.md` 표 갱신은 승인 뒤 문서 PR(ai-team #26)에서 한다.
 
 ## 오류 코드 (신규)
 
