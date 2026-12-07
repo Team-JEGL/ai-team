@@ -2,6 +2,7 @@
 // Team-JEGL 계약 검증 스크립트 (초안). 의존성 없는 Node.js(>=20) 스크립트 + YAML 파서 1개.
 //
 //   node tools/validate-contracts.mjs [contractsDir] [--yaml <path-to-yaml-package-entry>]
+//     [--platform-common <git-repository-containing-the-pinned-envelope>]
 //
 // YAML 파서: 'yaml'(eemeli/yaml) 패키지를 import 하거나 --yaml 로 진입 파일 경로를 준다.
 // 검사 항목
@@ -17,11 +18,22 @@
 // 스키마에 나오면 '미지원 키워드' 오류로 실패시켜 조용히 통과하는 일을 막는다. format 은 assertion 으로 취급한다.
 // 서비스 저장소 CI 에서는 ajv(2020-12) + OpenAPI 린터(예: Redocly/Spectral)로 대체할 것을 권장한다.
 
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
+const platformCommonIdx = args.indexOf('--platform-common');
+let platformCommonRepo;
+if (platformCommonIdx >= 0) {
+  platformCommonRepo = args[platformCommonIdx + 1];
+  if (!platformCommonRepo || platformCommonRepo.startsWith('--')) {
+    console.error('--platform-common <Git 저장소 경로>가 필요합니다.');
+    process.exit(2);
+  }
+  args.splice(platformCommonIdx, 2);
+}
 const yamlIdx = args.indexOf('--yaml');
 const yamlPath = yamlIdx >= 0 ? args.splice(yamlIdx, 2)[1] : null;
 const ROOT = path.resolve(args[0] || path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
@@ -65,6 +77,9 @@ const ANNOTATIONS = new Set(['$schema', '$id', '$defs', '$comment', 'title', 'de
 const unsupportedSeen = new Set();
 
 const registry = new Map(); // $id -> schema document
+const ASSET_ENVELOPE_PIN = '00acb0329a3ebe0de375d39c2b87ab29e7a492d2';
+const ASSET_ENVELOPE_ID = 'urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.3.0';
+const ASSET_ENVELOPE_PATH = 'common-contracts/src/main/resources/schemas/cloudevent-envelope-1.3.0.schema.json';
 const deepEqual = (a, b) => {
   if (a === b) return true;
   if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
@@ -181,6 +196,22 @@ for (const f of schemaFiles) {
   if (registry.has(s.$id)) bad(`schema ${rel(f)}: $id 중복 ${s.$id}`);
   registry.set(s.$id, s);
 }
+if (platformCommonRepo) {
+  const ref = `${ASSET_ENVELOPE_PIN}:${ASSET_ENVELOPE_PATH}`;
+  try {
+    const schema = JSON.parse(execFileSync('git', [
+      '--no-replace-objects', '-C', platformCommonRepo, 'show', ref,
+    ], { encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'] }));
+    if (schema.$schema !== 'https://json-schema.org/draft/2020-12/schema' || schema.$id !== ASSET_ENVELOPE_ID) {
+      throw new Error('봉투의 $schema 또는 $id 불일치');
+    }
+    if (registry.has(schema.$id)) throw new Error(`$id 중복 ${schema.$id}`);
+    registry.set(schema.$id, schema);
+    ok(`schema platform-common ${ref}`);
+  } catch (e) {
+    bad(`schema platform-common ${ref}: ${e.message.split('\n')[0]}`);
+  }
+}
 for (const f of schemaFiles) {
   const s = parsed.get(f);
   if (!s.$id?.includes(':event:')) continue;
@@ -189,7 +220,14 @@ for (const f of schemaFiles) {
   if (!s.$id.endsWith(`:event:${name}`)) problems.push('$id 와 파일명 불일치');
   if (s.properties?.dataschema?.const !== s.$id) problems.push('dataschema const ≠ $id');
   if (s.properties?.type?.const !== name) problems.push('type const ≠ 파일명');
-  if (!s['x-topic'] || !name.startsWith(s['x-topic'].replace(/\.events$/, '.'))) problems.push(`x-topic ${s['x-topic']} 과 type 접두어 불일치`);
+  // EVENT_CONTRACT_PLAN §5는 예약 집계 이벤트를 Asset 거래 토픽에 명시적으로 배정한다.
+  if (name === 'asset.reservation.changed.v1') {
+    if (s['x-producer'] !== 'asset-service' || s['x-topic'] !== 'asset.transaction.events') {
+      problems.push('asset.reservation.changed.v1 라우팅은 asset-service / asset.transaction.events여야 함');
+    }
+  } else if (!s['x-topic'] || !name.startsWith(s['x-topic'].replace(/\.events$/, '.'))) {
+    problems.push(`x-topic ${s['x-topic']} 과 type 접두어 불일치`);
+  }
   if (s.properties?.source?.const !== `/${s['x-producer']}`) problems.push('source const ≠ /x-producer');
   if (!f.split(path.sep).includes(s['x-producer'])) problems.push('생산 서비스 디렉터리가 아님');
   if (!/^\/data\/[A-Za-z]+$/.test(s['x-partition-key'] || '')) problems.push('x-partition-key 형식 오류');

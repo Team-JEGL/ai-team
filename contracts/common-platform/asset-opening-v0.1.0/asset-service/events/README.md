@@ -43,7 +43,7 @@ Community의 동기 정산 근거와 O1~O14 상태 흐름은 [기존 계약](../
 
 ## 로컬 검증
 
-ai-team 체크아웃의 계약 폴더(`contracts/common-platform/asset-opening-v0.1.0`)에서 실행한다. 검증기는 `git show <SHA>:<경로>`로 지정 커밋의 공통 봉투 스키마와 호환성 예시를 읽으므로, 그 커밋과 파일 Git 객체가 필요하다. 공개 HTTPS에서 해당 SHA를 가져오면 platform-common 체크아웃이나 `common-contracts` 패키지 발행 없이 검증할 수 있다.
+ai-team 체크아웃의 계약 폴더(`contracts/common-platform/asset-opening-v0.1.0`)에서 실행한다. 아래 범용 T-0 검사는 Node.js 20 이상과 YAML 파서가 필요하다. `YAML_DIST`를 `yaml/dist/index.js`의 절대 경로로 지정한다. `--platform-common`에는 지정 커밋의 Git 객체를 보유한 저장소 경로를 넘긴다. 범용 검사기는 그 커밋에서 봉투 1.3.0을 읽어 등록하며, Asset 전용 검사기는 같은 커밋에서 구 봉투와 호환성 예시도 읽는다. 이미 객체가 있는 저장소는 두 검사에서 재사용할 수 있다.
 
 ```bash
 (
@@ -57,6 +57,10 @@ ai-team 체크아웃의 계약 폴더(`contracts/common-platform/asset-opening-v
   fetched=$(git -C "$scratch/platform-common" rev-parse --verify 'FETCH_HEAD^{commit}')
   test "$fetched" = "$pin"
   printf 'platform-common SHA: %s\n' "$fetched"
+
+  timeout 60 node ../v0.1.0-draft/tools/validate-contracts.mjs . \
+    --yaml "${YAML_DIST:?yaml/dist/index.js의 절대 경로를 지정하세요}" \
+    --platform-common "$scratch/platform-common"
 
   python3 -m venv "$scratch/venv"
   PIP_CONFIG_FILE=/dev/null timeout 120 "$scratch/venv/bin/python" -m pip --isolated install \
