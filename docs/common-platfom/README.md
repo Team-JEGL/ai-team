@@ -13,6 +13,8 @@
 7. [SECURITY](SECURITY.md) — 인증 및 보안
 8. [INFRASTRUCTURE](INFRASTRUCTURE.md) — 운영, 배포, 자원 예산
 9. [MIGRATION_PLAN](MIGRATION_PLAN.md) — DB·포인트 원장 이관
+
+별도 설계 초안은 [E6-01 Asset 구조 설계](E6-01_ASSET_DESIGN.md)에서 확인할 수 있다.
 10. [ARCHITECTURE_GAP_ANALYSIS](ARCHITECTURE_GAP_ANALYSIS.md) — 현재 구현 상태와 v3 차이
 11. [ROADMAP](ROADMAP.md) — 기존 Phase + Expansion Roadmap, Task, 병렬 계획
 12. [DECISIONS](DECISIONS.md) — 결정 로그와 사용자 결정 목록
