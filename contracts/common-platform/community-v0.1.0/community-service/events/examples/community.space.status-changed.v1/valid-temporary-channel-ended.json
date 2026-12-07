@@ -1,0 +1,34 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee512",
+  "source": "/community-service",
+  "type": "community.space.status-changed.v1",
+  "subject": "space/01a22161-fe80-7000-8000-00000000f101",
+  "time": "2026-12-11T00:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.status-changed.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000f101",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee512",
+  "data": {
+    "spaceId": "01a22161-fe80-7000-8000-00000000f101",
+    "type": "CHANNEL",
+    "rootChannelId": "01a22161-fe80-7000-8000-00000000f101",
+    "fromStatus": "ACTIVE",
+    "toStatus": "CLOSED",
+    "reason": "SCHEDULE_ENDED",
+    "policyVersion": 1,
+    "changedBy": {
+      "principal": {
+        "type": "SYSTEM",
+        "id": "01a22161-fe80-7000-8000-000000005e01"
+      },
+      "executedBy": {
+        "type": "SYSTEM",
+        "id": "01a22161-fe80-7000-8000-000000005e01"
+      },
+      "authority": null
+    },
+    "changedAt": "2026-12-11T00:00:00Z"
+  }
+}

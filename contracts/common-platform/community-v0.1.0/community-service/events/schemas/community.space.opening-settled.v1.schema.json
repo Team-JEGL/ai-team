@@ -1,0 +1,464 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.space.opening-settled.v1",
+  "title": "community.space.opening-settled.v1 — 공간 개설 요청 종결",
+  "description": "개설 요청이 COMPLETED 또는 FAILED로 끝났다(OPENING_FLOW.md). 개설권 아이템을 쓴 요청은 assetOutcome으로 결과를 남긴다: 완료면 CONFIRMED(1회 소모), 실패면 NOT_RESERVED·RELEASED(보존)·COMPENSATED(확정 후 보상). FAILED+CONFIRMED는 계약 위반이다(중복 소모 방지). NOT_RESERVED·RELEASED·COMPENSATED는 Asset이 그 결과를 확인한 뒤에만 쓰고, 이 이벤트도 그때 한 번 발행한다. NOT_RESERVED는 notReservedBasis(RESERVE_REJECTED: 그 예약 요청의 거부 확정 응답, RESERVATION_FENCED: 같은 openingId의 지연·재전송 예약 요청도 성립시키지 않는다는 Asset의 최종 확인)가 있어야 한다. 단순 조회의 없음·시간 초과는 근거가 아니다. 예약 결과 미확인(UNKNOWN)은 종결이 아니므로 이 이벤트에 실리지 않는다. 해제·보상 확인 대기(RELEASING·COMPENSATING)나 Asset 결과 미확인 상태에서는 발행하지 않는다. spaceId는 요청 때 미리 정한 ID이며 DRAFT 생성 전 실패면 그 공간은 존재하지 않는다. 개설권 소모·양도 규칙은 C1-P05, AI 이벤트 개설 승인 범위는 C1-P06.",
+  "x-topic": "community.space.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "asset-service (예약·확정·해제 대사, V41-A1 계획)",
+    "notification-service (계획)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-pending-decision": [
+    "C1-P05",
+    "C1-P06"
+  ],
+  "x-envelope-note": "cloudevent-envelope 1.2.0은 platform-common 변경 요청(PLATFORM_COMMON_CHANGES.md 2장). 1.1.0은 source /community-service를 거부한다",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.2.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.space.opening-settled.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.space.opening-settled.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "openingId",
+        "spaceId",
+        "type",
+        "method",
+        "outcome",
+        "assetOutcome",
+        "notReservedBasis",
+        "failureCode",
+        "entitlementItemRef",
+        "assetReservationId",
+        "requestedBy",
+        "settledAt"
+      ],
+      "properties": {
+        "openingId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "type": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "method": {
+          "enum": [
+            "PERMISSION",
+            "ENTITLEMENT_ITEM",
+            "AI_EVENT"
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "COMPLETED",
+            "FAILED"
+          ]
+        },
+        "assetOutcome": {
+          "enum": [
+            "NONE",
+            "CONFIRMED",
+            "NOT_RESERVED",
+            "RELEASED",
+            "COMPENSATED"
+          ]
+        },
+        "notReservedBasis": {
+          "description": "assetOutcome NOT_RESERVED의 근거. 그 밖에는 null",
+          "oneOf": [
+            {
+              "enum": [
+                "RESERVE_REJECTED",
+                "RESERVATION_FENCED"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failureCode": {
+          "oneOf": [
+            {
+              "enum": [
+                "ENTITLEMENT_UNAVAILABLE",
+                "RESERVATION_FAILED",
+                "SPACE_CREATION_FAILED",
+                "CANCELLED",
+                "OPENING_ABANDONED"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entitlementItemRef": {
+          "oneOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:resource-ref:1.0.0"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "assetReservationId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuidV7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requestedBy": {
+          "$ref": "#/$defs/actorContext"
+        },
+        "settledAt": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "PERMISSION",
+                  "AI_EVENT"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "entitlementItemRef": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "method": {
+                "const": "ENTITLEMENT_ITEM"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "entitlementItemRef": {
+                "$ref": "urn:team-jegl:contracts:platform-common:schema:resource-ref:1.0.0"
+              }
+            }
+          }
+        }
+      ],
+      "oneOf": [
+        {
+          "title": "O2",
+          "properties": {
+            "method": {
+              "enum": [
+                "PERMISSION",
+                "AI_EVENT"
+              ]
+            },
+            "outcome": {
+              "const": "COMPLETED"
+            },
+            "assetOutcome": {
+              "const": "NONE"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "title": "O3",
+          "properties": {
+            "method": {
+              "enum": [
+                "PERMISSION",
+                "AI_EVENT"
+              ]
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NONE"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "enum": [
+                "SPACE_CREATION_FAILED",
+                "CANCELLED"
+              ]
+            }
+          }
+        },
+        {
+          "title": "O10",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "COMPLETED"
+            },
+            "assetOutcome": {
+              "const": "CONFIRMED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "title": "O11",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NOT_RESERVED"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "const": "RESERVE_REJECTED"
+            },
+            "failureCode": {
+              "const": "ENTITLEMENT_UNAVAILABLE"
+            }
+          }
+        },
+        {
+          "title": "O12",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "NOT_RESERVED"
+            },
+            "assetReservationId": {
+              "type": "null"
+            },
+            "notReservedBasis": {
+              "const": "RESERVATION_FENCED"
+            },
+            "failureCode": {
+              "enum": [
+                "RESERVATION_FAILED",
+                "CANCELLED"
+              ]
+            }
+          }
+        },
+        {
+          "title": "O13",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "RELEASED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "enum": [
+                "RESERVATION_FAILED",
+                "SPACE_CREATION_FAILED",
+                "CANCELLED"
+              ]
+            }
+          }
+        },
+        {
+          "title": "O14",
+          "properties": {
+            "method": {
+              "const": "ENTITLEMENT_ITEM"
+            },
+            "outcome": {
+              "const": "FAILED"
+            },
+            "assetOutcome": {
+              "const": "COMPENSATED"
+            },
+            "assetReservationId": {
+              "$ref": "#/$defs/uuidV7"
+            },
+            "notReservedBasis": {
+              "type": "null"
+            },
+            "failureCode": {
+              "const": "OPENING_ABANDONED"
+            }
+          }
+        }
+      ],
+      "x-matrix": "OPENING_FLOW.md 1.1 표의 종결 행(O2·O3·O10~O14)과 1:1. status 대신 outcome"
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "actorContext": {
+      "type": "object",
+      "description": "행위의 명의(principal)와 실제 실행자(executedBy, USER 또는 SYSTEM). principal이 GROUP(= CREW/TEAM 공간)이면 authority(실행 시점 공간 역할) 필수. principal이 USER이면 executedBy와 같은 사용자(생산자 검증). actorKind는 Q-29 세부(봉투 1.2.0 리뷰) 후 선택 필드로 추가",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "spaceId",
+                "role"
+              ],
+              "properties": {
+                "spaceId": {
+                  "$ref": "#/$defs/uuidV7"
+                },
+                "role": {
+                  "$ref": "#/$defs/roleKey"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "principal": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "authority"
+        ],
+        "properties": {
+          "authority": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "roleKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+      "description": "값 목록 미확정(Q-08). 결정 후 enum으로 좁힌다",
+      "x-pending-decision": [
+        "Q-08"
+      ]
+    }
+  }
+}
