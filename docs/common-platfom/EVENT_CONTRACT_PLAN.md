@@ -175,15 +175,15 @@ CloudEvents 1.0 확장 속성 이름은 소문자 영숫자만 허용한다. 그
 |---|---|---|---|
 | 1.0.0 | main | auth, user, challenge, reward, badge, notification | 변경 없음 |
 | 1.1.0 | main(platform-common #5 병합, 2026-12-03, `a90da95`). main CI success | + social, content | 충돌 없음. 독립 리뷰는 cezar task `135fc67b`·`2456d9f8`로 완료(GitHub 리뷰 기록이 아닌 cezar task 리뷰, ARCHITECTURE_GAP_ANALYSIS 9.3) |
-| 1.2.0 (제안) | 미작성 | + community, activity, schedule, asset, commerce, adventure, ai-agent 등. 또는 허용 목록 대신 패턴 `^/[a-z]+(-[a-z]+)*-service$` | Q-29 세부(1.2.0 계약 리뷰). 허용 목록을 유지하면 생산자가 늘 때마다 버전을 올려야 한다. 패턴으로 바꾸면 오타를 걸러내는 효과가 줄어든다. 권장: 계약 저장소의 서비스 목록과 대조하는 테스트를 두고 패턴으로 전환 |
+| 1.2.0 (제안) | 제안 사본만 있다. ai-team `community-v0.1.0/PLATFORM_COMMON_CHANGES` 2장(#24 병합 `840ef90`)에 들어 있고, 허용 목록에는 community만 추가했다. platform-common에는 반영·배포되지 않았다(main `a90da95`) | + community, activity, schedule, asset, commerce, adventure, ai-agent 등. 또는 허용 목록 대신 패턴 `^/[a-z]+(-[a-z]+)*-service$` | Q-29 세부(1.2.0 계약 리뷰). 허용 목록을 유지하면 생산자가 늘 때마다 버전을 올려야 한다. 패턴으로 바꾸면 오타를 걸러내는 효과가 줄어든다. 권장: 계약 저장소의 서비스 목록과 대조하는 테스트를 두고 패턴으로 전환 |
 
 ### 8.3 V4.1 Topic 후보 대응
 
 | V4.1 후보 | 기존 계획·선언 | 판단 |
 |---|---|---|
-| `community.space.events` | 없음. 기능은 `social.group.events`(candidate, 미발행) | 채택(Q-27 안 A 확정, 2026-12-02). `social.group.events`는 선언에서 `superseded`로 바꾼다 |
-| `community.membership.events` | 위와 같음(`social.group.member-*`) | 위와 같음 |
-| `community.policy.events` | 없음 | 신규 후보 |
+| `community.space.events` | 선언 없음. 기능은 `social.group.events`(candidate, 미발행)에 있다. 계약: `community-v0.1.0`의 이벤트 3종(`created`·`status-changed`·`opening-settled`). V41-C1로 승인·병합됐다(#24 `840ef90`) | 채택(Q-27 안 A 확정, 2026-12-02). 계약은 승인됐다. infrastructure 선언에 `community.*`를 추가하고 `social.group.events`를 `superseded`로 바꾸는 일은 아직 하지 않았다(별도 PR, 2026-12-07 기준 `social.group.events`는 candidate). 생산자 구현과 발행은 없다 |
+| `community.membership.events` | 위와 같음(`social.group.member-*`). 계약: 이벤트 4종 | 위와 같음 |
+| `community.policy.events` | 선언 없음. 계약: `community.policy.updated.v1`(값은 싣지 않음). V41-C1 승인·병합 | 채택(계약). 선언 추가는 위와 같은 별도 PR |
 | `activity.record.events` | 같은 이름(candidate) | 유지 |
 | `asset.transaction.events` | 같은 이름(candidate) | 유지. 다중 재화 이벤트(`currencyId` 포함)를 이 Topic에 추가한다 |
 | `reward.grant.events` | 같은 이름(candidate) | 유지. 보상 종류에 TITLE을 추가한다(V4.1 §8) |
