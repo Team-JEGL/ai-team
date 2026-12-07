@@ -53,3 +53,5 @@ Community가 발행하는 기존 [opening-settled.v1 스키마](../community-v0.
 **CT-29(c) 재시도 사례.** 같은 openingId와 헤더로 해제 요청 → `ct29NoFence`(RESERVATION_ABSENT, O8 유지) → 지연 예약 성립 → 동일 해제 요청으로 기존 예약 발견·해제 → `releasedAfterAbsent`(RELEASED와 예약 ID, O13). 다시 같은 해제를 호출하면 같은 해제 확인을 재현하며 자산을 두 번 반환하지 않는다. 첫 응답만으로는 정산 이벤트를 발행하지 않는다.
 
 OpenAPI 예시와 Community 상태 행렬은 응답 형태를 검증한다. 응답 유실·경합·원장 변경·이벤트 건수는 Asset CI와 V41-CM1 통합에서 입증한다. 함께 확인할 회귀 사례는 O5에서 확정 응답을 유실한 후 취소해도 해제 호출 0건, O9 승인 대기 중 정산 이벤트 0건이다.
+
+서비스별 수용 기준과 선행 조건은 [Asset·Community 통합 검증 인계](../../../docs/common-platfom/ASSET_COMMUNITY_INTEGRATION_HANDOFF.md)를 참고한다.

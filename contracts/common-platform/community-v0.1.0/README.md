@@ -6,7 +6,7 @@
 - 승인: 독립 리뷰 cezar task `971199c3`가 PR #24 HEAD `4220f8f`를 승인했다(GitHub 리뷰 기록이 아닌 cezar task 리뷰). 같은 날 squash 병합 `840ef90`. **PR #24 병합 시점(`840ef90`)** 이 폴더의 계약 트리는 `4220f8f`와 같다. 그 뒤의 변경(이 상태 절 등)은 그 승인 범위에 들어가지 않는다.
 - 병합 커밋 재검증: T-0 PASS 249 / FAIL 0, 보조 검사 PASS 212 / FAIL 0, `check-opening-matrix` PASS 37 / FAIL 0, `npm test` 31/31.
 - 아직 안 된 것:
-  - Asset 실제 연동: asset 계약(V41-A1)과 asset-service가 없다. OPENING_FLOW 3장의 의존 계약은 V41-A1 리뷰에서 대조한다. CT-20·21·23·24·27~29의 Asset 연동 부분은 그때 실행한다.
+  - Asset 실제 연동: V41-C1 병합 시점에는 Asset 계약과 서비스가 없었다. 이후 Asset HTTP·이벤트 계약이 #31·#32로 병합됐다. CT-20·21·23·24·27~29의 서비스 검증은 [Asset·Community 통합 검증 인계](../../../docs/common-platfom/ASSET_COMMUNITY_INTEGRATION_HANDOFF.md)의 선행 조건을 충족한 뒤 실행한다.
   - 공통 계약: 봉투 1.2.0과 `resource-publication` 1.0.0은 제안 사본이다. platform-common에 반영·배포되지 않았다(main `a90da95` 기준).
   - 연결 작업: community-service 저장소, community DB, infrastructure Topic 선언이 없다. 저장소는 Q-32 community 부분이 확정됐다(2026-12-07, D-V41-13). Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성하며, 아직 만들지 않았다.
 - 그대로 두는 것: Q-08과 C1-P01~P06 등 미결 정책값은 값 없이 예약된 상태다(DECISIONS_PENDING).
