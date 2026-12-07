@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:asset-service:event:asset.reservation.changed.v1",
+  "title": "asset.reservation.changed.v1 — 개설권 예약 상태 변경",
+  "type": "object",
+  "x-topic": "asset.transaction.events",
+  "x-producer": "asset-service",
+  "x-partition-key": "/data/reservationId",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.3.0"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/asset-service"
+    },
+    "type": {
+      "const": "asset.reservation.changed.v1"
+    },
+    "subject": {
+      "pattern": "^reservation/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:asset-service:event:asset.reservation.changed.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "openingId",
+        "reservationId",
+        "previousStatus",
+        "reservationStatus"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "openingId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.3.0#/$defs/uuidV7"
+        },
+        "reservationId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.3.0#/$defs/uuidV7"
+        },
+        "previousStatus": {},
+        "reservationStatus": {}
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "previousStatus": {
+              "const": null
+            },
+            "reservationStatus": {
+              "const": "RESERVED"
+            }
+          }
+        },
+        {
+          "properties": {
+            "previousStatus": {
+              "const": "RESERVED"
+            },
+            "reservationStatus": {
+              "const": "CONFIRMED"
+            }
+          }
+        },
+        {
+          "properties": {
+            "previousStatus": {
+              "const": "RESERVED"
+            },
+            "reservationStatus": {
+              "const": "RELEASED"
+            }
+          }
+        },
+        {
+          "properties": {
+            "previousStatus": {
+              "const": "CONFIRMED"
+            },
+            "reservationStatus": {
+              "const": "COMPENSATED"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

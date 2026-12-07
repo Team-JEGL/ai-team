@@ -24,9 +24,9 @@ O5에서 확정 결과가 미확인이면 `RESERVED` 및 예약 ID를 유지하�
 
 ## 이벤트 계약 경계
 
-Community가 발행하는 기존 [opening-settled.v1 스키마](../community-v0.1.0/community-service/events/schemas/community.space.opening-settled.v1.schema.json)를 재사용한다. 조회·정산 데이터 행렬은 그대로 유지한다. Asset 발행 후보는 [이벤트 계약 계획](../../../docs/common-platfom/EVENT_CONTRACT_PLAN.md)의 `asset.reservation.changed.v1` 및 `asset.transaction.events`다. 예약 상태의 커밋된 변화에 한해 대상 예약을 기준으로 subject·partitionkey·Kafka key를 맞추고, 재전달에는 같은 이벤트 ID를 사용한다. 동기 정산 확인의 근거는 HTTP 명령 결과다.
+Community가 발행하는 기존 [opening-settled.v1 스키마](../community-v0.1.0/community-service/events/schemas/community.space.opening-settled.v1.schema.json)를 재사용한다. 조회·정산 데이터 행렬과 동기 정산 확인 근거인 HTTP 결과는 기존 계약을 따른다.
 
-현재 봉투 1.1.0과 Community 전용 1.2.0 제안은 /asset-service 및 Asset type을 허용하지 않는다. 공통 계약의 source/type 허용과 기존 이벤트 호환성 검증 뒤 Asset 이벤트 payload·봉투 참조를 확정한다. 이번 초안의 기계 판독 범위에는 Asset 이벤트 스키마가 없다. 봉투 릴리스 버전, 인프라 설정, 재시도·보존 수치 및 운영 정책은 후속 결정 사항이다.
+[Asset 예약 상태 이벤트 생산자 계약 초안](asset-service/events/README.md)은 `asset.reservation.changed.v1`을 `asset.transaction.events`에 라우팅하며, platform-common PR #7 병합 SHA의 봉투 1.3.0과 호환성을 검증한다. 산출물 배포 여부는 미확인이다.
 
 ## CT-27~29 검증 예시
 
