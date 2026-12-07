@@ -17,6 +17,7 @@
     "method": "PERMISSION",
     "outcome": "COMPLETED",
     "assetOutcome": "NONE",
+    "notReservedBasis": null,
     "failureCode": null,
     "entitlementItemRef": null,
     "assetReservationId": null,

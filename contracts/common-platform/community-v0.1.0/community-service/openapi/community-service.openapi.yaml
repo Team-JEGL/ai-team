@@ -52,8 +52,11 @@ paths:
 
         **개설권 흐름(ENTITLEMENT_ITEM).** Asset 예약 → Community 생성 대기(DRAFT) → Asset 확정(소모) → 활성화 순서다. 상태는 `SpaceOpening.status`로 본다.
         - Asset 예약 키는 `openingId`다. 같은 `Idempotency-Key` 재요청은 같은 `SpaceOpening`을 돌려준다. 다른 키로 같은 아이템 개체를 쓰는 진행 중 요청이 있으면 409 `COMMUNITY_ENTITLEMENT_IN_USE`.
-        - Asset이 예약 거부를 확정 응답하면(미보유·잠금·다른 예약·귀속 위반) 예약이 없으므로 바로 `FAILED`(assetOutcome `NOT_RESERVED`)다.
-        - 그 밖의 확정 전 실패(예약 결과 미확인 후 포기·공간 생성 실패·확정 거부·사용자 취소)는 `RELEASING`으로 바꾸고 예약 해제를 요청한다. Asset이 해제 성공(또는 예약 없음)을 **확인한 뒤에만** `FAILED`(assetOutcome `RELEASED` 또는 `NOT_RESERVED`)로 종결한다.
+        - Asset이 그 예약 요청에 거부를 확정 응답하면(미보유·잠금·다른 예약·귀속 위반) 바로 `FAILED`(assetOutcome `NOT_RESERVED`, notReservedBasis `RESERVE_REJECTED`)다.
+        - 예약 요청의 결과를 모르면(응답 유실·시간 초과·결과 불명 오류) 조회 계약은 assetOutcome `UNKNOWN`, assetReservationId null로 **사실대로** 보여 준다. 예약이 있다고도 없다고도 쓰지 않는다.
+        - 그 밖의 확정 전 실패(예약 결과 미확인 후 포기·공간 생성 실패·확정 거부·사용자 취소)는 `RELEASING`으로 바꾸고 예약 해제를 요청한다. Asset이 해제 성공을 **확인한 뒤에만** `FAILED`(assetOutcome `RELEASED`)로 종결한다.
+        - **예약 없음(`NOT_RESERVED`)으로 종결하는 근거는 둘뿐이다.** (1) 그 예약 요청에 대한 Asset의 거부 확정 응답(`RESERVE_REJECTED`), (2) Asset이 같은 `openingId`의 예약이 없고 **이후 도착하는 지연·재전송 예약 요청도 예약을 성립시킬 수 없음**을 보장하는 최종 확인(`RESERVATION_FENCED`, 의존 계약 OPENING_FLOW.md 3장).
+          단순 예약 조회의 "없음", 해제 응답의 "예약 없음"(위 보장이 없는 것), 시간 초과는 근거가 아니다. 이 보장을 주는 Asset 인터페이스가 V41-A1에서 확정되기 전에는 결과 미확인 건을 `NOT_RESERVED`로 종결하지 않는다(`RELEASING`·`UNKNOWN` 유지, 재시도, 정산 이벤트 없음).
         - 확정 후 활성화는 실패해도 재시도한다(내부 멱등 단계). 확정 후 개설을 포기해야 하면 `COMPENSATING`으로 바꾸고 보상을 요청한다. 보상 성공을 확인한 뒤에만 `FAILED`(assetOutcome `COMPENSATED`)로 종결한다.
         - Asset 응답이 없거나(시간 초과·연결 끊김) 결과를 알 수 없는 오류면 결과를 추정하지 않는다. 같은 멱등 키로 같은 요청을 재시도해 결과를 확인한다. 확정 결과를 모르는 동안에는 해제를 요청하지 않는다.
           `RELEASING`·`COMPENSATING`·결과 미확인 상태는 종결이 아니다. `settledAt`·`opening-settled.v1`을 남기지 않고, 같은 아이템의 다른 개설 요청은 계속 409 `COMMUNITY_ENTITLEMENT_IN_USE`다.
@@ -142,6 +145,7 @@ paths:
                     entitlementItemRef: null
                     assetReservationId: null
                     assetOutcome: NONE
+                    notReservedBasis: null
                     failureCode: null
                     requestedBy:
                       principal:
@@ -177,6 +181,7 @@ paths:
                       id: 01a22161-fe80-7000-8000-00000000e501
                     assetReservationId: 01a22161-fe80-7000-8000-00000000e701
                     assetOutcome: RESERVED
+                    notReservedBasis: null
                     failureCode: null
                     requestedBy:
                       principal:
@@ -235,6 +240,7 @@ paths:
                       id: 01a22161-fe80-7000-8000-00000000e502
                     assetReservationId: 01a22161-fe80-7000-8000-00000000e702
                     assetOutcome: RELEASED
+                    notReservedBasis: null
                     failureCode: SPACE_CREATION_FAILED
                     requestedBy:
                       principal:
@@ -260,7 +266,60 @@ paths:
                       id: 01a22161-fe80-7000-8000-00000000e503
                     assetReservationId: 01a22161-fe80-7000-8000-00000000e703
                     assetOutcome: RESERVED
+                    notReservedBasis: null
                     failureCode: SPACE_CREATION_FAILED
+                    requestedBy:
+                      principal:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      executedBy:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      authority: null
+                    createdAt: 2026-12-04T01:00:00Z
+                    settledAt: null
+                requestedReserveUnknown:
+                  summary: 예약 요청 응답 유실. 예약 여부를 모르므로 UNKNOWN·예약 ID null. 같은 openingId로 재시도해 결과를 확인한다
+                  value:
+                    openingId: 01a22161-fe80-7000-8000-00000000e605
+                    spaceId: 01a22161-fe80-7000-8000-00000000f104
+                    type: CHANNEL
+                    method: ENTITLEMENT_ITEM
+                    status: REQUESTED
+                    entitlementItemRef:
+                      namespace: asset
+                      type: item-instance
+                      id: 01a22161-fe80-7000-8000-00000000e504
+                    assetReservationId: null
+                    assetOutcome: UNKNOWN
+                    notReservedBasis: null
+                    failureCode: null
+                    requestedBy:
+                      principal:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      executedBy:
+                        type: USER
+                        id: 01a22161-fe80-7000-8000-00000000a001
+                      authority: null
+                    createdAt: 2026-12-04T01:00:00Z
+                    settledAt: null
+                releasingReservationUnknown:
+                  summary: 예약 결과 미확인 상태에서 포기. 최종 예약 없음 확인(RESERVATION_FENCED) 또는 해제 확인 전까지 종결하지 않는다
+                  value:
+                    openingId: 01a22161-fe80-7000-8000-00000000e606
+                    spaceId: 01a22161-fe80-7000-8000-00000000f105
+                    type: CHANNEL
+                    method: ENTITLEMENT_ITEM
+                    status: RELEASING
+                    entitlementItemRef:
+                      namespace: asset
+                      type: item-instance
+                      id: 01a22161-fe80-7000-8000-00000000e505
+                    assetReservationId: null
+                    assetOutcome: UNKNOWN
+                    notReservedBasis: null
+                    failureCode: RESERVATION_FAILED
                     requestedBy:
                       principal:
                         type: USER
@@ -1841,11 +1900,13 @@ components:
         - FAILED
     AssetOutcome:
       description: |
-        개설권 아이템의 처리 결과. NONE = Asset 단계 없음(PERMISSION·AI_EVENT), RESERVED·CONFIRMED = 진행 중·소모됨,
-        NOT_RESERVED = 예약이 없음을 Asset이 확인(아이템 그대로), RELEASED = 예약 해제를 Asset이 확인(아이템 보존), COMPENSATED = 확정 후 보상을 Asset이 확인.
-        NOT_RESERVED·RELEASED·COMPENSATED는 Asset 확인 응답을 받은 뒤에만 쓴다. 응답이 없거나 결과를 모르면 쓰지 않는다.
+        개설권 아이템의 처리 결과. NONE = Asset 단계 없음(PERMISSION·AI_EVENT), UNKNOWN = 예약 요청을 보냈거나 보내려 하지만 결과를 확인하지 못함(예약이 있을 수도 없을 수도 있다),
+        RESERVED = 예약 성립 확인(assetReservationId 필수), CONFIRMED = 확정(소모) 확인,
+        NOT_RESERVED = 예약 없음의 최종 근거 확인(`notReservedBasis` 필수, 아이템 그대로), RELEASED = 예약 해제를 Asset이 확인(아이템 보존), COMPENSATED = 확정 후 보상을 Asset이 확인.
+        NOT_RESERVED·RELEASED·COMPENSATED는 Asset 확인 응답을 받은 뒤에만 쓴다. 응답이 없거나 결과를 모르면 UNKNOWN(또는 직전 확인값)을 유지한다. UNKNOWN은 종결 결과가 아니며 이벤트에 실리지 않는다.
       enum:
         - NONE
+        - UNKNOWN
         - RESERVED
         - CONFIRMED
         - NOT_RESERVED
@@ -1858,6 +1919,15 @@ components:
         - SPACE_CREATION_FAILED
         - CANCELLED
         - OPENING_ABANDONED
+    NotReservedBasis:
+      description: |
+        NOT_RESERVED 종결의 근거. 이 두 가지 외에는 NOT_RESERVED로 종결하지 않는다(OPENING_FLOW.md 2·3장).
+        RESERVE_REJECTED = 그 예약 요청(멱등 키 openingId)에 Asset이 거부를 확정 응답했다. 같은 키의 재전송·지연 요청에도 같은 거부를 돌려준다는 멱등 보장에 의존한다.
+        RESERVATION_FENCED = Asset이 openingId의 예약이 없고, 이후 같은 openingId로 도착하는 지연·재전송 예약 요청도 예약을 성립시키지 않음을 최종 확인했다.
+        단순 조회 결과 "없음", 보장 없는 "예약 없음" 응답, 시간 초과는 근거가 아니다.
+      enum:
+        - RESERVE_REJECTED
+        - RESERVATION_FENCED
     SpacePolicyInput:
       type: object
       description: 개설 시 초기 정책(#11 GroupCreate의 joinPolicy·memberLimit 대응). 생략 시 기본값은 Q-08·C1-P04 확정 때 정한다. 확정 전에는 서버가 기본값을 추정하지 않으며 joinPolicy·discoveryPolicy를 생략하면 400 VALIDATION_FAILED다
@@ -1978,6 +2048,7 @@ components:
         - entitlementItemRef
         - assetReservationId
         - assetOutcome
+        - notReservedBasis
         - failureCode
         - requestedBy
         - createdAt
@@ -2008,6 +2079,11 @@ components:
             - type: "null"
         assetOutcome:
           $ref: "#/components/schemas/AssetOutcome"
+        notReservedBasis:
+          description: assetOutcome NOT_RESERVED일 때만 값이 있다(그 밖에는 null)
+          oneOf:
+            - $ref: "#/components/schemas/NotReservedBasis"
+            - type: "null"
         failureCode:
           oneOf:
             - $ref: "#/components/schemas/OpeningFailureCode"
@@ -2089,7 +2165,7 @@ components:
               status:
                 const: RELEASING
           then:
-            description: 해제 확인 대기. 실패 사유는 정해졌지만 종결되지 않았다. 예약 여부를 아직 모르면 assetReservationId가 null일 수 있다
+            description: 해제 확인 대기. 실패 사유는 정해졌지만 종결되지 않았다. 예약 성립이 확인됐으면 RESERVED(예약 ID 있음), 예약 결과를 모르면 UNKNOWN(예약 ID null)이다
             properties:
               method:
                 const: ENTITLEMENT_ITEM
@@ -2098,7 +2174,9 @@ components:
               settledAt:
                 type: "null"
               assetOutcome:
-                const: RESERVED
+                enum:
+                  - RESERVED
+                  - UNKNOWN
         - if:
             properties:
               status:
@@ -2124,6 +2202,55 @@ components:
             properties:
               assetOutcome:
                 const: CONFIRMED
+        - if:
+            properties:
+              method:
+                const: ENTITLEMENT_ITEM
+              status:
+                const: REQUESTED
+          then:
+            description: 예약 결과를 아직 확인하지 못했다(요청 전·진행 중·응답 유실). 거부가 확정되면 곧바로 FAILED·NOT_RESERVED(RESERVE_REJECTED)다
+            properties:
+              assetOutcome:
+                const: UNKNOWN
+        - if:
+            properties:
+              assetOutcome:
+                const: UNKNOWN
+          then:
+            properties:
+              status:
+                enum:
+                  - REQUESTED
+                  - RELEASING
+              assetReservationId:
+                type: "null"
+        - if:
+            properties:
+              assetOutcome:
+                enum:
+                  - RESERVED
+                  - CONFIRMED
+                  - RELEASED
+                  - COMPENSATED
+          then:
+            properties:
+              assetReservationId:
+                $ref: "#/components/schemas/Uuid7"
+        - if:
+            properties:
+              assetOutcome:
+                const: NOT_RESERVED
+          then:
+            properties:
+              notReservedBasis:
+                $ref: "#/components/schemas/NotReservedBasis"
+              assetReservationId:
+                type: "null"
+          else:
+            properties:
+              notReservedBasis:
+                type: "null"
     SpacePolicy:
       type: object
       description: |

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:community-service:event:community.space.opening-settled.v1",
   "title": "community.space.opening-settled.v1 — 공간 개설 요청 종결",
-  "description": "개설 요청이 COMPLETED 또는 FAILED로 끝났다(OPENING_FLOW.md). 개설권 아이템을 쓴 요청은 assetOutcome으로 결과를 남긴다: 완료면 CONFIRMED(1회 소모), 실패면 NOT_RESERVED·RELEASED(보존)·COMPENSATED(확정 후 보상). FAILED+CONFIRMED는 계약 위반이다(중복 소모 방지). NOT_RESERVED·RELEASED·COMPENSATED는 Asset이 그 결과를 확인한 뒤에만 쓰고, 이 이벤트도 그때 한 번 발행한다. 해제·보상 확인 대기(RELEASING·COMPENSATING)나 Asset 결과 미확인 상태에서는 발행하지 않는다. spaceId는 요청 때 미리 정한 ID이며 DRAFT 생성 전 실패면 그 공간은 존재하지 않는다. 개설권 소모·양도 규칙은 C1-P05, AI 이벤트 개설 승인 범위는 C1-P06.",
+  "description": "개설 요청이 COMPLETED 또는 FAILED로 끝났다(OPENING_FLOW.md). 개설권 아이템을 쓴 요청은 assetOutcome으로 결과를 남긴다: 완료면 CONFIRMED(1회 소모), 실패면 NOT_RESERVED·RELEASED(보존)·COMPENSATED(확정 후 보상). FAILED+CONFIRMED는 계약 위반이다(중복 소모 방지). NOT_RESERVED·RELEASED·COMPENSATED는 Asset이 그 결과를 확인한 뒤에만 쓰고, 이 이벤트도 그때 한 번 발행한다. NOT_RESERVED는 notReservedBasis(RESERVE_REJECTED: 그 예약 요청의 거부 확정 응답, RESERVATION_FENCED: 같은 openingId의 지연·재전송 예약 요청도 성립시키지 않는다는 Asset의 최종 확인)가 있어야 한다. 단순 조회의 없음·시간 초과는 근거가 아니다. 예약 결과 미확인(UNKNOWN)은 종결이 아니므로 이 이벤트에 실리지 않는다. 해제·보상 확인 대기(RELEASING·COMPENSATING)나 Asset 결과 미확인 상태에서는 발행하지 않는다. spaceId는 요청 때 미리 정한 ID이며 DRAFT 생성 전 실패면 그 공간은 존재하지 않는다. 개설권 소모·양도 규칙은 C1-P05, AI 이벤트 개설 승인 범위는 C1-P06.",
   "x-topic": "community.space.events",
   "x-producer": "community-service",
   "x-consumers": [
@@ -48,6 +48,7 @@
         "method",
         "outcome",
         "assetOutcome",
+        "notReservedBasis",
         "failureCode",
         "entitlementItemRef",
         "assetReservationId",
@@ -88,6 +89,20 @@
             "NOT_RESERVED",
             "RELEASED",
             "COMPENSATED"
+          ]
+        },
+        "notReservedBasis": {
+          "description": "assetOutcome NOT_RESERVED의 근거. 그 밖에는 null",
+          "oneOf": [
+            {
+              "enum": [
+                "RESERVE_REJECTED",
+                "RESERVATION_FENCED"
+              ]
+            },
+            {
+              "type": "null"
+            }
           ]
         },
         "failureCode": {
@@ -259,6 +274,35 @@
             "properties": {
               "assetReservationId": {
                 "$ref": "#/$defs/uuidV7"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "assetOutcome": {
+                "const": "NOT_RESERVED"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "notReservedBasis": {
+                "enum": [
+                  "RESERVE_REJECTED",
+                  "RESERVATION_FENCED"
+                ]
+              },
+              "assetReservationId": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "notReservedBasis": {
+                "type": "null"
               }
             }
           }

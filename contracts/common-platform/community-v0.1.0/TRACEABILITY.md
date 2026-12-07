@@ -48,7 +48,7 @@
 | Community 생성 대기 | 계약 | `OpeningStatus.SPACE_DRAFTED`, 공간 DRAFT, `space.created.v1`(DRAFT) |
 | Asset 확정 | 계약 | `OpeningStatus.ASSET_CONFIRMED`, `AssetOutcome.CONFIRMED` |
 | 활성화 | 계약 | `OpeningStatus.COMPLETED`, `space.status-changed.v1`(OPENING_COMPLETED), `space.opening-settled.v1` |
-| 실패 시 예약 해제 | 계약 | `OpeningStatus.RELEASING`(해제 확인 대기, 비종결) → Asset 확인 후에만 `AssetOutcome.RELEASED`·`NOT_RESERVED`와 FAILED, `opening-settled.v1`(FAILED+CONFIRMED 거부), CT-23 |
+| 실패 시 예약 해제 | 계약 | `OpeningStatus.RELEASING`(해제 확인 대기, 비종결) → Asset 확인 후에만 `AssetOutcome.RELEASED`와 FAILED. 예약 결과 미확인은 `AssetOutcome.UNKNOWN`(예약 ID null). `NOT_RESERVED`는 `notReservedBasis`(RESERVE_REJECTED·RESERVATION_FENCED) 필수, 단순 조회 없음·시간 초과는 근거 아님. 차단 보장은 Asset 의존 계약(OPENING_FLOW 3장). `opening-settled.v1`(FAILED+CONFIRMED·UNKNOWN·근거 없는 NOT_RESERVED 거부), CT-23·CT-27~CT-29 |
 | 실패 시 보상 처리 | 계약 | `OpeningStatus.COMPENSATING`(보상 확인 대기, 비종결) → Asset 확인 후에만 `AssetOutcome.COMPENSATED`와 FAILED, `OpeningFailureCode.OPENING_ABANDONED`, CT-24 |
 | 동일 요청 재처리 안전 | 계약 | `Idempotency-Key` 필수, Asset 멱등 키 = `openingId`(예약)·예약 ID(확정·해제·보상), 결과 미확인 시 추정 없이 같은 키로 재시도, 409 `COMMUNITY_ENTITLEMENT_IN_USE`, CT-20·CT-23 |
 | 개설 완료 후 소유권은 Community 관리 | 계약 | `CommunitySpace.ownerRef`, OPENING_FLOW 2장 "소유권 분리" |

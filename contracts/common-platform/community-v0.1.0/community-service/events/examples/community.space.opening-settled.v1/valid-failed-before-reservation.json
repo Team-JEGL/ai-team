@@ -17,6 +17,7 @@
     "method": "ENTITLEMENT_ITEM",
     "outcome": "FAILED",
     "assetOutcome": "NOT_RESERVED",
+    "notReservedBasis": "RESERVE_REJECTED",
     "failureCode": "ENTITLEMENT_UNAVAILABLE",
     "entitlementItemRef": {
       "namespace": "asset",

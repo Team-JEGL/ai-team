@@ -17,6 +17,7 @@
     "method": "ENTITLEMENT_ITEM",
     "outcome": "FAILED",
     "assetOutcome": "CONFIRMED",
+    "notReservedBasis": null,
     "failureCode": "SPACE_CREATION_FAILED",
     "entitlementItemRef": {
       "namespace": "asset",

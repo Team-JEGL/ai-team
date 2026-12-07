@@ -21,18 +21,18 @@
 | 경로 | 내용 |
 |---|---|
 | `community-service/openapi/community-service.openapi.yaml` | 0.1.0-draft. 공간 개설(개설권 흐름)·조회·수정·상태 전이, 정책, 역할, 구성원, 가입 신청, 초대, 외부 연동 조회, 서비스 간 멤버십 조회·접근 판정, 플랫폼 관리자 조치. 경로 21개, operation 27개 |
-| `community-service/events/` | 이벤트 8종(`community.space.events` 3, `community.membership.events` 4, `community.policy.events` 1)과 예시 47건(valid 19, invalid 28) |
+| `community-service/events/` | 이벤트 8종(`community.space.events` 3, `community.membership.events` 4, `community.policy.events` 1)과 예시 52건(valid 20, invalid 32) |
 | `platform-common/schemas/` | T-A 1.0.0 스키마 5종·봉투 1.1.0 사본(원본과 일치 검사), **제안** 2종: 공통 공개 계약 `resource-publication` 1.0.0, 봉투 1.2.0 |
 | `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
-| `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함). 24건(valid 11, invalid 13). 폴더 전체 예시는 71건(valid 30, invalid 41) |
+| `platform-common/examples/` | 봉투 1.1.0이 community 이벤트를 거부함 / 1.2.0 제안이 받아들임, 공통 공개 계약 예시(Q-04 매핑 3건 포함). 24건(valid 11, invalid 13). 폴더 전체 예시는 76건(valid 31, invalid 45) |
 | `auth-service/scopes.yaml` | e1 scope 카탈로그 그대로 + community audience·scope 6개(제안) |
 | `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~I) |
 | [TRACEABILITY](TRACEABILITY.md) | V4.1 §5 항목별 대응표, #11 그룹 계약 100% 대응표 (AC 2·3) |
-| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 결과 미확인 시 재시도, 재처리 안전) (AC 2) |
+| [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 예약 결과 미확인 `UNKNOWN` 표현과 재시도, 예약 없음 종결 근거 `notReservedBasis`, Asset 의존 계약(예약 키 단일 성립·차단)) (AC 2) |
 | [ACCESS_DECISION](ACCESS_DECISION.md) | 승인된 노출 근거 E1~E7, 접근 판정 순서(앞 단계 DENY 우선), 미결 정책과의 관계 (AC 2·3·5) |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 공통 공개 계약과 Q-04 매핑(C-06a), 봉투 1.2.0 변경 요청 (AC 4) |
 | [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08, Q-14 등), 기술 선택 (AC 5) |
-| [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22, 개설권 정산·#11 호환·하위 공간 보류 CT-23~CT-26 (AC 6) |
+| [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22, 개설권 정산·#11 호환·하위 공간 보류 CT-23~CT-26, 예약 응답 유실·지연 요청·최종 확인 CT-27~CT-29 (AC 6) |
 | [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 (AC 1) |
 
 ## 이벤트 type과 Topic

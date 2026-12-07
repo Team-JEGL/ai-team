@@ -52,7 +52,7 @@
 | GLOBAL 멤버십 | GLOBAL은 멤버십 행이 없다(로그인 사용자 전체). 이벤트도 없다 | 모든 사용자에게 GLOBAL 멤버십 행 생성 |
 | CHANNEL 명의 행위 | PrincipalRef에 채널 유형이 없어(T-A 1.0.0 유지) CHANNEL 초대·승인은 principal USER + authority(채널 역할)로 기록 | PrincipalRef에 SPACE 유형 추가(platform-common 변경, V4.1 §11 "PrincipalRef 계약 유지"와 충돌) |
 | 개설 요청 리소스 | 개설은 `SpaceOpening` 리소스로 받고, 공간 ID를 요청 때 미리 정해 이벤트 파티션 키를 하나로 유지 | 공간 생성 API + 별도 Asset 사가 |
-| Asset 연동 | community가 Asset 예약·확정·해제를 동기 호출(멱등 키 = openingId), 결과는 `opening-settled.v1`로 남김. Asset 인터페이스는 V41-A1에서 정함(OPENING_FLOW 3장) | Kafka 사가(명령 토픽) |
+| Asset 연동 | community가 Asset 예약·확정·해제를 동기 호출(멱등 키 = openingId), 결과는 `opening-settled.v1`로 남김. Asset 인터페이스는 V41-A1에서 정함(OPENING_FLOW 3장). 예약 결과 미확인 건의 `NOT_RESERVED` 종결은 Asset의 예약 키 차단 보장(지연 요청 불성립)에 의존하며, 보장이 없으면 비종결을 유지한다 | Kafka 사가(명령 토픽) |
 | 정책 이벤트 | `community.policy.events`(EVENT_CONTRACT_PLAN 8.3 후보)를 채택하고 값은 싣지 않는다 | `community.space.events`에 포함 |
 | 접근 판정 API | 데이터 소유 서비스용 `decideSpaceAccess`(멤버십·권한·상태만). 리소스 공개 판정은 소유 서비스 몫 | community가 리소스 공개까지 판정(데이터 소유 원칙과 충돌) |
 | 미결 값 자리 | e1과 같은 `PolicyKey` 패턴 | 필드 자체를 두지 않음 |

@@ -17,6 +17,7 @@
     "method": "ENTITLEMENT_ITEM",
     "outcome": "FAILED",
     "assetOutcome": "RELEASED",
+    "notReservedBasis": null,
     "failureCode": "CANCELLED",
     "entitlementItemRef": {
       "namespace": "asset",

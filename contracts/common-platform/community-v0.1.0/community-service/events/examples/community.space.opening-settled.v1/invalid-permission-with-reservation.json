@@ -17,6 +17,7 @@
     "method": "PERMISSION",
     "outcome": "COMPLETED",
     "assetOutcome": "CONFIRMED",
+    "notReservedBasis": null,
     "failureCode": null,
     "entitlementItemRef": {
       "namespace": "asset",
