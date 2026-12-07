@@ -1,0 +1,28 @@
+name: Common platform contracts
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify common platform contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          python-version: '3.14'
+          architecture: x64
+      - name: Install locked dependencies and run official checks
+        run: bash .github/contract-ci/verify.sh
