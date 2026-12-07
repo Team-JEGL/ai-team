@@ -31,17 +31,15 @@ ai-team main `5f7f653df42faca525cdf25c0a93003ecec3eb20`의 [Asset OpenAPI](../op
 | openingId 해제의 RESERVATION_ABSENT, 조회의 부재, 404 | 발행 0건. 부재 관찰 후 예약이 성립하면 같은 해제 요청의 재확인에서 실제 해제가 커밋될 때 RELEASED를 발행한다. |
 | fence의 EXISTING_RESERVATION, 과거 HTTP 성공·확정 거부 재현, 이미 해제된 예약의 해제 확인 | 새 발행 0건. 반환된 상태나 과거 성공으로 현재 상태 변화 여부를 추정할 수 없다. |
 | APPROVAL_PENDING, 처리 중, 거부, 타임아웃, 롤백 | 이 결과 자체로 발행 0건. 응답 유실 전에 이미 전이가 커밋됐다면 당시 기록한 이벤트의 전달만 계속한다. |
-| RESERVATION_FENCED | openingId의 영속 차단 커밋이다. 예약 ID 기반인 이 초안에서는 발행 0건이며 아래 표현 후보를 검토한다. |
+| RESERVATION_FENCED | openingId의 영속 차단 커밋이다. Asset 예약 스트림과 별도 Asset 이벤트 모두 발행 0건이다. |
 
 Community의 동기 정산 근거와 O1~O14 상태 흐름은 [기존 계약](../../../community-v0.1.0/OPENING_FLOW.md)을 따른다. Community가 종결 시 발행하는 [opening-settled.v1](../../../community-v0.1.0/community-service/events/schemas/community.space.opening-settled.v1.schema.json)은 개설 집계 이벤트다. O12의 fence 확인 등은 Asset HTTP 결과로 판단한다. Asset 이벤트 수신을 동기 명령의 성공 확인이나 Community 종결 조건으로 추가하지 않는다.
 
-## 후속 결정 후보
+## 사용자 결정과 운영 정책 경계
 
-| 항목 | 후보와 영향 |
-|---|---|
-| 예약 ID 없는 fence의 토픽 표현 | 기존 HTTP 확인과 Community O12 정산 기록으로 유지하면 예약 스트림의 키 규칙을 보존하고, 그 스트림만으로는 fence 이력을 볼 수 없다. 별도 openingId 집계 이벤트를 채택하면 차단 이력을 구독할 수 있으며 별도의 type·subject·키·라우팅·호환성 계약이 필요하다. 두 집계 간 순서는 별도 설계 대상이다. 이 이벤트에서 openingId를 예약 ID로 대체하면 기존 키 계약을 깨므로 허용하지 않는다. |
-| 보상 형태와 승인 | 권리 복구, 대체 지급 등의 효과와 승인 주체·범위는 미결이다. 선택에 따라 원장 효과·원거래 대사와 권한 검증이 달라진다. 이 초안은 커밋된 예약 상태 COMPENSATED만 전달한다. |
-| 감사 연계 | [기존 감사 계약](../../../admin-audit-v0.1.0/README.md)의 행위자·대상·사유·시각·변경 전후·요청 ID 기록을 따른다. 개설권 보상·정정의 세부 감사 연결 식별자를 공유하려면 접근 범위와 민감 원문 노출 영향을 검토해야 한다. 사유 원문·승인자·감사 레코드는 이 payload에 포함하지 않는다. |
+예약 ID 없는 fence는 현행 HTTP 확인과 Community O12 정산 이벤트로 유지한다. Asset 예약 스트림만 구독하면 차단 이력을 볼 수 없다. 이 계약의 예약 ID 기반 subject와 키는 유지한다.
+
+승인 주체·범위와 보상 형태는 별도 운영 정책에 남긴다. 이 이벤트는 보상 효과가 커밋된 예약의 `CONFIRMED → COMPENSATED` 전이를 전달한다. 승인 결정과 보상 커밋은 [Asset 내부 감사](../../README.md#보상-승인과-내부-감사)에서 연결한다. Kafka에는 승인 연결 식별자, 승인자, 사유 원문, 감사 레코드를 추가하지 않는다.
 
 ## 로컬 검증
 
