@@ -19,13 +19,20 @@ function Invoke-Git {
     if ($LASTEXITCODE -ne 0) { throw "fixture Git 실패: $args" }
 }
 $originalHome = $HOME
+# Keep fixture Git commands independent of the invoking Git repository.
+$repositoryGitEnv = 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_COMMON_DIR', 'GIT_CONFIG',
+    'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_DIR', 'GIT_GRAFT_FILE',
+    'GIT_IMPLICIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_NO_REPLACE_OBJECTS',
+    'GIT_OBJECT_DIRECTORY', 'GIT_PREFIX', 'GIT_REPLACE_REF_BASE', 'GIT_SHALLOW_FILE', 'GIT_WORK_TREE'
 $envNames = 'CEZ_HOME', 'CEZ_SINGLE_PROJECT', 'TEAMJEGL_STATE_DIR', 'TEAMJEGL_TEST_FIXTURE',
-    'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0',
+    'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0',
     'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'GIT_CONFIG_NOSYSTEM'
+$envNames += $repositoryGitEnv
 $originalEnvironment = @{}
 foreach ($name in $envNames) { $originalEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 try {
+    foreach ($name in $repositoryGitEnv) { Remove-Item "Env:$name" -ErrorAction SilentlyContinue }
     New-Item -ItemType Directory -Path $fixture | Out-Null
     Copy-Item -Path "$root/scripts","$root/config","$root/workflows","$root/skills","$root/policies" -Destination $fixture -Recurse
     $projects = Join-Path $fixture 'projects'

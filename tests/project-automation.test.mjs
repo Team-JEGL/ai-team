@@ -1,5 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {spawnSync} from 'node:child_process';import {catalog,sourceRoot,specification,resolveAccount,configureWorktree,git,readJson} from '../scripts/lib/project.mjs';import {syncWorkflows} from '../scripts/lib/sync.mjs';import {migrateText,migrateConfig} from '../scripts/lib/migration.mjs';import {loadCatalog,parsePsd1} from '../scripts/lib/worktree-identity.mjs';import * as p from '../scripts/lib/progress.mjs';
-const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'team-jegl-test-'));const old={...process.env};process.env.AI_TEAM_ROOT=path.join(tmp,'AI');process.env.TEAMJEGL_STATE_DIR=path.join(tmp,'progress');process.env.GIT_CONFIG_GLOBAL=path.join(tmp,'git-global');process.env.GIT_CONFIG_NOSYSTEM='1';delete process.env.GIT_AUTHOR_NAME;delete process.env.GIT_AUTHOR_EMAIL;delete process.env.GIT_COMMITTER_NAME;delete process.env.GIT_COMMITTER_EMAIL;process.env.GIT_CONFIG_COUNT='0';process.env.HOME=path.join(tmp,'home');if(process.platform==='win32')process.env.USERPROFILE=process.env.HOME;
+import {clearRepositoryGitEnv} from './git-fixture-env.mjs';
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'team-jegl-test-'));const old={...process.env};
+clearRepositoryGitEnv(process.env);
+process.env.AI_TEAM_ROOT=path.join(tmp,'AI');process.env.TEAMJEGL_STATE_DIR=path.join(tmp,'progress');process.env.GIT_CONFIG_GLOBAL=path.join(tmp,'git-global');process.env.GIT_CONFIG_NOSYSTEM='1';delete process.env.GIT_AUTHOR_NAME;delete process.env.GIT_AUTHOR_EMAIL;delete process.env.GIT_COMMITTER_NAME;delete process.env.GIT_COMMITTER_EMAIL;process.env.GIT_CONFIG_COUNT='0';process.env.HOME=path.join(tmp,'home');if(process.platform==='win32')process.env.USERPROFILE=process.env.HOME;
 const c=catalog(), repo=path.join(c.ProjectsRoot,'infrastructure'), road=path.join(tmp,'ROADMAP.md');fs.writeFileSync(road,'| Phase | 작업 | 완료 기준 |\n|---|---|---|\n| 01 Kafka | compose | 시작, 테스트 |\n| 02 Data | DB | 검증 |\n');const args=(...v)=>spawnSync(process.execPath,v,{encoding:'utf8',env:process.env});
 test.after(()=>{for(const key of Object.keys(process.env))if(!(key in old))delete process.env[key];Object.assign(process.env,old);fs.rmSync(tmp,{recursive:true,force:true});});
 test('catalog matches architecture table; identity mapping and fail closed',()=>{const t=fs.readFileSync(specification('ARCHITECTURE.md'),'utf8').match(/^\|\s*Team-JEGL 저장소\s*\|[^\r\n]*\r?\n(?:^\|[^\r\n]*\r?\n?)+/m)[0];const names=t.split(/\r?\n/).map(x=>x.split('|')[1]?.trim()).filter(x=>typeof x==='string'&&/^[a-z][a-z-]+$/.test(x));assert.deepEqual(names.sort(),Object.keys(c.Repositories).sort());assert.equal(resolveAccount(path.join(c.ProjectsRoot,'platform-web')),'ggyaal');assert.equal(resolveAccount(path.join(c.ProjectsRoot,'frontend/legacy')),'ggyaal');assert.equal(resolveAccount(repo),'42jeelee');assert.throws(()=>resolveAccount(path.join(c.ProjectsRoot,'unknown')));});
@@ -106,4 +109,29 @@ test('migrateText: PowerShell escapes inside double quotes do not hide a line-en
  const t='Write-Host "a`n"; pwsh -File C:/AI/ai-team/scripts/Sync-Workflows.ps1 -ProjectRoot C:/AI/projects/x `\n  -DryRun';
  const out=migrateText(t,'/r',w);assert.ok(out.includes('pwsh -File'),out);assert.ok(!out.includes('.mjs'),out);assert.equal(w.length,1);
  assert.equal(migrateText('Say "hi" and run `pwsh -File a/Sync-Skills.ps1`\n','/r',[]),'Say "hi" and run `node "/r/ai-team/scripts/sync-skills.mjs"`\n');
+});
+
+test('fixture Git init stays isolated from an inherited repository', () => {
+    const parent = path.join(tmp, 'parent-repo');
+    const target = path.join(tmp, 'target-repo');
+    fs.mkdirSync(parent);
+    fs.mkdirSync(target);
+    git(parent, 'init', '--quiet', '--initial-branch=main');
+    const parentGitDir = path.join(parent, '.git');
+    const parentConfig = path.join(parentGitDir, 'config');
+    const before = fs.readFileSync(parentConfig);
+    const env = {
+        ...process.env,
+        GIT_DIR: parentGitDir,
+        GIT_WORK_TREE: target,
+        GIT_COMMON_DIR: parentGitDir,
+        GIT_INDEX_FILE: path.join(parentGitDir, 'index'),
+    };
+    clearRepositoryGitEnv(env);
+    const result = spawnSync('git', ['-C', target, 'init', '--quiet', '--initial-branch=main'], {
+        encoding: 'utf8', env,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(fs.readFileSync(parentConfig), before);
+    assert.ok(fs.existsSync(path.join(target, '.git', 'config')));
 });

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
+import { clearRepositoryGitEnv } from './git-fixture-env.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lib = await import(pathToFileURL(path.join(repo, 'scripts/lib/worktree-identity.mjs')).href);
@@ -48,7 +49,8 @@ function fixture(t, { keys = [], gitconfig = false, catalog } = {}) {
     fs.mkdirSync(path.join(home, '.ssh'), { recursive: true });
     for (const key of keys) fs.writeFileSync(path.join(home, '.ssh', key), '');
     const env = { ...process.env, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: path.join(tmp, 'gitconfig-global'), GIT_CONFIG_NOSYSTEM: '1' };
-    for (const name of ['AI_TEAM_ROOT', 'TEAMJEGL_HOME', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) delete env[name];
+    clearRepositoryGitEnv(env);
+    for (const name of ['AI_TEAM_ROOT', 'TEAMJEGL_HOME', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) delete env[name];
     if (gitconfig) {
         ok('git', ['config', '--file', path.join(home, '.gitconfig-jeelee'), 'user.name', '42jeelee'], { env });
         ok('git', ['config', '--file', path.join(home, '.gitconfig-jeelee'), 'user.email', 'fixture@example.test'], { env });
