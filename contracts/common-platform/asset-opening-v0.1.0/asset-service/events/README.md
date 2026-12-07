@@ -43,10 +43,32 @@ Community의 동기 정산 근거와 O1~O14 상태 흐름은 [기존 계약](../
 
 ## 로컬 검증
 
-계약 폴더(`asset-opening-v0.1.0`)에서 실행한다. Python 3, `jsonschema`(Draft 2020-12 및 `referencing` 지원), PyYAML이 필요하다. 인자로 지정 SHA 객체를 보유한 platform-common Git 저장소 경로를 넘긴다.
+ai-team 체크아웃의 계약 폴더(`contracts/common-platform/asset-opening-v0.1.0`)에서 실행한다. 검증기는 `git show <SHA>:<경로>`로 지정 커밋의 공통 봉투 스키마와 호환성 예시를 읽으므로, 그 커밋과 파일 Git 객체가 필요하다. 공개 HTTPS에서 해당 SHA를 가져오면 platform-common 체크아웃이나 `common-contracts` 패키지 발행 없이 검증할 수 있다.
 
 ```bash
-timeout 60 python3 -I tools/check-reservation-event.py /path/to/platform-common
+(
+  set -e
+  scratch=$(mktemp -d)
+  pin=00acb0329a3ebe0de375d39c2b87ab29e7a492d2
+  export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0
+  git init --quiet --template= "$scratch/platform-common"
+  timeout 60 git -C "$scratch/platform-common" fetch --no-tags --depth=1 \
+    https://github.com/Team-JEGL/platform-common.git "$pin"
+  fetched=$(git -C "$scratch/platform-common" rev-parse --verify 'FETCH_HEAD^{commit}')
+  test "$fetched" = "$pin"
+  printf 'platform-common SHA: %s\n' "$fetched"
+
+  python3 -m venv "$scratch/venv"
+  PIP_CONFIG_FILE=/dev/null timeout 120 "$scratch/venv/bin/python" -m pip --isolated install \
+    --index-url https://pypi.org/simple --no-cache-dir --require-hashes --only-binary=:all: \
+    -r tools/reservation-event-requirements.lock
+  timeout 60 "$scratch/venv/bin/python" -I tools/check-reservation-event.py \
+    "$scratch/platform-common"
+)
 ```
+
+[잠금 파일](../../tools/reservation-event-requirements.lock)은 직접·전이 의존성의 버전과 wheel SHA-256을 고정한다. 지원 범위는 CPython 3.14 일반 빌드(cp314)와 glibc 기반 Linux x86_64다. Ubuntu 26.04.1 LTS에서 Git 2.53.0, CPython 3.14.4, pip 25.1.1로 검사 6/6을 확인했다. 다른 Python ABI·운영체제·아키텍처는 별도 잠금과 검증이 필요하다. 공개 HTTPS fetch와 격리 venv는 platform-common 배포 경로 태스크 `5dca00b0-d70d-4449-834d-b5d4fec72e70`에서 검증한 방식이다.
+
+잠금을 갱신할 때는 같은 지원 환경의 새 venv에서 변경할 직접 의존성 버전을 정한다. 위와 같은 PyPI 인덱스에서 `pip download --only-binary=:all: --no-cache-dir --dest <빈-디렉터리>`에 `jsonschema[format]==<버전>`, `referencing==<버전>`, `PyYAML==<버전>`을 넘겨 전이 wheel까지 받는다. 기존 잠금과 버전 차이를 검토하고, 각 wheel의 버전과 `pip hash <wheel>`의 SHA-256으로 잠금 전체를 갱신한다. `jsonschema[format]` extra를 유지하고, 위 해시 검증 설치와 검사 6건을 빈 venv에서 다시 실행한다.
 
 [예시](examples/asset.reservation.changed.v1)의 JSON은 Kafka value다. 검사기는 topic·Kafka key를 별도 인자로 검사하고, 같은 Outbox 전이의 정상 재전달과 ID 변경 반례를 비교한다. 정상·반례, 상태 조합, 구 봉투의 Asset 거부와 1.3.0의 기존 이벤트 수용을 검사한다. 단일 CloudEvent로는 실제 커밋·HTTP 재현·재전달 이력을 판별할 수 없다. 위 발행 건수, 롤백과 재시작, 동시성은 후속 서비스 통합 검증 대상이다.
