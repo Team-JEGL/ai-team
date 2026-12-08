@@ -12,6 +12,7 @@
     "sync:workflows": "node scripts/sync-workflows.mjs",
     "progress": "node scripts/progress.mjs",
     "migrate": "node scripts/migrate-local.mjs",
-    "test": "node --test tests/project-automation.test.mjs tests/worktree-hook.test.mjs"
+    "test": "node --test tests/project-automation.test.mjs tests/worktree-hook.test.mjs tests/ai-usage.test.mjs",
+    "usage": "node scripts/ai-usage.mjs"
   }
 }
