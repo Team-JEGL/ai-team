@@ -6,7 +6,11 @@
 
 - Claude Code와 Codex는 기존 구독, Antigravity는 기존 Google 계정을 사용한다. 미승인 유료 API 키·크레딧·서비스를 추가하지 않고 공급자의 사용 제한을 우회하지 않는다. 예상 밖의 과금·인증 변경은 보고한다.
 - 팀 운영 기준은 동시 작업 3개, 추가 모니터링 세션 3개, 대기 세션 유휴 제한 15분, 작업별 메모리 제한 없음, Park 모니터링, 사용량 초기화 후 자동 재개 활성화, 완료 worktree 10개 보존이다. 실제 적용값은 Cezar 설정에서 확인한다. 동일 문제의 자동 수정 최대 횟수는 2회다.
-- Cezar Dashboard의 토큰·비용 지표를 참고한다. 제공되지 않는 지표는 미확인으로 기록하며 API 환산 비용과 실제 구독 청구액을 구분한다. 통합 실시간 구독 한도 감시는 미확인이다.
+- Cezar Dashboard의 토큰·비용 지표를 참고한다. 제공되지 않는 지표는 미확인으로 기록하며 API 환산 비용과 실제 구독 청구액을 구분한다.
+- 구독 한도는 `node scripts/ai-usage.mjs`(`--json`, `--offline`, `--runner`)로 읽기 전용 확인한다. runner별 상태(가용·소진·미확인), 사용률, 초기화 시각, 근거 출처를 출력하며, 한도 초기화 크레딧 사용 같은 쓰기 동작, 인증 파일 읽기, 계정 ID·토큰 출력은 하지 않는다. 2026-12-08 확인 기준 출처는 다음과 같다. 상시 감시나 자동 runner 전환은 하지 않으며 필요할 때 조회한다.
+  - Codex(codex-cli 0.174.0): `codex app-server`의 `account/rateLimits/read`로 5시간·주간 사용률과 초기화 시각을 실시간 조회한다. 실패하거나 `--offline`이면 `~/.codex/sessions` 로그의 최신 `token_count.rate_limits` 기록을 기록 시각과 함께 쓴다.
+  - Antigravity(agy 1.5.26): `agy usage --json`의 `remaining_fraction`과 `reset_time`으로 모델 그룹별 주간 잔여량을 실시간 조회한다. `~/.gemini/antigravity-cli` 로컬 상태 파일에는 할당량 기록이 없다.
+  - Claude Code(2.1.337): 사용률은 미확인이다. `~/.claude/projects` 대화 로그는 한도 거부 시점의 `rate_limit_info`(유형, 초기화 시각)만 남기므로, 초기화 전 거부 기록이 있으면 소진으로, 그 외에는 미확인으로 표시한다. statusline 입력은 설정되어 있지 않고 설정 변경은 전역 변경 승인 대상이다. `/usage`는 대화형 명령이며 OAuth 토큰을 직접 사용하는 조회는 하지 않는다.
 
 ## 워크플로 선택과 검증
 
