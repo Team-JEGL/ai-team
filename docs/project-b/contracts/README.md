@@ -1,0 +1,64 @@
+# Project-B B2 — Common Platform 연동 계약 초안
+
+- 상태: 초안(2026-12-09). **설계 문서만 작성했다. 서비스 코드·공식 계약 패키지(`contracts/common-platform/`)는 바꾸지 않았다.**
+- 단계: ROADMAP B2 "플랫폼 연동 설계"([ROADMAP](../ROADMAP.md), PR #45)
+- 근거 문서: PR #45 [ARCHITECTURE_IMPACT](../ARCHITECTURE_IMPACT.md) A-1~A-7
+
+## 전제 — 사용자 결정 (2026-12-09)
+
+| 결정 | 반영 |
+|---|---|
+| 웹·데스크톱 동등 원칙 | 데스크톱 경로의 응답 스키마는 웹과 같다(OpenAPI `$ref` 공유). 세션 목록·알림 필드는 두 플랫폼에 같이 적용 |
+| 데스크톱 API 진입은 web-bff의 Bearer 경로(쿠키·CSRF 경로와 분리) | (2) `/api/desktop/v1/**` 전용 필터 체인 |
+| 인증은 Spring Authorization Server 유지(D-V41-01) | (1) SAS 7.2.0 표준 확장 지점만 사용 |
+| 알림 수신 범위는 트레이 상주까지 | (3) OS 푸시·신규 채널 없음 |
+
+## 문서
+
+| # | 문서 | 내용 |
+|---|---|---|
+| 1 | [AUTH_DESKTOP_PUBLIC_CLIENT.md](AUTH_DESKTOP_PUBLIC_CLIENT.md) | 공개 클라이언트·PKCE·loopback redirect·Refresh Token 정책·세션 기기 필드·변경 범위. **SAS 버전 확인 결과** |
+| 2 | [WEB_BFF_BEARER_ENTRY.md](WEB_BFF_BEARER_ENTRY.md) | 경로 접두사·토큰 검증·쿠키 경로 격리 |
+| 2a | [web-bff-desktop.openapi.draft.yaml](web-bff-desktop.openapi.draft.yaml) | OpenAPI 변경 초안(웹 초안 컴포넌트 참조) |
+| 3 | [NOTIFICATION_DESKTOP.md](NOTIFICATION_DESKTOP.md) | 알림 `target`(ResourceRef)·SSE 상한 조정·기기별 연결 구분 |
+| 4 | [COMPATIBILITY_AND_ROLLOUT.md](COMPATIBILITY_AND_ROLLOUT.md) | 버전 정책 기준 호환성 판정·계약 패키지 배치·이행 순서 |
+
+## 기준 커밋
+
+| 대상 | 커밋 |
+|---|---|
+| ai-team | `3b75e69` (PR #45 문서는 브랜치 `cez/afb4b96d`) |
+| auth-service | origin/main `f341322` |
+| web-bff | origin/main `5dd7962` |
+| notification-service | origin/main `afab561` |
+| SAS | `org.springframework.security:spring-security-oauth2-authorization-server:7.2.0` (Spring Boot 4.2.0 BOM) |
+
+## 핵심 결론
+
+1. **loopback 임의 포트는 SAS 7.2.0 기본 기능으로 된다.** 대상은 `127.0.0.0/8`, `[::1]`이고 `localhost`는 제외된다. 등록 URI는 포트 없이 둔다.
+2. **공개 클라이언트 Refresh Token은 SAS 7.2.0 기본값으로는 안 된다.** 기본 토큰 생성기가 발급하지 않는다. 기본 공개 클라이언트 인증은 PKCE code 교환만 받아서 refresh·revoke 요청도 실패한다. 공개 확장 지점(토큰 생성기, 클라이언트 인증 변환기·제공자) 교체가 필요하다. 이는 보안 승인 대상이다.
+3. 데스크톱 세션은 Refresh Token이 없으면 세션 목록에도 나타나지 않는다. 목록 쿼리가 Refresh Token 만료를 조건으로 쓰기 때문이다. 2번이 B3의 선결 과제다.
+4. web-bff Bearer 경로는 별도 체인·별도 OpenAPI 문서로 격리한다. 웹 문서는 `x-browser-facing` 불변식 때문에 Bearer를 섞을 수 없다.
+5. 비호환 REST·이벤트 변경은 없다. 모든 계약 변경은 추가(minor)다. 정책 문구(사용자 위임 클라이언트 정의 확장)만 승인이 필요하다.
+
+## 수동 승인 필요 항목 요약
+
+| 항목 | 문서 |
+|---|---|
+| 공개 클라이언트 유형·`none` 인증·공개 클라이언트 Refresh Token 커스터마이징 | (1) §9 |
+| 데스크톱 Refresh Token 절대 수명 값(PB-D-04, 제안 90일) | (1) §3 |
+| 신규 audience `web-bff`·scope `bff.desktop:access`, web-bff 책임 확장 확정 | (1) §9, (2) §8 |
+| SECURITY.md·DECISIONS.md·SERVICE_OWNERSHIP·AUTH_INTERFACE 문구 갱신 | (4) R-0 |
+| 운영 활성화(클라이언트 등록·플래그·Nginx) | (4) R-7 |
+| 세션 기기 이름 저장(개인정보) | (1) §6 — 사용자 확인 권장 |
+
+승인이 필요 없다고 판단한 것(계약 리뷰만): 알림 `target`, SSE 상한 기준 변경(운영값 변경은 운영 승인), 스트림 `sid` 필수.
+
+## 미확인 (각 문서 §미확인 종합)
+
+- CI가 해석하는 SAS 버전. 잠금 파일이 없어 Boot BOM과 로컬 캐시로 7.2.0을 판단했다.
+- 하위 Resource Server가 `cnf`(DPoP) 클레임 토큰을 다루는 방식. DPoP 2단계 판단에 필요하다.
+- 커스텀 스킴 redirect의 OS별 실제 동작, OP 세션 쿠키의 시스템 브라우저 동작, 네이티브 HTTP 클라이언트가 `Origin`을 보내지 않는지(B1 PoC).
+- SAS Access Token `typ` 헤더 값, RFC 8693 토큰 교환을 공개 클라이언트에 쓸 수 있는지.
+- 운영 Nginx·Cloudflare 라우팅과 속도 제한, notification SSE 운영 상한값(문서 100, 코드 32), 운영 인스턴스 수.
+- 대상 저장소의 열린 PR과 충돌 여부.
