@@ -40,7 +40,10 @@ Common Platform의 백엔드와 공통 서비스를 쓰는 데스크톱 애플�
 | 기술 스택 | **미확정.** Tauri와 Electron을 병행 PoC해 실측 비교한 뒤 사용자가 확정한다 | PR #44 UD-1(2026-12-08 결정) |
 | 배포·업데이트 채널 | GitHub Releases. 배포 저장소의 공개 여부는 미결이다 | PR #44 UD-6(2026-12-08 결정) |
 | 코드 서명 비용 | 외부 배포 직전에 결정한다. 내부 테스트는 서명 없이 진행한다 | PR #44 UD-3(2026-12-08 결정) |
-| 프론트엔드 시작 게이트 | Common Platform과 같은 Figma 승인 게이트를 따른다. `FRONTEND_IMPLEMENTATION_APPROVED = false`, `FIGMA_HANDOFF_STATUS = IN_PROGRESS`이다. 사용자가 범위를 명시해 승인하기 전에는 사용자용 화면을 구현하지 않는다 | [common-platfom/AGENTS](../common-platfom/AGENTS.md) "V4.1 FRONTEND START GATE"·"프론트엔드 승인 상태" |
+| 프론트엔드 시작 게이트 | Common Platform과 같은 Figma 승인 게이트를 따른다. `FRONTEND_IMPLEMENTATION_APPROVED = false`, `FIGMA_HANDOFF_STATUS = IN_PROGRESS`이다. 사용자가 범위를 명시해 승인하기 전에는 제품 화면을 구현하지 않는다. 기술 PoC는 게이트에서 제외한다(PB-D-07, 2026-12-09) | [common-platfom/AGENTS](../common-platfom/AGENTS.md) "V4.1 FRONTEND START GATE"·"프론트엔드 승인 상태" |
+| 웹·데스크톱 동등 | Common Platform DECISIONS ADR 049로 기록했다. 아키텍처 원칙 변경이므로 수동 승인 대상이다 | PB-D-01(2026-12-09) |
+| 데스크톱 API 진입 | web-bff에 Bearer 경로를 추가하고 쿠키·CSRF 경로와 분리한다 | PB-D-02(2026-12-09) |
+| 창이 닫혀도 알림 수신 범위 | 트레이 상주까지. 앱 완전 종료 상태의 수신은 비범위(추후 기획) | PB-D-08(2026-12-09) |
 | 기존 아키텍처 | 이 단계에서는 Common Platform 아키텍처를 바꾸지 않는다. 필요한 변경은 영향 범위와 개선안으로만 정리한다 | 사용자 지시 4.6, common-platfom/AGENTS "사용자 승인 필요" |
 
 ## 4. 범위 (이번 단계)
