@@ -1,0 +1,308 @@
+# Project-B 데스크톱 기술 스택 비교 (4.5)
+
+- 상태: **검토 문서. 스택 미확정.** 권장안은 사용자 결정 전까지 후보일 뿐이다.
+- 작성: 2026-12-08 · AI Team Manager(Claude) · cezar task `7f17772d`
+- 범위: 사용자 지시 4.5 "기술 스택 검토". 4.3(데스크톱 고유 기능)과 4.4(게임 연동)를 요구사항으로 삼는다. 4.6(기존 아키텍처 영향)은 별도 문서에서 다루고, 여기서는 스택 선택에 영향을 주는 전제만 적는다.
+- 비교 대상: **Electron**, **Tauri 2**. 대안으로 Wails, Flutter Desktop, Avalonia를 짧게 다룬다.
+- 근거 표기: 각 주장 옆에 `[E1]` 같은 출처 번호를 붙였다. 출처 목록은 10장에 있다. 원문은 2026-12-08에 공식 문서 페이지를 직접 받아 확인했다. **출처로 확인하지 못한 수치와 동작은 `미확인`으로 적었다.**
+
+## 0. 요약
+
+| 항목 | 결론 |
+|---|---|
+| 1순위 후보 | **Tauri 2** (조건부: 8장 PoC 통과 시) |
+| 대안 | **Electron** (PoC에서 Tauri가 Linux 웹뷰 품질·알림 팝업·Rust 운영 부담 중 하나를 넘지 못하면 전환) |
+| 제외 권고 | Flutter Desktop, Avalonia (React·Vite 웹 코드와 디자인 시스템을 재사용하지 못한다). Wails는 Go 런타임 외 이점이 Tauri와 겹친다 |
+| 프레임워크와 무관한 결론 | Unity 게임은 **별도 프로세스 실행**을 기본으로 둔다. 내장 실행은 Windows에서만 공식 경로가 있다 [U1][U2] |
+| 인증 전제 | Spring Authorization Server(ADR 009, D-V41-01) 유지. 데스크톱은 **시스템 브라우저 + Authorization Code + PKCE, 공개 클라이언트**(RFC 8252) [R1]. SAS에 데스크톱 클라이언트 등록이 필요하다(4.6 범위) |
+| 사용자 결정 필요 | 9장. 코드 서명 비용(유료)과 Linux 지원 수준이 가장 크다 |
+
+## 1. 전제와 요구사항
+
+### 1.1 고정 전제
+
+- 웹과 데스크톱은 동등한 핵심 플랫폼이다(지시 4.1). 데스크톱을 웹 페이지 래퍼로 제한하지 않는다.
+- 프론트엔드 기준 스택은 React + TypeScript + Vite다(`docs/common-platfom/ARCHITECTURE.md` 7장). `platform-web` 저장소는 프론트 게이트 승인 전이라 아직 없다(D-V41-08). 재사용할 실제 웹 코드는 **아직 없다.** 따라서 "재사용"은 앞으로 만들 공통 패키지(디자인 시스템, API 클라이언트, 도메인 로직)를 웹과 데스크톱이 함께 쓰는 구조를 뜻한다.
+- 인증 서버는 Spring Authorization Server다(ADR 009, D-V41-01, 2026-12-01 확정, 2026-12-08 사용자 재확인). Access Token 15분, Refresh Token 30일, Refresh Token Rotation과 재사용 감지가 기준이다(`SECURITY.md`).
+- 웹은 `web-bff`와 Redis 세션을 쓴다(`ARCHITECTURE.md`). 데스크톱은 같은 쿠키 세션을 그대로 쓰기 어렵다. 데스크톱용 OAuth 클라이언트 또는 BFF 경로가 필요하다(4.6에서 결정).
+- 알림 서비스는 SSE를 제공하는 `notification-service`다(`ARCHITECTURE.md` 서비스 표).
+
+### 1.2 평가에 쓰는 요구사항(4.3·4.4에서 도출)
+
+| ID | 요구사항 | 출처 |
+|---|---|---|
+| RQ-1 | Windows, macOS, Linux 지원 | 4.5 |
+| RQ-2 | 시스템 트레이, 백그라운드 상주, 메인 창이 닫혀도 알림 수신 | 4.3 |
+| RQ-3 | 메인 창과 별개의 작은 알림 팝업 창(Discord·카카오톡 방식), 알림 소리, 클릭 시 해당 화면 이동 | 4.3 |
+| RQ-4 | 데스크톱 전용 위젯(작은 상주 창) | 4.3 |
+| RQ-5 | OS·외부 프로그램 상호작용, 사용자 동의 기반 활동 감지 | 4.3 |
+| RQ-6 | 게임 설치·실행·업데이트 관리, 플레이 상태 감지, 계정 연동, 업적 연동 | 4.4 |
+| RQ-7 | Unity 게임 내장 실행 또는 별도 프로세스 실행 가능성, Project-C 등 향후 게임 연동 | 4.4 |
+| RQ-8 | 공통 디자인 시스템·비즈니스 로직 공유, 플랫폼별 UI 차이 허용 | 4.2 |
+| RQ-9 | 기존 계정·인증 공유(SAS) | 4.2, D-V41-01 |
+
+## 2. 한눈 비교표
+
+평가: ◎ 강함, ○ 충족, △ 조건부·추가 작업, × 부적합. 각 근거는 3장에 있다.
+
+| 기준 | Electron | Tauri 2 | Wails v3 | Flutter Desktop | Avalonia |
+|---|---|---|---|---|---|
+| Win/macOS/Linux | ◎ 같은 Chromium 동봉 | ○ OS 웹뷰(WebView2 / WKWebView / WebKitGTK) [T1] | ○ OS 웹뷰 [B1] | ○ [F1] | ○ Win10·11, macOS, Linux X11·Wayland [A1] |
+| 메모리·CPU | △ 무거움. 플랫폼별 차이 있음 [B1] | ○ macOS·Linux 가벼움, **Windows는 Electron과 비슷** [B1] | ○ [B1] | 미확인(빈 앱 Debug 수치만 있음) [B1] | 미확인 |
+| 배포 크기(빈 앱) | ≈268–374MB [B1] | ≈3–5MB [B1] | ≈8–11MB [B1] | ≈25MB(Windows) [B1] | 미확인 |
+| React·Vite 재사용 | ◎ | ◎ (Vite 공식 지원) | ○ | × (Dart) | × (C#/XAML) |
+| 렌더링 일관성 | ◎ 모든 OS 동일 엔진 | △ OS별 엔진 차이, Linux WebKitGTK 버전은 배포판 의존 [T1] | △ Tauri와 동일 | ◎ 자체 엔진 | ◎ 자체 엔진 [A1] |
+| OS 네이티브 접근 | ○ Node.js + 네이티브 모듈 | ◎ Rust 코어 + 공식 플러그인 | ○ Go | ○ 플랫폼 채널 | ◎ .NET |
+| 트레이·백그라운드 | ○ (Linux 클릭 이벤트 제약) [E6] | ○ (Linux 트레이 클릭 이벤트 미지원) [T2] | 미확인 | 미확인(커뮤니티 플러그인) | 미확인 |
+| 알림·다중 창·팝업 창 | ◎ BrowserWindow 옵션 풍부 [E10] | ○ 창 설정 alwaysOnTop·skipTaskbar·focusable 등 [T13] | 미확인 | 미확인 | 미확인 |
+| 외부 프로세스·게임 연동 | ○ child_process, utilityProcess [E8] | ◎ Rust std·shell 플러그인·sidecar, 권한 범위 제한 [T6][T7] | ○ | ○ | ○ (Unity와 같은 C#) |
+| 보안 기본값 | ○ 강화 기본값(격리·샌드박스) + 체크리스트 준수 필요 [E1] | ◎ 기본 차단, 창별 capability 허용 [T8] | 미확인 | 해당 없음(웹뷰 없음) | 해당 없음 |
+| 토큰 보관 | ○ safeStorage, Linux 비밀 저장소 없으면 보호 안 됨 [E3] | △ Stronghold 플러그인 또는 OS 키체인 크레이트(커뮤니티) — PoC 필요 [T5] | 미확인 | 미확인 | 미확인 |
+| 자동 업데이트 | △ 내장 autoUpdater는 macOS·Windows만 [E5] | ◎ 공식 updater, 3개 OS, 서명 필수 [T4] | "Planned"(자료 시점 기준) [B1] | × 공식 없음 [B1] | 미확인 |
+| 코드 서명 | 유료 인증서·Apple Developer Program 필요 [E9] | 같음 [T10][T11] | 같음 | 같음 | 같음 |
+| 장기 유지보수 | △ 8주마다 메이저, 최신 3개만 지원 [E4] | ○ 2.0 안정판 2024-10-02 [T12] | ○ v3.0.0 안정판 [W1] | ○ | ○ |
+| 팀 역량 적합 | ◎ TS/Node만으로 가능 | △ Rust 신규 도입 | △ Go 신규 | × Dart 신규 + 웹 재사용 불가 | △ C# (Unity와는 공통) |
+
+## 3. 기준별 평가
+
+### 3.1 Windows·macOS·Linux 지원 (RQ-1)
+
+- **Electron**: Chromium과 Node.js를 앱에 동봉한다. 세 OS에서 같은 엔진으로 렌더링한다 [E7].
+- **Tauri 2**: OS 웹뷰를 쓴다. Windows는 WebView2(Chromium 기반, 자체 업데이트, Windows 7 이상, Windows 11 기본 탑재, 미설치 시 Tauri 설치기가 처리), macOS는 WKWebView(OS 업데이트로만 갱신), Linux는 webkit2gtk다 [T1].
+  - 위험: macOS 구버전은 WebKit 업데이트를 받지 못한다 [T1]. Linux WebKitGTK 버전은 배포판마다 다르고 공식 문서도 "매우 불완전한 목록"이라고 적는다 [T1]. 웹 기능 호환성은 OS별로 따로 검증해야 한다.
+  - Linux 빌드에는 `libwebkit2gtk-4.1`, `libayatana-appindicator3`가 필요하다 [T3].
+- **Wayland 공통 제약**: Wayland에서는 창 위치 지정·이동·포커스를 프로그램이 마음대로 할 수 없다. Electron 문서는 Xwayland(`--ozone-platform=x11`) 실행을 우회책으로 든다 [E10]. 이 제약은 프레임워크가 아니라 Wayland 프로토콜에서 온다. **Tauri의 Wayland 동작은 미확인이며 PoC로 확인한다.** 화면 구석에 뜨는 알림 팝업(RQ-3)에 직접 영향을 준다.
+
+### 3.2 메모리·CPU (RQ-2 상주 비용)
+
+공개 벤치마크 [B1](GitHub CI에서 빈 앱 측정, 자료 자체가 오차가 크다고 명시)의 Release 수치다. **실제 Project-B 화면 기준 수치는 미확인이다.**
+
+| 빈 앱, Release | Electron | Tauri | Wails |
+|---|---|---|---|
+| 주 프로세스+자식 메모리 중앙값, Windows x64 | ≈282MB | ≈313MB | ≈318MB |
+| 같은 값, macOS arm64 | ≈368MB | ≈97MB | ≈101MB |
+| 같은 값, Linux x64 | ≈595MB | ≈95MB | ≈362MB |
+| 시작 시간, Windows x64 | ≈193ms | ≈658ms | ≈575ms |
+| 빌드 크기, Windows x64 | ≈374MB | ≈3MB | ≈11MB |
+
+해석:
+- Tauri의 경량성은 **배포 크기에서는 분명하고 메모리에서는 OS에 따라 다르다.** Windows의 WebView2도 Chromium이라 메모리 차이가 거의 없다.
+- 상주 앱에서 더 중요한 것은 **창을 닫았을 때의 비용**이다. Tauri는 웹뷰를 모두 닫아도 Rust 코어만 남겨 SSE 연결·트레이·게임 감지를 유지할 수 있다. Electron도 창 없이 메인 프로세스(Node)만 남길 수 있다. 두 경우의 유휴 메모리·CPU 수치는 **미확인**이다. PoC 측정 항목으로 둔다(8장).
+- CPU 사용량을 비교한 신뢰할 공개 수치는 찾지 못했다. **미확인.**
+
+### 3.3 React·Vite 웹 코드 재사용 (RQ-8)
+
+- Electron, Tauri, Wails 모두 Vite로 만든 React 앱을 그대로 렌더러로 쓴다 [B1].
+- Flutter와 Avalonia는 웹 코드를 재사용할 수 없다. 공통 디자인 시스템을 두 번 구현해야 하므로 4.2 "공통 비즈니스 로직의 중복 구현 방지"에 어긋난다.
+- 권장 공유 구조(스택 무관):
+  - `packages/design-system`(토큰·컴포넌트), `packages/api-client`(OpenAPI 계약에서 생성), `packages/domain`(순수 TS 비즈니스 로직)을 웹과 데스크톱이 함께 쓴다.
+  - 플랫폼 차이는 `PlatformAdapter` 인터페이스(알림, 저장소, 외부 링크, 인증 시작)로 감싼다. 웹 구현과 데스크톱 구현을 따로 둔다.
+  - Tauri는 Safari 계열(WebKit) 호환을 함께 검증해야 한다. Electron은 Chromium만 맞추면 된다.
+
+### 3.4 OS 네이티브 기능 접근 (RQ-5)
+
+- **Electron**: 메인 프로세스가 Node.js 환경이라 Node API와 npm 네이티브 모듈을 쓴다 [E7]. OS 전용 API는 N-API 네이티브 모듈을 C++로 만들어야 하는 경우가 생긴다.
+- **Tauri 2**: 코어가 Rust다. OS API를 Rust 크레이트로 직접 호출하고, 프론트엔드에는 명령(command) 단위로만 노출한다. 공식 플러그인으로 single-instance, autostart, deep-link, notification, updater, shell을 세 데스크톱 OS에서 제공한다 [T4][T6][T14][T15][T16].
+- **활동 감지(사용자 동의 기반)**: 포커스 창·유휴 시간·실행 중 프로세스 조회는 두 스택 모두 공식 API가 없다. OS별 네이티브 코드가 필요하다. Rust 쪽이 구현 부담이 작다고 판단하지만 **구체 라이브러리 성숙도는 미확인**이다. macOS는 접근성·화면 기록 권한 요청이 필요할 수 있다(미확인, PoC).
+
+### 3.5 백그라운드·트레이 (RQ-2)
+
+- **Electron Tray**: Linux에서는 `click` 이벤트가 "활성화" 시점에 오고, 환경에 따라 왼쪽 클릭 또는 더블클릭이다 [E6].
+- **Tauri 트레이**: 트레이 메뉴·이벤트를 제공한다. **Linux는 트레이 마우스 이벤트를 내보내지 않는다.** 아이콘과 우클릭 메뉴는 동작한다 [T2]. 따라서 Linux에서는 "트레이 클릭으로 창 열기" 대신 메뉴 항목을 써야 한다.
+- 메인 창이 닫혀도 알림 받기: 두 스택 모두 "창 닫기 = 숨기기"와 트레이 상주로 구현한다. SSE 연결은 웹뷰가 아니라 **네이티브 쪽(Electron 메인 프로세스 / Tauri Rust 코어)** 에 두기를 권장한다. 웹뷰 생명주기와 분리되기 때문이다.
+- 로그인 시 자동 실행: Tauri autostart 플러그인이 세 OS를 지원한다 [T15]. Electron은 `app.setLoginItemSettings`(Linux 지원 여부는 이번에 확인하지 못함, **미확인**).
+- 중복 실행 방지: Tauri single-instance 플러그인(세 OS) [T14]. Electron `app.requestSingleInstanceLock`(이번 조사에서 원문 미확인).
+
+### 3.6 알림과 다중 창, 별도 알림 팝업 (RQ-3, RQ-4)
+
+알림은 두 층으로 나눈다.
+
+1. **OS 알림 센터 알림**: 시스템이 그리는 토스트.
+   - Electron: macOS는 UNNotification 기반. 클릭·답장·액션 이벤트, 앱이 꺼진 상태에서 알림 클릭으로 시작(cold start) 처리 API가 있다 [E11].
+   - Tauri notification 플러그인: 세 OS 지원. **Windows는 설치된 앱에서만 동작**(개발 중에는 PowerShell 이름·아이콘). **액션 버튼 API는 모바일 전용**이다 [T9]. 데스크톱에서 알림 클릭 시 화면 이동 처리 방법은 **미확인**이다. Tauri에서 OS 토스트만으로는 "클릭 시 관련 화면 이동"을 보장하지 못할 수 있다.
+2. **자체 알림 팝업 창(Discord·카카오톡 방식)**: 테두리 없는 작은 창을 화면 구석에 띄운다. 클릭·소리·애니메이션을 앱이 직접 제어하므로 **OS 알림 기능 차이를 피할 수 있다.** 이 방식을 기본으로 권장한다.
+   - Electron BrowserWindow: `alwaysOnTop`, `skipTaskbar`, `focusable`, `showInactive`(포커스를 뺏지 않고 표시), `setVisibleOnAllWorkspaces` 등 [E10]. 단, `showInactive`·`blur`는 Wayland 미지원, 위치 지정도 Wayland 제약을 받는다 [E10].
+   - Tauri 창 설정: `alwaysOnTop`, `skipTaskbar`, `focus`, `focusable`, `decorations`, `transparent`, `visibleOnAllWorkspaces` [T13]. "포커스 뺏지 않고 표시"의 OS별 실제 동작은 **미확인**, PoC 항목이다.
+   - 알림 소리: 팝업 창(웹뷰)에서 오디오를 재생하면 스택과 무관하게 구현된다. 자동 재생 정책 영향은 **미확인**.
+- 다중 창: 두 스택 모두 창 여러 개를 만든다. Tauri는 창마다 capability(권한)를 다르게 줄 수 있어 **알림 팝업 창에는 최소 권한만** 줄 수 있다 [T8].
+
+### 3.7 게임·외부 프로세스 연동 (RQ-6, RQ-7)
+
+- **Unity 내장 실행은 Windows 한정이다.**
+  - Unity Standalone Player의 `-parentHWND <HWND>`는 "Windows Standalone 앱을 다른 앱에 내장"하는 인자이며 Windows 전용이다 [U1].
+  - Unity as a Library 지원 플랫폼은 Android, iOS, Windows·UWP뿐이다. 런타임 인스턴스는 하나만 올릴 수 있다 [U2].
+  - 결론: macOS·Linux까지 같은 경험을 주려면 **별도 프로세스 실행이 기본**이어야 한다. 이 결론은 데스크톱 프레임워크 선택과 무관하다.
+- **별도 프로세스 실행·감지**
+  - Electron: Node `child_process`, `utilityProcess`(Chromium 서비스로 띄우는 Node 자식 프로세스) [E8].
+  - Tauri: Rust `std::process`로 직접 실행·감시하거나 shell 플러그인으로 실행한다. shell 플러그인의 위험 명령은 **기본 차단**이고 capability에서 허용해야 한다 [T7]. 앱과 함께 배포할 실행 파일은 sidecar(`externalBin`, 타깃 트리플별 바이너리)로 묶는다 [T6].
+  - 플레이 상태 감지: ① 런처가 띄운 프로세스는 PID로 종료를 감시, ② 런처 밖에서 실행된 게임은 프로세스 목록 조회(OS별 코드), ③ 가장 확실한 방법은 **게임 SDK가 런처와 로컬 IPC(로컬 소켓·named pipe)로 통신**하는 것이다. ③은 Unity 쪽 SDK 설계가 필요하다(4.4 후속).
+- **계정 연동**: 게임이 SAS에서 직접 로그인하지 않고, 런처가 실행 시 단기 토큰 또는 일회용 코드를 넘기는 방식을 후보로 둔다. 구체 방식은 4.6·4.4 후속에서 정한다. 커맨드라인 인자로 토큰을 넘기면 다른 프로세스가 볼 수 있으므로 피한다.
+- **게임 설치·업데이트**: 대용량 다운로드, 이어받기, 무결성 검증, 차등 패치는 **앱 자체 업데이트와 별개 서브시스템**이다. 어느 스택도 기본 제공하지 않는다. Rust(Tauri)는 파일 I/O·해시·병렬 다운로드를 네이티브로 처리하기 좋다. Electron은 Node 스트림으로 가능하다. 성능 비교 수치는 **미확인**.
+- **딥 링크**(`projectb://game/...`): Tauri deep-link 플러그인은 세 OS 지원, Linux·Windows는 링크가 **새 프로세스의 명령줄 인자로 전달**되므로 single-instance와 함께 써야 한다 [T16].
+
+### 3.8 보안 (IPC·샌드박스·CSP·토큰 보관)
+
+- **Electron** [E1][E2]
+  - 원격 콘텐츠 Node 통합 비활성(5.0부터 기본), Context Isolation(12.0부터 기본), 렌더러 샌드박스(20.0부터 기본).
+  - 그래도 체크리스트 대부분은 개발자가 지켜야 한다: 세션 권한 요청 핸들러(기본은 **모두 승인**), CSP 정의, 내비게이션·새 창 제한, IPC 발신자 검증.
+  - 메인 프로세스는 Node 전체 권한을 가진다. preload·IPC 설계 실수가 곧 OS 권한 노출로 이어진다.
+- **Tauri 2** [T8][T17][T18]
+  - 모든 명령·플러그인 권한을 **capability 파일로 창·웹뷰 단위 허용**한다. 위험한 플러그인 명령은 기본 차단 [T7].
+  - 원격 URL에 명령을 열려면 `remote` capability를 명시해야 한다 [T8].
+  - CSP: 빌드 시 로컬 스크립트 해시와 nonce를 CSP에 자동 추가한다 [T18]. Isolation 패턴으로 IPC 메시지를 가로채 검증할 수 있다 [T17].
+- **토큰 보관**(Refresh Token 30일)
+  - Electron `safeStorage`: macOS 키체인, Windows DPAPI(같은 사용자 계정의 다른 앱으로부터는 보호하지 못함), Linux는 kwallet·gnome-libsecret. **Linux에 비밀 저장소가 없으면 하드코딩된 평문 비밀번호로 암호화되어 사실상 보호되지 않는다** [E3]. 감지 API로 확인 후 처리해야 한다.
+  - Tauri: 공식 Stronghold 플러그인(IOTA Stronghold 엔진) [T5]. OS 키체인을 직접 쓰려면 커뮤니티 Rust 크레이트가 필요하며 **성숙도는 미확인**이다. Linux 비밀 저장소 부재 문제는 동일하다.
+  - 공통 원칙: 토큰은 웹뷰(localStorage)에 두지 않는다. 네이티브 쪽에 두고, 웹뷰에는 API 호출 결과만 넘기거나 짧은 수명 Access Token만 메모리로 전달한다.
+- **인증 흐름(SAS 전제)**: RFC 8252에 따라 **내장 웹뷰가 아닌 시스템 브라우저**로 인가 요청을 보내고, 루프백 리디렉트(`http://127.0.0.1:{port}`) 또는 private-use URI scheme으로 코드를 받는다. PKCE 필수 [R1]. SAS가 Authorization Code + PKCE를 이미 지원하므로(`SECURITY.md`) 프로토콜 변경은 없고, **데스크톱용 공개 클라이언트 등록과 리디렉트 URI 정책**이 4.6의 작업 항목이다.
+
+### 3.9 자동 업데이트·코드 서명
+
+- **Electron**: 내장 `autoUpdater`는 macOS(Squirrel.Mac, 서명 필수)와 Windows만 지원하고 **Linux는 내장 지원이 없다** [E5]. `update.electronjs.org`(무료)는 **공개 GitHub 저장소 + GitHub Releases**가 조건이다 [E12]. 비공개 저장소라면 정적 저장소 업데이트(Electron Forge) 또는 자체 서버가 필요하다 [E12]. electron-builder의 electron-updater(Linux AppImage 포함)는 커뮤니티 도구로, 이번에 원문은 **미확인**.
+- **Tauri 2**: 공식 updater 플러그인이 Windows·Linux·macOS를 지원한다. **업데이트 서명은 필수이며 끌 수 없다.** 무료 키 쌍(`tauri signer generate`)으로 서명하고, 개인 키를 잃으면 기존 설치본에 더는 업데이트를 배포할 수 없다 [T4]. 업데이트 서버는 동적 서버 또는 정적 JSON(GitHub Releases의 `latest.json` 등)을 쓸 수 있다 [T4].
+- **OS 코드 서명(두 스택 공통, 유료)**
+  - macOS: 배포용 서명·공증은 **Apple Developer Program 연 99달러**가 필요하다. 무료 계정은 공증이 안 돼 "확인되지 않은 앱"으로 표시된다. 서명에는 Apple 기기가 필요하다 [T11][E9].
+  - Windows: 서명 없이도 실행은 되지만 브라우저 다운로드 시 SmartScreen 경고가 뜬다. **Windows 11 Smart App Control이 켜져 있으면 서명 없는 앱은 차단되고 사용자가 개별 허용할 수 없다.** 2024년부터 EV 인증서도 SmartScreen 평판을 즉시 얻지 못한다 [T10]. 인증서는 유료다(가격 **미확인**).
+  - 이번 작업은 유료 서비스 사용이 금지되어 있으므로 서명 방식과 예산은 **사용자 결정 항목**이다(9장).
+
+### 3.10 장기 유지보수·확장성
+
+- **Electron**: 8주마다 메이저 버전이 나오고 공식 지원은 최신 3개 안정판뿐이다 [E4]. 즉 한 메이저가 지원받는 기간은 약 24주다(계산값). 보안 패치를 받으려면 **연 6회 수준의 메이저 업그레이드**를 계속 해야 한다. 대신 Chromium 보안 패치를 앱이 직접 통제한다.
+- **Tauri 2**: 2.0 안정판 2024-10-02 [T12]. 웹뷰 보안 패치는 OS·WebView2가 담당한다(장점이자 통제 불가 요소). Rust 툴체인 요구 버전이 플러그인마다 있다(현재 문서 기준 Rust 1.94 이상) [T4][T9]. 3.x 출시 일정·2.x 지원 기간은 **미확인**.
+- 팀 역량: 팀의 현재 주력은 Kotlin/Spring(백엔드)과 React/TS(프론트엔드)다. **Electron은 프론트엔드 개발자 혼자 전 영역을 맡을 수 있다. Tauri는 Rust 네이티브 계층의 담당자가 필요하다.** Rust 계층을 얇게(트레이, 알림 창, 프로세스, 업데이트, 토큰 보관) 유지하면 부담을 줄일 수 있다. AI 에이전트가 Rust 코드를 작성할 수 있지만, 독립 리뷰 역량도 함께 필요하다.
+
+## 4. 대안 짧은 검토
+
+| 대안 | 판단 | 이유 |
+|---|---|---|
+| **Wails v3** | 보류 | v3.0.0 안정판 [W1]. 구조가 Tauri와 같다(OS 웹뷰 + Go 백엔드). 팀은 Go도 쓰지 않으므로 Tauri 대비 이점이 작다. 공식 updater는 비교 자료 시점에 "Planned" [B1]. 공식 문서 사이트는 자동 조회가 차단되어(HTTP 403) 기능 세부는 **미확인** |
+| **Flutter Desktop** | 제외 권고 | 세 데스크톱 OS 지원 [F1]. 그러나 React·Vite 코드와 디자인 시스템을 재사용할 수 없다(RQ-8 위반). 공식 updater 없음 [B1] |
+| **Avalonia** | 제외 권고(단, 9장 참고) | .NET UI, Win10·11/macOS/Linux X11·Wayland 지원, 자체 렌더링(Skia) [A1]. 웹 코드 재사용 불가. Unity와 언어(C#)가 같다는 점은 게임 SDK 공유에 유리하지만, 런처 UI까지 C#으로 갈 이유는 되지 않는다 |
+| Compose Multiplatform(Kotlin) | 이번 범위 외, **미검토** | 백엔드 언어와 같다는 장점이 있으나 웹 코드 재사용 불가 |
+
+## 5. 위험
+
+| ID | 위험 | 영향 스택 | 영향 | 완화 |
+|---|---|---|---|---|
+| RK-1 | Linux WebKitGTK 버전·품질이 배포판마다 달라 웹 기능 깨짐 | Tauri, Wails | 중 | 지원 배포판을 정한다(9장 UD-2). CI에서 대상 배포판 E2E |
+| RK-2 | Wayland에서 알림 팝업 위치·포커스 제어 불가 | 전부 | 중 | Linux는 OS 알림으로 대체 또는 Xwayland. PoC로 확인 |
+| RK-3 | Tauri 데스크톱 OS 알림의 클릭·액션 처리 미확인 | Tauri | 중 | 자체 팝업 창을 기본 알림 경로로 사용 |
+| RK-4 | Rust 신규 도입에 따른 리뷰·유지보수 역량 부족 | Tauri | 중 | 네이티브 계층 범위 제한, 담당자 지정(UD-4) |
+| RK-5 | Electron 메이저 업그레이드 주기(8주) 미준수 시 보안 지원 이탈 | Electron | 중 | Dependabot·CI로 정기 업그레이드 |
+| RK-6 | Linux에 비밀 저장소가 없으면 Refresh Token 보호 불가 | 전부 | 상 | 감지 시 토큰 저장 거부 또는 짧은 세션만 허용 |
+| RK-7 | 코드 서명 미적용 시 SmartScreen 경고·Smart App Control 차단, macOS 미공증 경고 | 전부 | 상(배포 시) | 예산 결정(UD-3). 내부 테스트는 무서명 가능 |
+| RK-8 | 업데이트 서명 개인 키 분실 시 기존 설치본 업데이트 불가 | Tauri(Electron도 서명 키 분실은 동일 계열 위험) | 상 | 키 백업·보관 정책, GitHub Secrets 보관 |
+| RK-9 | Unity 내장 실행은 Windows 한정 | 전부 | 중 | 별도 프로세스 실행을 기본으로 설계 |
+| RK-10 | 웹용 BFF 세션 구조가 데스크톱에 그대로 맞지 않음 | 전부 | 중 | 4.6에서 데스크톱 OAuth 클라이언트·토큰 흐름 결정 |
+| RK-11 | `update.electronjs.org`는 공개 저장소 전제, 비공개 저장소면 자체 업데이트 호스팅 필요 | Electron | 낮음 | 정적 저장소 방식(GitHub Releases·홈서버) |
+
+## 6. 권장안
+
+**권장: Tauri 2를 1순위 후보로 PoC를 진행하고, Electron을 대안으로 유지한다. 스택 확정은 PoC 결과를 보고 사용자가 결정한다.**
+
+근거:
+1. **상주형 런처에 맞는 구조**: Rust 코어가 웹뷰 없이 트레이·SSE·게임 감지를 유지할 수 있다(RQ-2, RQ-6). 배포 크기가 수 MB 수준이라 [B1] 게임 런처 본체의 다운로드·업데이트 부담이 작다.
+2. **게임·프로세스·파일 처리**: 게임 설치·업데이트·프로세스 감시처럼 네이티브 작업이 많은 영역(4.4)을 Rust로 직접 구현할 수 있다. 외부 실행 권한을 capability로 좁힐 수 있다 [T7][T8].
+3. **보안 기본값**: 기본 차단, 창별 권한 부여 모델이라 알림 팝업 창·위젯 창에 최소 권한을 줄 수 있다 [T8]. 업데이트 서명이 강제된다 [T4].
+4. **세 OS 공식 업데이트**: Electron 내장 updater는 Linux를 지원하지 않는다 [E5]. Tauri는 공식 플러그인으로 세 OS를 지원한다 [T4].
+5. **유지보수 주기**: Electron은 8주 주기 메이저 업그레이드 부담이 있다 [E4].
+
+Tauri를 조건부로 두는 이유(Electron이 더 나은 점):
+- Windows에서는 메모리 이점이 사실상 없다 [B1]. 경량성은 배포 크기 위주다.
+- OS마다 웹 엔진이 달라 디자인 시스템을 WebKit에서도 검증해야 한다. Electron은 한 엔진만 맞추면 된다.
+- 알림 팝업 창의 포커스·위치 제어 API는 Electron이 더 풍부하고 문서화가 잘 되어 있다 [E10].
+- 팀이 Rust를 쓰지 않는다. Electron은 프론트엔드 개발자 단독으로 끝까지 맡을 수 있다.
+
+**전환 조건**: 8장 PoC에서 G-1~G-4 중 하나라도 실패하고 단기 해결책이 없으면 Electron으로 전환을 제안한다. 반대로 사용자가 Rust 도입을 원하지 않으면(UD-4) PoC 없이 Electron을 권장한다.
+
+## 7. 스택과 무관하게 먼저 정할 설계 원칙
+
+- 공통 패키지(디자인 시스템, API 클라이언트, 도메인 로직)를 웹과 데스크톱이 공유하고 `PlatformAdapter`로 플랫폼 차이를 분리한다(3.3).
+- 실시간 연결(SSE)·토큰·게임 프로세스 관리는 네이티브 계층에 둔다. 웹뷰는 UI만 맡는다.
+- 알림은 "자체 팝업 창"을 기본, OS 알림을 보조(또는 Linux Wayland 대체)로 둔다.
+- Unity 게임은 별도 프로세스 실행 + 로컬 IPC SDK를 기본으로 두고, Windows 내장 실행은 선택 기능으로만 검토한다.
+- 인증은 시스템 브라우저 + PKCE + 공개 클라이언트(RFC 8252). 토큰은 OS 보안 저장소에만 둔다.
+
+## 8. PoC 제안(사용자 승인 후 진행)
+
+목표: Tauri 2 최소 앱으로 아래 통과 기준을 세 OS에서 확인한다. 유료 서비스·계정 없이 가능한 범위만 한다(코드 서명 제외).
+
+| ID | 항목 | 통과 기준 |
+|---|---|---|
+| G-1 | 트레이 상주 + 창 닫힘 상태 SSE 수신 | 모든 창을 닫은 뒤에도 로컬 SSE 서버 이벤트를 받아 팝업 표시 |
+| G-2 | 자체 알림 팝업 창 | 화면 우하단 표시, 포커스 뺏지 않음, 소리 재생, 클릭 시 메인 창을 열고 해당 경로로 이동. Windows·macOS·Linux(X11, Wayland 각각) 결과 기록 |
+| G-3 | 시스템 브라우저 로그인 | 로컬 SAS(또는 개발용 인가 서버)로 Authorization Code + PKCE, 루프백 리디렉트, Refresh Token을 OS 보안 저장소에 저장 |
+| G-4 | 외부 프로세스 | 더미 실행 파일 실행·종료 감지, 런처 밖에서 실행된 프로세스 감지 |
+| M-1 | 측정 | 창 없음 / 메인 창 / 팝업 표시 상태의 메모리·CPU를 세 OS에서 기록(3.2의 미확인 수치 대체) |
+| M-2 | 업데이트 | 무료 서명 키로 서명한 업데이트를 정적 JSON(로컬 또는 GitHub Releases)으로 적용 |
+
+같은 항목을 Electron으로도 짧게 만들어 M-1 수치를 비교하면 결정 근거가 더 단단해진다. 병행 여부는 UD-1에서 정한다.
+
+## 9. 사용자 결정 항목
+
+| ID | 결정 | 선택지 | 권장 |
+|---|---|---|---|
+| UD-1 | PoC 진행 방식 | ① Tauri만 PoC ② Tauri·Electron 병행 PoC ③ PoC 없이 결정 | ② (M-1 수치 비교) |
+| UD-2 | Linux 지원 수준 | ① 정식 지원(배포판·Wayland 명시) ② 베타·best-effort ③ 초기 제외 | 배포판 목록(예: Ubuntu LTS)을 정한 ① 또는 ② |
+| UD-3 | 코드 서명·공증 예산(유료) | Apple Developer Program 연 99달러, Windows 인증서(가격 미확인) 또는 Azure 서명 서비스(유료). 내부 테스트 단계는 무서명 | 공개 배포 전까지 결정. 지금은 무서명 내부 빌드 |
+| UD-4 | Rust 도입과 네이티브 계층 담당 | ① Rust 도입(담당: 백엔드 42jeelee / 프론트엔드 ggyaal / AI 에이전트 + 독립 리뷰) ② Rust 미도입 → Electron | ① 담당자 지정 |
+| UD-5 | Unity 실행 방식 기본값 | ① 별도 프로세스 ② Windows 한정 내장 실행 병행 | ① |
+| UD-6 | 배포·업데이트 채널 | ① GitHub Releases(저장소 공개 여부 포함) ② 홈서버·Cloudflare 정적 호스팅 ③ 스토어 | ① 또는 ② (비용 없음) |
+| UD-7 | 최소 OS 버전 | 예: Windows 10+, macOS 12+, Ubuntu 22.04+ | PoC 결과 후 결정 |
+
+## 10. 출처
+
+모든 링크는 2026-12-08에 원문을 받아 확인했다. 웹 검색 도구는 이번 세션에서 사용할 수 없어 공식 문서 URL을 직접 조회했다.
+
+Tauri 2 (공식 문서)
+- [T1] Webview Versions — https://v2.tauri.app/reference/webview-versions/
+- [T2] System Tray — https://v2.tauri.app/learn/system-tray/
+- [T3] Prerequisites — https://v2.tauri.app/start/prerequisites/
+- [T4] Updater plugin — https://v2.tauri.app/plugin/updater/
+- [T5] Stronghold plugin — https://v2.tauri.app/plugin/stronghold/
+- [T6] Embedding External Binaries (sidecar) — https://v2.tauri.app/develop/sidecar/
+- [T7] Shell plugin — https://v2.tauri.app/plugin/shell/
+- [T8] Capabilities — https://v2.tauri.app/security/capabilities/
+- [T9] Notification plugin — https://v2.tauri.app/plugin/notification/
+- [T10] Windows Code Signing — https://v2.tauri.app/distribute/sign/windows/
+- [T11] macOS Code Signing — https://v2.tauri.app/distribute/sign/macos/
+- [T12] Tauri 2.0 Stable Release (2024-10-02) — https://v2.tauri.app/blog/tauri-20/
+- [T13] Configuration reference (window config) — https://v2.tauri.app/reference/config/
+- [T14] Single Instance plugin — https://v2.tauri.app/plugin/single-instance/
+- [T15] Autostart plugin — https://v2.tauri.app/plugin/autostart/
+- [T16] Deep Linking plugin — https://v2.tauri.app/plugin/deep-linking/
+- [T17] Security overview — https://v2.tauri.app/security/
+- [T18] Content Security Policy — https://v2.tauri.app/security/csp/
+
+Electron (공식 문서)
+- [E1] Security checklist — https://www.electronjs.org/docs/latest/tutorial/security
+- [E2] Process Sandboxing — https://www.electronjs.org/docs/latest/tutorial/sandbox
+- [E3] safeStorage — https://www.electronjs.org/docs/latest/api/safe-storage
+- [E4] Electron Releases (timelines) — https://www.electronjs.org/docs/latest/tutorial/electron-timelines
+- [E5] autoUpdater — https://www.electronjs.org/docs/latest/api/auto-updater
+- [E6] Tray — https://www.electronjs.org/docs/latest/api/tray
+- [E7] Process Model — https://www.electronjs.org/docs/latest/tutorial/process-model
+- [E8] utilityProcess — https://www.electronjs.org/docs/latest/api/utility-process
+- [E9] Code Signing — https://www.electronjs.org/docs/latest/tutorial/code-signing
+- [E10] BrowserWindow — https://www.electronjs.org/docs/latest/api/browser-window
+- [E11] Notification — https://www.electronjs.org/docs/latest/api/notification
+- [E12] Updating Applications — https://www.electronjs.org/docs/latest/tutorial/updates
+
+기타
+- [U1] Unity Player command line arguments (`-parentHWND`, Windows only) — https://docs.unity3d.com/Manual/PlayerCommandLineArguments.html
+- [U2] Unity as a Library — https://docs.unity3d.com/Manual/UnityasaLibrary.html
+- [R1] RFC 8252, OAuth 2.0 for Native Apps — https://www.rfc-editor.org/rfc/rfc8252
+- [B1] Elanis, web-to-desktop-framework-comparison(공개 CI 벤치마크, 빈 앱 기준, 자료 자체가 오차를 명시) — https://github.com/Elanis/web-to-desktop-framework-comparison
+- [W1] Wails README(v3.0.0 Stable 표기) — https://github.com/wailsapp/wails
+- [F1] Flutter desktop support — https://docs.flutter.dev/platform-integration/desktop
+- [A1] Avalonia docs (Avalonia 12) — https://docs.avaloniaui.net/docs/welcome
+
+## 11. 이번 검토에서 확인하지 못한 것
+
+- 실제 Project-B 화면 기준 메모리·CPU, 창 없는 상주 상태의 유휴 비용(두 스택 모두).
+- Tauri 데스크톱 OS 알림의 클릭 처리, Tauri의 Wayland 창 위치·포커스 동작, "포커스 뺏지 않는 표시"의 OS별 동작.
+- Electron `setLoginItemSettings`의 Linux 지원, `requestSingleInstanceLock` 원문, electron-builder/electron-updater 원문.
+- Tauri 3.x 일정과 2.x 지원 기간, OS 키체인용 Rust 크레이트 성숙도.
+- Windows 코드 서명 인증서·서명 서비스 가격.
+- Wails 공식 문서 세부(자동 조회 HTTP 403), Flutter·Avalonia의 트레이·알림 지원 수준.
+- 사용자 활동 감지에 필요한 macOS 권한 범위.
