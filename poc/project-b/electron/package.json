@@ -1,0 +1,18 @@
+{
+  "name": "project-b-poc-electron",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Project-B PoC (Electron shell)",
+  "type": "module",
+  "main": "src/main.mjs",
+  "scripts": {
+    "copy-ui": "node scripts/copy-ui.mjs",
+    "start": "npm run copy-ui && electron .",
+    "test": "node --test test/",
+    "package": "npm run copy-ui && node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.6.1"
+  }
+}
