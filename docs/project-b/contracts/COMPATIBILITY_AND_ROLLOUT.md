@@ -23,8 +23,8 @@
 |---|---|---|---|---|---|
 | K-1 | auth-service scope 카탈로그 | 클라이언트 `desktop-app`(grant `authorization_code`, `refresh_token`), audience `web-bff`, user scope `bff.desktop:access` 추가 | 추가 | 카탈로그 새 패키지(아래 §3)에서 덧붙임 | 호환 |
 | K-2 | auth-service scope 카탈로그 | `offline_access` 설명 "web-bff 전용"이 데스크톱과 어긋난다 | 설명 문구 | 원본 값은 바꾸지 않는다(check-e1 규칙). 새 패키지에 "데스크톱 클라이언트는 grant 유형으로 Refresh Token을 받으며 `offline_access`를 요구하지 않는다"고 주석으로 적는다 | 호환 |
-| K-3 | auth-service OpenAPI `Session` | 선택 필드 `platform`, `deviceName`, `osFamily`, `appVersion` | 필드 추가(enum 포함) | `info.version` minor | 호환 |
-| K-4 | auth-service 인증 인터페이스 문서 | "사용자 위임 클라이언트 = web-bff 기밀 클라이언트" 문구 | 정책 문구 | `v0.1.0-draft/auth-service/AUTH_INTERFACE.md:19`는 기록으로 두고 새 패키지에서 대체 규칙을 정의 | 문서상 비호환이나 런타임 영향 없음 — **승인 필요** |
+| K-3 | auth-service OpenAPI `Session` | 선택 필드 `platform`, `osFamily`, `appVersion`(`deviceName`은 D-B2-08로 제외) | 필드 추가(enum 포함) | `info.version` minor | 호환 |
+| K-4 | auth-service 인증 인터페이스 문서 | "사용자 위임 클라이언트 = web-bff 기밀 클라이언트" 문구 | 정책 문구 | `v0.1.0-draft/auth-service/AUTH_INTERFACE.md:19`는 기록으로 두고 새 패키지에서 대체 규칙을 정의 | 문서상 비호환이나 런타임 영향 없음 — 방향 확정(D-B2-05·07). 문서 반영은 R-0 |
 | K-5 | auth-service Discovery | `token_endpoint_auth_methods_supported`에 `none` 추가 | 목록 확장 | 계약 문서화 대상 아님(표준 메타데이터) | 호환 |
 | K-6 | web-bff | 새 문서 `web-bff-desktop`(`/api/desktop/v1/**`, `desktopBearer`) | 새 문서·새 경로 | 새 문서 `0.1.0-draft`. 웹 문서 `info.version` 변화 없음 | 호환 |
 | K-7 | web-bff 웹 문서 | (선택) 쿠키 경로의 `Authorization` 헤더 거부 I-6과 오류 코드 `BFF_BEARER_NOT_ALLOWED` | 동작 강화 | 오류 코드 추가는 minor | 호환(별도 리뷰) |
@@ -35,7 +35,7 @@
 | K-12 | platform-common `ResourceRef` | 재사용만 한다 | 없음 | 1.0.0 유지 | 호환 |
 | K-13 | 이벤트(CloudEvents) | 변경 없음 | — | — | 해당 없음 |
 
-**결론: 비호환 REST·이벤트 변경이 없다.** `/api/v2/`도 `.v2` 이벤트도 필요 없다. 계약 문서상 정책을 바꾸는 항목은 K-4 하나다(사용자 위임 클라이언트 정의 확장). 이것은 버전 문제가 아니라 승인 문제다.
+**결론: 비호환 REST·이벤트 변경이 없다.** `/api/v2/`도 `.v2` 이벤트도 필요 없다. 계약 문서상 정책을 바꾸는 항목은 K-4 하나다(사용자 위임 클라이언트 정의 확장). 이것은 버전 문제가 아니라 결정 문제이고, 2026-12-09에 확정됐다(D-B2-05·07).
 
 ## 3. 계약 패키지 배치 (제안)
 
@@ -64,12 +64,12 @@ contracts/common-platform/desktop-v0.1.0/
 
 | 단계 | 내용 | 저장소 | 선행 | 승인 |
 |---|---|---|---|---|
-| R-0 | 결정 기록: PB-D-01(웹·데스크톱 동등) DECISIONS 등재. SECURITY.md "데스크톱 공개 클라이언트" 절. web-bff 책임 문구 갱신(SERVICE_OWNERSHIP·ARCHITECTURE). PB-D-04 절대 수명 값 | ai-team | 이 초안 리뷰 | **사용자 승인** |
+| R-0 | 확정 결정(D-B2-01~08, 2026-12-09)의 문서 반영: DECISIONS 등재, SECURITY.md "데스크톱 공개 클라이언트" 절(절대 수명 90일 포함), web-bff 책임 문구 갱신(SERVICE_OWNERSHIP·ARCHITECTURE) | ai-team | 이 초안 리뷰 | 결정은 확정. 문서 PR 독립 리뷰 |
 | R-1 | 공식 계약 패키지 `desktop-v0.1.0` + `check-desktop.mjs` | ai-team | R-0 | 계약 리뷰(독립 리뷰) |
 | R-2 | notification-service N-1~N-5(`target`, 상한, `sid`) | notification-service | R-1 | 계약 리뷰. 운영값 변경은 운영 승인 |
-| R-3a | auth-service 공개 클라이언트 기능 C-1~C-8, C-10~C-11. **운영 설정에는 `desktop-app`을 등록하지 않는다**(기능만 배포) | auth-service | R-1 | 보안 변경 PR 리뷰 |
-| R-3b | auth-service 세션 기기 메타데이터 C-9(마이그레이션 V7) | auth-service | R-3a | 계약 리뷰 |
-| R-4 | web-bff Bearer 체인·경로·SSE 중계. `bff.desktop.enabled=false`로 배포 | web-bff | R-3a(audience `web-bff`·scope 존재) | 서비스 책임 변경 PR 리뷰 |
+| R-3a | auth-service 공개 클라이언트 기능 C-1~C-8, C-10~C-11. **운영 설정에는 `desktop-app`을 등록하지 않는다**(기능만 배포) | auth-service | R-1 | **별도 PR: 독립 보안 리뷰 + 병합 승인**(D-B2-05 조건) |
+| R-3b | auth-service 세션 기기 메타데이터 C-9(`osFamily`·`appVersion`만, 마이그레이션 V7) | auth-service | R-3a | 별도 PR 리뷰·병합 승인 |
+| R-4 | web-bff Bearer 체인·경로·SSE 중계. `bff.desktop.enabled=false`로 배포 | web-bff | R-3a(audience `web-bff`·scope 존재) | **별도 PR: 독립 보안 리뷰 + 병합 승인** |
 | R-5 | 개발 환경 활성화: auth에 `desktop-app` 등록, BFF 플래그 on, Nginx `/api/desktop/` 경로·속도 제한 확인 | infrastructure | R-2, R-3a, R-4 | 개발 환경 변경 |
 | R-6 | 데스크톱 앱 B4 연동(로그인·토큰 보관·SSE) | 데스크톱 저장소(PB-D-03) | R-5, 스택 확정(B1) | Figma 게이트(화면 부분) |
 | R-7 | 운영 활성화(클라이언트 등록 + 플래그 on) | auth·web-bff·infrastructure | R-6 검증 | **운영 배포 승인** |

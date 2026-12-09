@@ -1,6 +1,7 @@
 # (2) web-bff Bearer 진입 경로 — 계약 초안
 
-- 상태: B2 초안(2026-12-09). **설계 문서만 작성했다. 서비스 코드는 바꾸지 않았다.**
+- 상태: B2 계약 초안. 사용자 결정 D-B2-02·07 확정(2026-12-09)을 반영했다([README 결정 표](README.md#사용자-결정-2026-12-09)). **설계 문서만 작성했다. 서비스 코드는 바꾸지 않았다.**
+- 확정(2026-12-09, D-B2-07): web-bff용 audience `web-bff`와 scope `bff.desktop:access`를 추가한다. web-bff는 웹 세션에 더해 **데스크톱 진입점 책임**까지 맡는다. web-bff·auth-service 코드 변경은 별도 PR에서 리뷰와 병합 승인을 받는다.
 - 근거: PR #45 `ARCHITECTURE_IMPACT.md` A-2·A-3, `ROADMAP.md` PB-D-02. 사용자 결정(2026-12-09): 데스크톱 API 진입은 web-bff의 Bearer 경로로 하고, 쿠키·CSRF 경로와 분리한다.
 - 기준 커밋: web-bff origin/main `5dd7962`. 경로의 `bff/`는 `src/main/kotlin/com/github/teamjegl/bff/`의 줄임이다.
 - OpenAPI 변경 초안: [web-bff-desktop.openapi.draft.yaml](web-bff-desktop.openapi.draft.yaml)
@@ -96,7 +97,7 @@
 
 ## 7. 보안 영향
 
-- **web-bff 책임 확장**: "웹 세션"에서 "클라이언트 진입(세션 + Bearer)"으로 넓어진다(ARCHITECTURE.md:175, SERVICE_OWNERSHIP.md:55). 인증 방식 두 개가 한 서비스에 공존한다. 체인 분리(I-1~I-5)와 회귀 테스트가 핵심 통제다.
+- **web-bff 책임 확장(D-B2-07 확정)**: "웹 세션"에서 "클라이언트 진입(세션 + Bearer)"으로 넓어진다(ARCHITECTURE.md:175, SERVICE_OWNERSHIP.md:55). 인증 방식 두 개가 한 서비스에 공존한다. 체인 분리(I-1~I-5)와 회귀 테스트가 핵심 통제다.
 - **공개 노출면 증가**: 인터넷에서 Bearer를 받는 경로가 생긴다. 토큰 검증 실패는 로그·지표로 본다. 속도 제한은 현재 BFF에 없고 Nginx 설정도 **미확인**이다. 운영 적용 전에 확인한다.
 - **토큰 혼동 방지**: `aud ∋ web-bff`와 `client_id` 허용 목록을 둘 다 본다. 하위 서비스용 토큰이나 다른 클라이언트 토큰으로는 들어올 수 없다.
 - **세션 폐기 반영 지연**: 원격으로 세션을 폐기해도 Access Token은 최대 15분 유효하다. BFF는 JWT를 로컬 검증만 하기 때문이다. 웹 경로도 지금 같은 성질이다(Q-11). 즉시성이 필요하면 introspection이나 `sid` 폐기 목록을 써야 한다. Q-11 결정 뒤에 다룬다.
@@ -106,11 +107,11 @@
 
 | 항목 | 승인 | 이유 |
 |---|---|---|
-| web-bff 책임 확장(Bearer 진입) | **필요** — 방향은 2026-12-09 결정됐다. 이 계약(경로·검증·격리)의 확정 승인이 남아 있다 | 서비스 책임·보안 변경 |
-| 신규 audience `web-bff`, scope `bff.desktop:access` | **필요** | 인증/보안(auth-service와 묶음) |
+| web-bff 책임 확장(데스크톱 진입점) | **확정(2026-12-09, D-B2-07)**. 구현 PR(경로·검증·격리)의 리뷰·병합 승인은 별도 | 서비스 책임·보안 변경 |
+| 신규 audience `web-bff`, scope `bff.desktop:access` | **확정(2026-12-09, D-B2-07)**. auth-service 구현 PR의 보안 리뷰·병합 승인은 별도 | 인증/보안(auth-service와 묶음) |
 | I-6 쿠키 경로 Bearer 거부 | 계약 리뷰 | 기존 동작 강화 |
 | 운영 활성화(`bff.desktop.enabled=true`), Nginx·속도 제한 | **필요**(운영 변경) | 공개 경로 노출 |
-| SERVICE_OWNERSHIP·ARCHITECTURE의 web-bff 책임 문구 갱신 | **필요** | 정책 문서 |
+| SERVICE_OWNERSHIP·ARCHITECTURE의 web-bff 책임 문구 갱신 | 결정 확정. 문서 반영 PR(R-0) 리뷰 필요 | 정책 문서 |
 
 ## 9. 미확인
 

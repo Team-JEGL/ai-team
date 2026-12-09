@@ -100,7 +100,7 @@ paths:
       operationId: desktopListMySessions
       x-web-twin: bffListMySessions
       x-required-scopes: [bff.desktop:access, auth.session:manage]
-      description: 응답 Session 항목의 선택 필드 platform·deviceName·osFamily·appVersion 추가는 AUTH_DESKTOP_PUBLIC_CLIENT.md §6 참조(웹과 공통).
+      description: 응답 Session 항목의 선택 필드 platform·osFamily·appVersion 추가(deviceName 없음, D-B2-08)는 AUTH_DESKTOP_PUBLIC_CLIENT.md §6 참조(웹과 공통).
       parameters:
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"

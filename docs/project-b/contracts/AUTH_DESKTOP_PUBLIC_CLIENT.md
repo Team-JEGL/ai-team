@@ -1,6 +1,7 @@
 # (1) auth-service 데스크톱 공개 클라이언트 — 계약 초안
 
-- 상태: B2 초안(2026-12-09). **설계 문서만 작성했다. 서비스 코드는 바꾸지 않았다.**
+- 상태: B2 계약 초안. 사용자 결정 D-B2-05·06·07·08 확정(2026-12-09)을 반영했다([README 결정 표](README.md#사용자-결정-2026-12-09)). **설계 문서만 작성했다. 서비스 코드는 바꾸지 않았다.**
+- **구현 승인 조건:** 이 문서의 방향(공개 클라이언트 도입, SAS 확장 지점을 이용한 Refresh Token 발급)은 확정됐다. auth-service 코드 변경(§4)은 별도 PR로 진행한다. 그 PR은 독립 보안 리뷰와 병합 승인을 다시 받는다. 이 문서의 확정은 그 PR의 병합 승인을 대신하지 않는다.
 - 근거: PR #45 `docs/project-b/ARCHITECTURE_IMPACT.md` A-1·A-6·A-7, `ROADMAP.md` B2·RB-1·PB-D-04
 - 기준 커밋: auth-service origin/main `f341322`. 경로는 `auth-service:<파일>:<라인>`으로 적는다. `oauth/`는 `src/main/kotlin/com/github/teamjegl/auth/oauth/`의 줄임이다.
 - 전제(사용자 결정 2026-12-09): 인증 서버는 Spring Authorization Server(SAS)를 유지한다(D-V41-01). 웹과 데스크톱은 동등한 클라이언트다. 데스크톱 앱은 web-bff의 Bearer 경로로 API에 들어온다([WEB_BFF_BEARER_ENTRY](WEB_BFF_BEARER_ENTRY.md)).
@@ -34,11 +35,11 @@ SAS는 Spring Security 7부터 Spring Security 본체에 합쳐졌다. 그래서
 
 **결론.**
 - loopback 임의 포트: SAS 7.2.0 기본 기능으로 된다. 등록 URI는 `http://127.0.0.1/desktop/callback`처럼 포트 없이 둔다.
-- 공개 클라이언트 Refresh Token: 기본값으로는 안 된다. 발급(토큰 생성기)과 사용(클라이언트 인증) 두 곳 모두 SAS 공개 확장 지점으로 바꿔야 한다(§4). 프로토콜을 직접 구현하지는 않는다. `OAuth2TokenGenerator`, `clientAuthentication().authenticationConverter()/authenticationProvider()`를 교체·추가한다. 다만 **클라이언트 인증 규칙을 바꾸는 일**이라 보안 승인 대상이다.
+- 공개 클라이언트 Refresh Token: 기본값으로는 안 된다. 발급(토큰 생성기)과 사용(클라이언트 인증) 두 곳 모두 SAS 공개 확장 지점으로 바꿔야 한다(§4). 프로토콜을 직접 구현하지는 않는다. `OAuth2TokenGenerator`, `clientAuthentication().authenticationConverter()/authenticationProvider()`를 교체·추가한다. 이 방향은 D-B2-05로 확정됐다(2026-12-09). **클라이언트 인증 규칙을 바꾸는 일**이므로 구현 PR은 보안 리뷰와 병합 승인을 다시 받는다.
 
 ## 2. 클라이언트 등록 계약
 
-| 항목 | 값 (제안) | 비고 |
+| 항목 | 값 (D-B2-05·07 확정, 2026-12-09) | 비고 |
 |---|---|---|
 | `clientId` | `desktop-app` (가칭) | 정식 이름은 PB-D-10 뒤 확정. 플랫폼 구분은 이 값으로 한다 |
 | 클라이언트 유형 | `PUBLIC_NATIVE` (신규) | 기존 항목은 `CONFIDENTIAL`로 간주 |
@@ -55,21 +56,23 @@ SAS는 Spring Security 7부터 Spring Security 본체에 합쳐졌다. 그래서
 
 ## 3. Refresh Token 정책
 
-| 항목 | 웹(web-bff, 현행) | 데스크톱(제안) | 근거·결정 |
+| 항목 | 웹(web-bff, 현행) | 데스크톱(D-B2-06 확정, 2026-12-09) | 근거·결정 |
 |---|---|---|---|
 | Access Token 수명 | 15분 | 15분(같음) | `oauth/OAuthConfiguration.kt:201` |
 | Refresh Token 회전 | 재사용 금지(회전) | 같음 | `:203`, `oauth/RefreshRotation.kt:187-201` |
 | 재사용 감지 | 옛 토큰을 쓰면 해당 authorization 삭제 | 같음 | `oauth/RefreshRotation.kt:195-198` |
 | 유휴 수명 | 30일. 회전할 때마다 새 만료 | 30일(같음) | `:202`. 트레이 상주 중 15분마다 갱신하므로 사용 중에는 끊기지 않는다 |
-| 절대 수명 | 없음(회전마다 연장) | **신규 제안: 90일**. 넘으면 다시 로그인 | 사용자 결정 PB-D-04. 분실 기기 위험 대비. 기준 시각은 세션 생성(`authorization_code_issued_at`) |
+| 절대 수명 | 없음(회전마다 연장) | **90일**. 넘으면 다시 로그인 | PB-D-04 확정(2026-12-09). 분실 기기 위험 대비. 기준 시각은 세션 생성(`authorization_code_issued_at`) |
 | 원격 폐기 | 세션 폐기 시 refresh 차단 | 같음. Access Token과 열린 SSE는 최대 15분 남는다 | `oauth/LoginSessions.kt:64-130`, A-3 |
 | 발신자 제한(DPoP, RFC 9449) | 없음 | **1단계 미적용, 2단계 후보** | 아래 참고 |
 
 **DPoP를 1단계에 넣지 않는 이유.** DPoP로 묶인 Access Token은 web-bff를 지나 하위 서비스(user·notification)로도 전달된다. 그러면 하위 Resource Server가 `cnf`를 어떻게 다루는지(무시인지 거부인지)가 문제가 된다. 이 동작은 **미확인**이다. 1단계 보호 수단은 회전, 재사용 감지, 절대 수명, OS 보안 저장소 보관(A-1 개선안 3)으로 한다. DPoP는 B1 PoC에서 데스크톱 측 키 보관과 하위 서비스 영향을 확인한 뒤 정한다.
 
-**토큰 보관(클라이언트 의무).** Refresh Token은 네이티브 계층이 OS 보안 저장소(Windows Credential Manager, macOS Keychain, Linux Secret Service)에 둔다. 웹뷰로 토큰을 넘기지 않는다. 이 의무는 SECURITY.md "데스크톱 공개 클라이언트" 절로 승격해야 한다(승인 필요).
+**토큰 보관(클라이언트 의무).** Refresh Token은 네이티브 계층이 OS 보안 저장소(Windows Credential Manager, macOS Keychain, Linux Secret Service)에 둔다. 웹뷰로 토큰을 넘기지 않는다. 이 의무는 SECURITY.md "데스크톱 공개 클라이언트" 절로 승격한다(D-B2-05 확정에 따른 문서 반영, R-0).
 
 ## 4. auth-service 변경 범위 (B3 구현 대상)
+
+아래 변경은 별도 auth-service PR로 구현한다. 그 PR은 독립 보안 리뷰와 병합 승인을 다시 받는다(D-B2-05 조건).
 
 | # | 대상 | 현재 | 변경 | 근거 |
 |---|---|---|---|---|
@@ -98,7 +101,7 @@ auth:
           - http://[::1]/desktop/callback
         user-scopes: [openid, auth.session:manage, user.profile:read, user.profile:write,
                       notification:read, notification:write, bff.desktop:access]
-        refresh-absolute-lifetime: P90D   # PB-D-04 결정값
+        refresh-absolute-lifetime: P90D   # PB-D-04 확정값(2026-12-09)
 ```
 
 **테스트(구현 시 TDD 대상).** 아래는 `Phase04Test` 계열 통합 테스트에 추가할 시나리오다.
@@ -109,6 +112,7 @@ auth:
 5. 절대 수명을 넘은 refresh는 `invalid_grant`다.
 6. `client_id`를 다른 공개 클라이언트로 바꾼 refresh·revoke는 실패한다.
 7. 기밀 클라이언트(`web-bff`)가 `client_id`만으로 refresh하면 거부된다(기밀 클라이언트 인증 우회 방지).
+8. 인가 요청에 `device_name`을 넣어도 authorization 행(`attributes` 포함)과 세션 응답 어디에도 남지 않는다. `device_os`·`app_version`은 검증된 값만 저장된다(D-B2-08).
 
 ## 5. 로그아웃
 
@@ -127,20 +131,20 @@ auth:
 | `lastActiveAt`은 토큰 발급 시각이다 | `oauth/LoginSessions.kt:141` |
 | 목록은 Refresh Token 만료가 남은 세션만 보인다 | `oauth/LoginSessions.kt:142-145` — **공개 클라이언트에 Refresh Token이 없으면 데스크톱 세션이 목록에 아예 나타나지 않는다.** C-5가 필요한 또 하나의 이유다 |
 
-### 6.2 추가 필드 (모두 선택, 하위 호환)
+### 6.2 추가 필드 (모두 선택, 하위 호환) — D-B2-08 확정(2026-12-09)
 
 | 필드 | 형식 | 출처 | 신뢰 수준 |
 |---|---|---|---|
 | `platform` | enum `WEB` \| `DESKTOP` (확장 가능) | 서버가 `clientId` → 플랫폼 표로 결정 | 신뢰(서버 결정) |
-| `deviceName` | string, 1–64자, 제어문자 금지, 없으면 `null` | 클라이언트 자기 신고 | **신뢰 안 함**(표시용) |
 | `osFamily` | enum `WINDOWS` \| `MACOS` \| `LINUX` \| `OTHER`, 없으면 `null` | 클라이언트 자기 신고 | 신뢰 안 함 |
 | `appVersion` | string, SemVer 형식, ≤32자, 없으면 `null` | 클라이언트 자기 신고 | 신뢰 안 함 |
 
-- 전달 방법(제안): 인가 요청의 추가 파라미터 `device_name`, `device_os`, `app_version`으로 받는다. SAS는 추가 파라미터를 `OAuth2AuthorizationRequest.additionalParameters`로 authorization 행에 보존한다. auth-service는 code 교환 뒤 `AuthorizationPersistence.save`(`oauth/RefreshRotation.kt:62-118`)에서 검증한 값만 새 컬럼에 옮긴다. 검증에 실패한 값은 버리고 `null`로 저장한다(로그인은 막지 않는다).
-- 스키마(제안): `oauth2_authorization`에 `device_name varchar(64)`, `device_os varchar(16)`, `app_version varchar(32)`를 추가한다. 모두 nullable이다. 새 Flyway 마이그레이션 `V7__session_device.sql`.
-- 개인정보: 기기 이름은 사용자가 정한 값(예: "집 PC")일 수 있다. 기본값은 OS 호스트 이름 대신 "Windows 데스크톱"처럼 일반 이름으로 하라고 클라이언트 지침에 적는다. IP·전체 User-Agent는 저장하지 않는다(SECURITY.md:12 최소 수집). 보존 기간은 authorization 행과 같다(행 정리 정책 Q-36에 따름. 미결정).
+- **`deviceName`은 저장하지 않고 계약에 두지 않는다**(D-B2-08). 사용자가 정한 기기 이름은 개인정보가 될 수 있어서다. 세션은 `platform`·`osFamily`·`appVersion`과 기존 `createdAt`·`lastActiveAt`으로 구분해 표시한다.
+- 전달 방법: 인가 요청의 추가 파라미터 `device_os`, `app_version`으로 받는다. SAS는 인가 요청의 추가 파라미터를 `OAuth2AuthorizationRequest.additionalParameters`에 담는다. 이 값은 authorization 행의 `attributes` 컬럼에 직렬화돼 남는다. 그래서 "새 컬럼에 옮기지 않는 것"만으로는 저장 금지가 지켜지지 않는다. auth-service는 인가 엔드포인트 요청 변환 단계(`authorizationEndpoint`의 `authorizationRequestConverters` 확장 지점)에서 허용 목록(`device_os`, `app_version`) 밖의 비표준 추가 파라미터를 제거한다. 그래서 `device_name` 등은 저장 전에 버려진다(테스트 8). auth-service는 code 교환 뒤 `AuthorizationPersistence.save`(`oauth/RefreshRotation.kt:62-118`)에서 검증한 값만 새 컬럼에 옮긴다. 검증에 실패한 값은 버리고 `null`로 저장한다(로그인은 막지 않는다).
+- 스키마: `oauth2_authorization`에 `device_os varchar(16)`, `app_version varchar(32)`를 추가한다. 모두 nullable이다. 새 Flyway 마이그레이션 `V7__session_device.sql`.
+- 개인정보: 기기 이름·호스트 이름·IP·전체 User-Agent는 저장하지 않는다(SECURITY.md:12 최소 수집). 보존 기간은 authorization 행과 같다(행 정리 정책 Q-36에 따름. 미결정).
 - 웹: 웹 세션은 `platform=WEB`만 채운다. `userAgentSummary`는 이번 범위 밖이다. 초안 필드는 그대로 둔다.
-- 보안: 자기 신고 필드를 위험 판단·권한 결정에 쓰지 않는다. 화면에서는 "앱이 보고한 이름"으로 표시한다.
+- 보안: 자기 신고 필드를 위험 판단·권한 결정에 쓰지 않는다. 화면에서는 "앱이 보고한 값"으로 표시한다.
 
 ## 7. 하위 호환성
 
@@ -165,11 +169,11 @@ auth:
 
 | 항목 | 승인 | 이유 |
 |---|---|---|
-| 공개 클라이언트 유형과 `NONE` 인증 도입(C-1~C-6) | **필요** | 인증/보안 정책 변경(common-platfom/AGENTS "사용자 승인 필요") |
-| 데스크톱 절대 수명 값(C-7) | **필요** | 사용자 결정 PB-D-04 |
-| 신규 scope `bff.desktop:access` | **필요** | 서비스 책임 확장(web-bff 진입)과 묶임 |
-| 세션 기기 메타데이터(§6) | 계약 리뷰 + **개인정보 항목이라 사용자 확인 권장** | 새 개인정보 저장 |
-| SECURITY.md·DECISIONS.md "데스크톱 공개 클라이언트" 절 | **필요** | 정책 문서 |
+| 공개 클라이언트 유형과 `NONE` 인증 도입(C-1~C-6) | 방향 **확정(2026-12-09, D-B2-05)**. 구현 PR의 보안 리뷰·병합 승인은 **별도 필요** | 인증/보안 정책 변경(common-platfom/AGENTS "사용자 승인 필요") |
+| 데스크톱 절대 수명 값(C-7) | **확정(2026-12-09, D-B2-06)**: 90일 | PB-D-04 |
+| 신규 audience `web-bff`·scope `bff.desktop:access`(C-8) | **확정(2026-12-09, D-B2-07)**. 구현 PR 리뷰·병합 승인은 별도 | 서비스 책임 확장(web-bff 진입)과 묶임 |
+| 세션 기기 메타데이터(§6) | **확정(2026-12-09, D-B2-08)**: `osFamily`·`appVersion`만, `deviceName` 제외 | 개인정보 최소화 |
+| SECURITY.md·DECISIONS.md "데스크톱 공개 클라이언트" 절 | 결정 확정. 문서 반영 PR(R-0) 리뷰 필요 | 정책 문서 |
 | DPoP 도입 | 이번 범위 아님 | 2단계 |
 
 ## 10. 미확인
