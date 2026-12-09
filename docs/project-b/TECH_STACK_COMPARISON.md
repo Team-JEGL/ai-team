@@ -1,6 +1,6 @@
 # Project-B 데스크톱 기술 스택 비교 (4.5)
 
-- 상태: **검토 문서. 스택 미확정.** 권장안은 사용자 결정 전까지 후보일 뿐이다. 2026-12-08 사용자 결정(UD-1·2·3·4·6)을 9장에 반영했다. 2026-12-09 독립 리뷰(앱 명령 기본 권한, 스택·OS별 업데이트 검증 범위, 비공개 배포 조건)와 재리뷰(Electron Windows MSIX 서명 요건, M-2 합격 기준, G-5 대조군)를 3.8·3.9·6·8·9장에 반영했다.
+- 상태: **검토 문서. 스택 미확정.** 권장안은 사용자 결정 전까지 후보일 뿐이다. 2026-12-08 사용자 결정(UD-1·2·3·4·6)을 9장에 반영했다. 2026-12-09 독립 리뷰(앱 명령 기본 권한, 스택·OS별 업데이트 검증 범위, 비공개 배포 조건)와 재리뷰(Electron Windows MSIX 서명 요건, M-2 합격 기준, G-5 대조군, 로컬 피드 전송 조건)를 3.8·3.9·6·8·9장에 반영했다.
 - 작성: 2026-12-08 · AI Team Manager(Claude) · cezar task `7f17772d`
 - 범위: 사용자 지시 4.5 "기술 스택 검토". 4.3(데스크톱 고유 기능)과 4.4(게임 연동)를 요구사항으로 삼는다. 4.6(기존 아키텍처 영향)은 별도 문서에서 다루고, 여기서는 스택 선택에 영향을 주는 전제만 적는다.
 - 비교 대상: **Electron**, **Tauri 2**. 대안으로 Wails, Flutter Desktop, Avalonia를 짧게 다룬다.
@@ -181,7 +181,14 @@
 | Electron | macOS | **autoUpdater를 실행하지 않는다**(Squirrel.Mac 서명 필수) [E5]. 정적 피드·릴리스 메타데이터의 형식과 접근(버전 비교, URL, ZIP 존재)만 점검 | 내장 autoUpdater 실행과 적용 전체 흐름 |
 | Electron | Linux | **내장 업데이트 없음** [E5]. 패키지 관리자 경로 또는 electron-updater(커뮤니티, **미확인**)를 별도 비교 항목으로 둔다 | 해당 없음 |
 
-**M-2 합격 조건의 기준 피드**: M-2 합격 여부는 **로컬 정적 피드(로컬 HTTP 서버)에서의 기능 검증**으로 판정한다. 배포 저장소의 공개·비공개가 미결(UD-6·UD-8)이라 GitHub Releases 경로는 바뀔 수 있기 때문이다. **GitHub Releases 채널 검증**(Tauri `latest.json`, Electron 정적 메타데이터)은 M-2b로 따로 기록하고 합격 조건에 넣지 않는다. 저장소 공개 여부가 정해진 뒤 다시 판정한다.
+**M-2 합격 조건의 기준 피드**: M-2 합격 여부는 **로컬 정적 피드(루프백 서버)에서의 기능 검증**으로 판정한다. 배포 저장소의 공개·비공개가 미결(UD-6·UD-8)이라 GitHub Releases 경로는 바뀔 수 있기 때문이다. **GitHub Releases 채널 검증**(Tauri `latest.json`, Electron 정적 메타데이터)은 M-2b로 따로 기록하고 합격 조건에 넣지 않는다. 저장소 공개 여부가 정해진 뒤 다시 판정한다.
+
+**로컬 피드의 전송 조건**(OS 코드 서명과 별개의 조건이다)
+- **Tauri**: updater는 프로덕션 모드에서 TLS를 강제한다. `dangerousInsecureTransportProtocol`을 `true`로 두어야 HTTPS가 아닌 엔드포인트를 받는다 [T4]. 플러그인 코드상 릴리스 빌드에서 `https`가 아닌 엔드포인트는 `InsecureTransportProtocol` 오류가 되고, 디버그 빌드에서는 경고만 출력한다 [T20]. 공식 플러그인의 updater 통합 테스트도 `http://localhost` 엔드포인트에 이 설정을 켜서 쓴다 [T21]. 따라서 Tauri M-2는 다음 중 하나로만 수행한다.
+  - ① 테스트 기기가 신뢰하는 인증서로 **로컬 HTTPS** 피드를 띄운다. 배포 설정과 같은 조건으로 검증된다.
+  - ② 평문 HTTP 루프백(`http://127.0.0.1`·`localhost`) 피드를 쓰면 **PoC 전용 설정 파일**(예: 별도 `tauri.conf` 오버레이)에서만 `dangerousInsecureTransportProtocol: true`를 켠다. **이 설정은 배포 빌드 설정에 넣지 않는다.** PoC 결과에는 어느 방식을 썼는지 적는다.
+  - 릴리스 빌드에서 ①·② 어느 쪽도 갖추지 않고 HTTP 피드를 쓰면 업데이트 실패가 전송 설정 오류인지 실제 결함인지 구분할 수 없다. 이런 실행은 Windows·Linux 합격 판정과 macOS 실패 원인 기록에 쓰지 않는다.
+- **Electron**: 공식 문서상 macOS에서는 업데이트 과정의 모든 요청에 App Transport Security(ATS)가 적용되고, 끄려면 앱 plist에 `NSAllowsArbitraryLoads`를 넣어야 한다 [E5]. macOS autoUpdater 실행은 서명 후 범위라 무서명 PoC에서는 해당하지 않지만, 서명 후 검증도 HTTPS 피드로 하고 배포 빌드에 ATS 해제를 넣지 않는다. Windows Squirrel.Windows의 피드 전송 요건(HTTP 루프백 허용 여부)은 Electron 공식 문서에 적혀 있지 않다(**미확인**, PoC에서 결과 기록). 공식 도우미 `update-electron-app`은 정적 저장소 `baseUrl`과 업데이트 서버 `host`가 **HTTPS가 아니면 거부**한다 [E14][E12]. 따라서 Electron M-2도 로컬 HTTPS 피드를 기본으로 하고, HTTP 루프백은 `autoUpdater.setFeedURL`을 직접 부르는 PoC 전용 경로로만 쓴다. 이 경로도 배포 빌드에 남기지 않는다.
 - **OS 코드 서명(두 스택 공통, 유료)**
   - macOS: 배포용 서명·공증은 **Apple Developer Program 연 99달러**가 필요하다. 무료 계정은 공증이 안 돼 "확인되지 않은 앱"으로 표시된다. 서명에는 Apple 기기가 필요하다 [T11][E9].
   - Windows: 서명 없이도 실행은 되지만 브라우저 다운로드 시 SmartScreen 경고가 뜬다. **Windows 11 Smart App Control이 켜져 있으면 서명 없는 앱은 차단되고 사용자가 개별 허용할 수 없다.** 2024년부터 EV 인증서도 SmartScreen 평판을 즉시 얻지 못한다 [T10]. 인증서는 유료다(가격 **미확인**).
@@ -257,7 +264,7 @@ Tauri를 조건부로 두는 이유(Electron이 더 나은 점):
 | G-4 | 외부 프로세스 | 더미 실행 파일 실행·종료 감지, 런처 밖에서 실행된 프로세스 감지 |
 | G-5 | 알림 팝업 창 권한 격리 | **같은 빌드에서 세 가지가 모두 성립해야 한다.** ① 메인 창에서 민감한 명령(토큰 조회, 게임 실행, 창 생성)은 **성공**한다(성공 대조군). ② 같은 명령을 알림 팝업 창에서 부르면 **권한 오류로 거부**된다(조용히 빈 값을 돌려주는 것이 아니라 오류로 판별되어야 함). ③ 팝업 클릭으로 메인 창을 열고 해당 경로로 이동하는 **정상 동작은 성공**한다. **Tauri**: 앱 명령을 `AppManifest::commands`로 등록하고 [T19], 팝업 창 label에 걸리는 **모든 capability(와일드카드 포함)를 합친 권한**으로 판정한다 [T8]. 팝업에 허용된 명령은 "메인 창 열기·이동" 같은 최소 명령뿐이어야 한다. **Electron**: 메인 프로세스의 모든 민감한 `ipcMain` 핸들러가 `event.senderFrame`의 출처(origin)와 발신 창(`webContents` ID 또는 창 종류)을 허용 목록과 비교해 팝업이면 거부한다 [E1]. preload는 팝업용과 메인 창용을 분리해 팝업에는 최소 API만 노출한다 [E1]. 판정은 preload 노출 여부가 아니라 **메인 프로세스의 발신자 검증 결과**로 한다(팝업에서 IPC 채널을 직접 보내도 거부되어야 함) |
 | M-1 | 측정 | 창 없음 / 메인 창 / 팝업 표시 상태의 메모리·CPU를 세 OS에서 기록(3.2의 미확인 수치 대체) |
-| M-2 | 업데이트(로컬 피드, 합격 조건) | **로컬 정적 피드**로 3.9 표의 "OS 코드 서명 없이 검증할 범위"를 OS별로 판정한다. **Tauri**: Windows·Linux(AppImage)는 Tauri 키로 서명한 업데이트 **적용 성공**이 합격. macOS는 적용을 **시도하고 결과와 실패 원인을 기록**하면 합격(적용 성공 불요). **Electron**: Windows는 **Squirrel.Windows** 경로로 확인·다운로드·적용 성공이 합격(MSIX 제외). macOS는 autoUpdater를 실행하지 않고 **피드·메타데이터 점검**만 통과하면 합격. Linux는 내장 경로가 없음을 기록하고 대체 경로 결과를 적는다. "OS 코드 서명 후 검증할 범위"(Electron macOS autoUpdater, MSIX, Tauri macOS 공증 빌드)는 UD-3 결정 뒤 별도로 수행한다 |
+| M-2 | 업데이트(로컬 피드, 합격 조건) | **로컬 정적 피드**로, 3.9의 "로컬 피드의 전송 조건"(로컬 HTTPS 또는 PoC 전용 `dangerousInsecureTransportProtocol`; 배포 빌드에는 넣지 않음)을 갖춘 빌드에서 3.9 표의 "OS 코드 서명 없이 검증할 범위"를 OS별로 판정한다. **Tauri**: Windows·Linux(AppImage)는 Tauri 키로 서명한 업데이트 **적용 성공**이 합격. macOS는 적용을 **시도하고 결과와 실패 원인을 기록**하면 합격(적용 성공 불요). **Electron**: Windows는 **Squirrel.Windows** 경로로 확인·다운로드·적용 성공이 합격(MSIX 제외). macOS는 autoUpdater를 실행하지 않고 **피드·메타데이터 점검**만 통과하면 합격. Linux는 내장 경로가 없음을 기록하고 대체 경로 결과를 적는다. "OS 코드 서명 후 검증할 범위"(Electron macOS autoUpdater, MSIX, Tauri macOS 공증 빌드)는 UD-3 결정 뒤 별도로 수행한다 |
 | M-2b | 업데이트(GitHub Releases 채널, 기록만) | 같은 업데이트를 GitHub Releases에 올려 Tauri `latest.json`·Electron 정적 메타데이터로 받아 본다. 결과는 기록하되 M-2 합격 조건에 넣지 않는다. 배포 저장소 공개 여부(UD-6·UD-8) 결정 뒤 다시 판정한다 |
 
 **UD-1 결정(2026-12-08)에 따라 같은 항목을 Electron으로도 만들어 병행 비교한다.** 결과는 UD-2·UD-4 판단과 스택 확정의 근거로 쓴다.
@@ -278,14 +285,14 @@ Tauri를 조건부로 두는 이유(Electron이 더 나은 점):
 | UD-8 | GitHub Releases가 비공개일 때 업데이트 파일 접근 방식 | ① 업데이트 파일만 공개 위치(공개 릴리스 저장소, 정적 호스팅)에 둠 ② 자격증명을 서버 쪽에만 둔 업데이트 서버·프록시(Electron: Nuts 등 [E12], Tauri: 동적 서버 [T4]) ③ 사용자 로그인 토큰으로 인가하는 자체 엔드포인트 | 공개·비공개 결정 후 판단 | **미결.** 조건: **배포 앱에 GitHub 자격증명(PAT, 앱 키 등)을 넣지 않는다.** 설치본에서 추출될 수 있기 때문이다. Tauri updater의 요청 헤더 기능 [T4]도 사용자별 단기 토큰에만 쓴다 |
 
 결정에 따른 후속:
-- 8장 PoC는 같은 항목(G-1~G-5, M-1·M-2·M-2b)을 Tauri 2와 Electron 양쪽으로 만든다. **M-2 합격은 로컬 정적 피드 기준**으로 판정하고, GitHub Releases 채널(Tauri `latest.json` [T4], Electron 정적 저장소 메타데이터 [E12])은 M-2b로 기록만 한다.
+- 8장 PoC는 같은 항목(G-1~G-5, M-1·M-2·M-2b)을 Tauri 2와 Electron 양쪽으로 만든다. **M-2 합격은 로컬 정적 피드 기준**으로 판정한다. 로컬 피드는 신뢰된 로컬 HTTPS를 쓰거나, 평문 HTTP 루프백이면 PoC 전용 설정(Tauri `dangerousInsecureTransportProtocol` [T4][T20][T21], Electron은 `setFeedURL` 직접 호출 [E5][E14])으로만 허용하고 **배포 빌드 설정에는 넣지 않는다**. 이 전송 조건은 OS 코드 서명(UD-3)과 별개다. GitHub Releases 채널(Tauri `latest.json` [T4], Electron 정적 저장소 메타데이터 [E12])은 M-2b로 기록만 한다.
 - PoC 빌드는 OS 코드 서명 없이 내부 테스트한다. Windows Smart App Control·SmartScreen, macOS 미공증 경고는 예상된 동작으로 기록한다 [T10][T11]. **두 스택에 같은 무서명 업데이트 통과 기준을 적용하지 않는다.** Electron macOS 내장 업데이트는 서명이 필수이고, Windows MSIX는 패키지 서명이 필요하며(무서명 MSIX는 테스트용 예외 경로) [M1][M2], Linux는 내장 경로가 없으므로 [E5], Electron Windows 무서명 검증은 Squirrel.Windows로 하고 3.9 표에 따라 무서명 검증 범위와 서명 후 검증 범위를 나눠 기록한다. 서명 후 검증은 UD-3(서명 비용) 결정 뒤에 한다.
 - 배포 저장소를 비공개로 정하면 UD-8을 함께 결정한다. 어느 경우에도 배포 앱에 GitHub 자격증명을 넣지 않는다.
 - PoC 결과 보고 시 UD-2(Linux 지원 수준)와 UD-4(Rust 도입·담당자)를 다시 사용자에게 올린다. 스택 확정도 그 시점에 사용자가 한다.
 
 ## 10. 출처
 
-모든 링크는 2026-12-08에 원문을 받아 확인했다. 웹 검색 도구는 이번 세션에서 사용할 수 없어 공식 문서 URL을 직접 조회했다. 리뷰 반영(2026-12-09) 때 [T4][T8][E5][E12]를 다시 받아 앱 명령 기본값, 업데이트 서명 요건, OS별 지원 범위를 재확인했다. 재리뷰 반영(2026-12-09) 때 [T19][E1][E5][E13][M1][M2]를 받아 MSIX 서명 요건, `update.electronjs.org` 요건, `AppManifest::commands`, IPC 발신자 검증을 확인했다. [E12] 튜토리얼은 서명 조건을 "macOS only"로 적지만 서비스 README [E13]는 "macOS and MSIX"로 적는다. 더 엄격한 [E13]을 따른다.
+모든 링크는 2026-12-08에 원문을 받아 확인했다. 웹 검색 도구는 이번 세션에서 사용할 수 없어 공식 문서 URL을 직접 조회했다. 리뷰 반영(2026-12-09) 때 [T4][T8][E5][E12]를 다시 받아 앱 명령 기본값, 업데이트 서명 요건, OS별 지원 범위를 재확인했다. 재리뷰 반영(2026-12-09) 때 [T19][E1][E5][E13][M1][M2]를 받아 MSIX 서명 요건, `update.electronjs.org` 요건, `AppManifest::commands`, IPC 발신자 검증을 확인했다. 세 번째 재리뷰 반영(2026-12-09) 때 [T4]의 Tauri Configuration 절과 [T20][T21][E5][E14]를 확인해 로컬 피드 전송 조건을 적었다. [E12] 튜토리얼은 서명 조건을 "macOS only"로 적지만 서비스 README [E13]는 "macOS and MSIX"로 적는다. 더 엄격한 [E13]을 따른다.
 
 Tauri 2 (공식 문서)
 - [T1] Webview Versions — https://v2.tauri.app/reference/webview-versions/
@@ -307,6 +314,8 @@ Tauri 2 (공식 문서)
 - [T17] Security overview — https://v2.tauri.app/security/
 - [T18] Content Security Policy — https://v2.tauri.app/security/csp/
 - [T19] `tauri_build::AppManifest` (docs.rs, `commands`) — https://docs.rs/tauri-build/latest/tauri_build/struct.AppManifest.html
+- [T20] tauri-apps/plugins-workspace `plugins/updater/src/updater.rs`(v2 브랜치, 릴리스 빌드의 `InsecureTransportProtocol` 오류) — https://github.com/tauri-apps/plugins-workspace/blob/v2/plugins/updater/src/updater.rs
+- [T21] tauri-apps/plugins-workspace updater 테스트 설정(`dangerousInsecureTransportProtocol: true`, `http://localhost:3007`) — https://github.com/tauri-apps/plugins-workspace/blob/v2/plugins/updater/tests/app-updater/tauri.conf.json
 
 Electron (공식 문서)
 - [E1] Security checklist — https://www.electronjs.org/docs/latest/tutorial/security
@@ -322,6 +331,7 @@ Electron (공식 문서)
 - [E11] Notification — https://www.electronjs.org/docs/latest/api/notification
 - [E12] Updating Applications — https://www.electronjs.org/docs/latest/tutorial/updates
 - [E13] update.electronjs.org README(Requirements: macOS·MSIX 코드 서명) — https://github.com/electron/update.electronjs.org
+- [E14] electron/update-electron-app `src/index.ts`(`baseUrl`·`host`는 HTTPS URL만 허용) — https://github.com/electron/update-electron-app/blob/main/src/index.ts
 
 Microsoft (공식 문서)
 - [M1] MSIX app package signing overview — https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview
@@ -341,7 +351,7 @@ Microsoft (공식 문서)
 - 실제 Project-B 화면 기준 메모리·CPU, 창 없는 상주 상태의 유휴 비용(두 스택 모두).
 - Tauri 데스크톱 OS 알림의 클릭 처리, Tauri의 Wayland 창 위치·포커스 동작, "포커스 뺏지 않는 표시"의 OS별 동작.
 - Electron `setLoginItemSettings`의 Linux 지원, `requestSingleInstanceLock` 원문, electron-builder/electron-updater 원문.
-- OS 코드 서명 없는 macOS 빌드에서 Tauri updater 적용 후 Gatekeeper 동작, 무서명 Windows 빌드에서 Electron Squirrel.Windows·MSIX 업데이트의 실제 동작.
+- OS 코드 서명 없는 macOS 빌드에서 Tauri updater 적용 후 Gatekeeper 동작, 무서명 Windows 빌드에서 Electron Squirrel.Windows·MSIX 업데이트의 실제 동작, Electron Squirrel.Windows 피드의 HTTP 루프백 허용 여부.
 - Tauri 3.x 일정과 2.x 지원 기간, OS 키체인용 Rust 크레이트 성숙도.
 - Windows 코드 서명 인증서·서명 서비스 가격.
 - Wails 공식 문서 세부(자동 조회 HTTP 403), Flutter·Avalonia의 트레이·알림 지원 수준.
