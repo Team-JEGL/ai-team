@@ -19,11 +19,54 @@ function useRoute() {
 }
 const go = (to) => (window.location.hash = to);
 
+// G-5 대조 실험: 메인 창(성공해야 함)과 팝업(권한 오류로 거부돼야 함)에서 같은 민감 명령을 부른다.
+const G5_PROBES = [
+  { cmd: 'token_read', args: {}, label: '토큰 조회' },
+  { cmd: 'launch_dummy', args: { seconds: 1, exitCode: 0 }, label: '게임(더미) 실행' },
+  { cmd: 'notify_local', args: { title: 'G-5 창 생성 대조' }, label: '창 생성' },
+];
+async function runProbes(call) {
+  const out = [];
+  for (const p of G5_PROBES) {
+    try {
+      const v = await call(p.cmd, p.args);
+      out.push({ cmd: p.cmd, label: p.label, ok: true, value: v === undefined ? null : v });
+    } catch (e) {
+      out.push({ cmd: p.cmd, label: p.label, ok: false, error: String(e?.message || e) });
+    }
+  }
+  return out;
+}
+
+function G5({ onDone }) {
+  const [results, setResults] = useState(null);
+  useEffect(() => {
+    runProbes((c, a) => bridge.invoke(c, a)).then((r) => {
+      setResults(r);
+      bridge.invoke('g5_report', { results: r }).then(onDone);
+    });
+  }, [onDone]);
+  return (
+    <section>
+      <h2>G-5 메인 창 대조</h2>
+      <pre>{results ? JSON.stringify(results, null, 2) : '실행 중…'}</pre>
+      <p>이어서 G-5 팝업이 같은 명령을 부르고, 거부 결과를 보고한 뒤 이 창의 /notifications/g5-popup으로 이동합니다.</p>
+    </section>
+  );
+}
+
 function Popup({ query }) {
   const n = JSON.parse(query.get('d') || '{}');
+  const g5 = query.get('g5') === '1';
   const [sound, setSound] = useState('…');
   useEffect(() => {
-    bridge.invoke('ui_ready', { window: 'popup' });
+    bridge.invoke('ui_ready', { window: 'popup', id: n.id });
+    if (g5) {
+      // 침해된 팝업 렌더러를 흉내 내 민감 명령을 직접 보낸다. 모두 권한 오류여야 한다. 그 뒤 정상 동작(클릭 → 이동)을 한다.
+      runProbes((c, a) => bridge.rawInvoke(c, a))
+        .then((r) => bridge.invoke('g5_report', { results: r }))
+        .finally(() => setTimeout(() => bridge.invoke('popup_click', { route: n.route || '/notifications/g5-popup' }), 500));
+    }
     playChime().then((r) => {
       setSound(r);
       bridge.invoke('log_ui', { message: `팝업 소리: ${r}` }).catch(() => {});
@@ -62,7 +105,14 @@ function Home({ info, state }) {
         </tbody>
       </table>
       <p>메인 창을 닫아도 트레이에 남아 SSE 알림을 받습니다(G-1). 알림 팝업을 클릭하면 이 창이 다시 열리고 알림 상세로 이동합니다(G-2).</p>
-      <button onClick={() => bridge.invoke('notify_local')}>로컬 테스트 알림</button>
+      <button onClick={() => bridge.invoke('notify_local')}>로컬 테스트 알림</button>{' '}
+      <button onClick={() => go('/g5')}>G-5 권한 대조 실행</button>
+      <h3>업데이트 (M-2)</h3>
+      <p>
+        앱 버전 {info?.appVersion} · 닫기 동작 {info?.closeMode} · 업데이트 설정 <code>{JSON.stringify(info?.updater)}</code>
+      </p>
+      <button onClick={() => bridge.invoke('check_update').then((r) => alert(JSON.stringify(r)), (e) => alert(String(e)))}>업데이트 확인</button>{' '}
+      <button onClick={() => bridge.invoke('install_update').catch((e) => alert(String(e)))}>업데이트 설치</button>
     </section>
   );
 }
@@ -155,6 +205,12 @@ export default function App() {
     });
   }, [isPopup, refresh]);
 
+  // 알림 클릭 → 해당 화면 이동을 측정 스크립트가 확인할 수 있게 메인 창의 경로를 보고한다.
+  useEffect(() => {
+    if (!isPopup) bridge.invoke('report_route', { route: path }).catch(() => {});
+  }, [isPopup, path]);
+  const g5Done = useCallback(() => refresh(), [refresh]);
+
   if (isPopup) return <Popup query={query} />;
 
   const notifMatch = path.match(/^\/notifications(?:\/(.+))?$/);
@@ -162,6 +218,7 @@ export default function App() {
   if (notifMatch) page = <Notifications state={state} id={notifMatch[1] && decodeURIComponent(notifMatch[1])} />;
   else if (path === '/login') page = <Login state={state} refresh={refresh} />;
   else if (path === '/processes') page = <Processes state={state} refresh={refresh} />;
+  else if (path === '/g5') page = <G5 onDone={g5Done} />;
   else page = <Home info={info} state={state} />;
 
   return (

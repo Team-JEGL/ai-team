@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "메인 창: 모든 앱 명령(토큰·게임 실행·창 생성 등)과 이벤트 수신.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-get-info", "allow-get-state", "allow-ui-ready", "allow-login", "allow-refresh-token", "allow-logout", "allow-token-read",
+    "allow-launch-dummy", "allow-set-watch", "allow-notify-local", "allow-log-ui", "allow-report-route", "allow-check-update",
+    "allow-install-update", "allow-g5-report"
+  ]
+}

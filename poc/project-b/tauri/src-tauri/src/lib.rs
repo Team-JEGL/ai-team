@@ -1,5 +1,6 @@
 //! Project-B Tauri 2 PoC 셸.
-//! G-1 트레이 상주 + 창 닫힘 상태 SSE 수신, G-2 자체 알림 팝업, G-3 시스템 브라우저 로그인, G-4 외부 프로세스.
+//! G-1 트레이 상주 + 창 닫힘 상태 SSE 수신, G-2 자체 알림 팝업, G-3 시스템 브라우저 로그인, G-4 외부 프로세스,
+//! G-5 창별 권한(capabilities/*.json + build.rs AppManifest::commands), M-2 업데이트(update 빌드 오버레이에서만 활성).
 //! 명령 이름·이벤트 모양은 Electron 셸(electron/src/main.mjs)과 같다. UI는 ui/ 공유.
 use poc_core::{oidc, procs, sse};
 use serde_json::{json, Value};
@@ -62,8 +63,35 @@ fn now_iso() -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{millis:03}Z", sod / 3600, sod % 3600 / 60, sod % 60)
 }
 
+/// 이벤트는 메인 창에만 보낸다(팝업 창에는 로그·상태를 흘리지 않는다, G-5).
 fn emit(app: &AppHandle, payload: Value) {
-    let _ = app.emit("poc-event", payload);
+    let _ = app.emit_to("main", "poc-event", payload);
+}
+
+/// 모의 서버로 측정용 보고를 보낸다. reqwest::blocking은 async 런타임 안에서 쓸 수 없으므로 별도 스레드에서 보낸다.
+fn mock_send(path: String, body: Option<Value>) {
+    let url = format!("{}{path}", mock_url());
+    let _ = std::thread::spawn(move || {
+        let c = reqwest::blocking::Client::new();
+        let r = match body {
+            Some(b) => c.post(url).header("content-type", "application/json").body(b.to_string()).send(),
+            None => c.get(url).send(),
+        };
+        if let Err(e) = r {
+            eprintln!("[warn] mock report failed: {e}");
+        }
+    })
+    .join();
+}
+fn enc(s: &str) -> String {
+    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+fn app_version(app: &AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+/// 메인 창 닫기 버튼 동작: hide(기본, 렌더러·웹뷰 유지) 또는 destroy(창 파괴). M-1·G-1에서 두 상태를 나눠 잰다.
+fn close_mode() -> String {
+    std::env::var("POC_CLOSE_MODE").unwrap_or_else(|_| "hide".into())
 }
 
 fn log(app: &AppHandle, message: impl Into<String>) {
@@ -117,17 +145,32 @@ fn open_main(app: &AppHandle, route: &str) {
     }
     if let Some(w) = app.get_webview_window("main") {
         let app2 = app.clone();
-        w.on_window_event(move |e| {
-            if let tauri::WindowEvent::Destroyed = e {
-                log(&app2, "메인 창 닫힘(앱은 트레이에 상주)");
+        let w2 = w.clone();
+        w.on_window_event(move |e| match e {
+            tauri::WindowEvent::CloseRequested { api, .. } if close_mode() == "hide" => {
+                api.prevent_close();
+                let _ = w2.hide();
+                log(&app2, "메인 창 숨김(닫기 버튼, 렌더러·웹뷰 유지)");
             }
+            tauri::WindowEvent::Destroyed => log(&app2, "메인 창 파괴(앱은 트레이에 상주)"),
+            _ => {}
         });
     }
 }
 
-fn close_main(app: &AppHandle) {
+/// 숨김 상태: 창과 웹뷰를 그대로 두고 보이지 않게만 한다.
+fn hide_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.destroy(); // 창을 파괴해 '창 없음' 상태를 만든다
+        let _ = w.hide();
+        log(app, "메인 창 숨김(렌더러·웹뷰 유지)");
+    }
+}
+
+/// 파괴 상태: 메인 창과 팝업을 모두 파괴해 웹뷰 프로세스가 남지 않게 한다.
+fn destroy_all_windows(app: &AppHandle) {
+    close_popup(app);
+    for (_, w) in app.webview_windows() {
+        let _ = w.destroy();
     }
 }
 
@@ -152,8 +195,8 @@ fn show_popup(app: &AppHandle, n: Value) {
     close_popup(app);
     let (w, h, margin) = (360.0, 120.0, 16.0);
     let data = json!({ "id": n["id"], "title": n["title"], "body": n["body"], "route": n["route"] }).to_string();
-    let enc: String = url::form_urlencoded::byte_serialize(data.as_bytes()).collect();
-    let mut b = WebviewWindowBuilder::new(app, &label, app_url(&format!("/popup?d={enc}")))
+    let g5 = if n["g5"].as_bool() == Some(true) { "&g5=1" } else { "" };
+    let mut b = WebviewWindowBuilder::new(app, &label, app_url(&format!("/popup?d={}{g5}", enc(&data))))
         .title("Project-B 알림")
         .inner_size(w, h)
         .decorations(false)
@@ -195,9 +238,19 @@ fn show_popup(app: &AppHandle, n: Value) {
 fn handle_control(app: &AppHandle, action: &str) {
     log(app, format!("제어 이벤트: {action}"));
     match action {
-        "hide-main" => close_main(app),
+        "hide-main" => hide_main(app),
+        "destroy-main" => destroy_all_windows(app),
         "show-main" => open_main(app, "/"),
         "close-popup" => close_popup(app),
+        // G-5 대조 실험: 메인 창의 /g5 화면이 민감 명령을 부르고, 결과 보고 뒤 셸이 g5 팝업을 띄운다.
+        "g5-selftest" => open_main(app, "/g5"),
+        "check-update" | "install-update" => {
+            let a = app.clone();
+            let install = action == "install-update";
+            tauri::async_runtime::spawn(async move {
+                let _ = do_update(a, install).await;
+            });
+        }
         "quit" => app.exit(0),
         _ => {}
     }
@@ -247,7 +300,7 @@ fn arg<'a>(args: &'a Option<Value>, key: &str) -> Option<&'a Value> {
 }
 
 #[tauri::command]
-fn get_info() -> Value {
+fn get_info(app: AppHandle) -> Value {
     let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_else(|_| {
         if std::env::var("WAYLAND_DISPLAY").is_ok() {
             "wayland".into()
@@ -259,6 +312,9 @@ fn get_info() -> Value {
     });
     json!({
         "stack": "tauri",
+        "appVersion": app.package_info().version.to_string(),
+        "closeMode": close_mode(),
+        "updater": updater_desc(&app),
         "version": format!("Tauri {} / WebView {}", tauri::VERSION, tauri::webview_version().unwrap_or_else(|e| format!("? ({e})"))),
         "platform": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
         "session": session,
@@ -279,16 +335,23 @@ fn get_state(app: AppHandle) -> Value {
 
 #[tauri::command]
 async fn ui_ready(app: AppHandle, args: Option<Value>) -> CmdResult {
-    if arg(&args, "window").and_then(Value::as_str) == Some("main") {
-        let first = {
-            let s = app.state::<Shared>();
-            let mut i = s.inner.lock().unwrap();
-            !std::mem::replace(&mut i.ready_reported, true)
-        };
-        if first {
-            let url = format!("{}/poc/ready?stack=tauri", mock_url());
-            let _ = tauri::async_runtime::spawn_blocking(move || reqwest::blocking::get(url)).await;
+    match arg(&args, "window").and_then(Value::as_str) {
+        Some("main") => {
+            let first = {
+                let s = app.state::<Shared>();
+                let mut i = s.inner.lock().unwrap();
+                !std::mem::replace(&mut i.ready_reported, true)
+            };
+            if first {
+                mock_send(format!("/poc/ready?stack=tauri&window=main&version={}", enc(&app_version(&app))), None);
+            }
         }
+        Some("popup") => {
+            // G-1 자동 확인: 팝업이 실제로 그려졌음을 모의 서버에 알린다.
+            let id = arg(&args, "id").and_then(Value::as_str).unwrap_or("").to_string();
+            mock_send(format!("/poc/ready?stack=tauri&window=popup&id={}", enc(&id)), None);
+        }
+        _ => {}
     }
     Ok(json!(true))
 }
@@ -327,6 +390,112 @@ fn logout(app: AppHandle) -> CmdResult {
     let _ = keyring_entry()?.delete_credential();
     log(&app, "저장된 refresh token 삭제");
     Ok(json!(true))
+}
+
+/// 토큰 조회(G-5 민감 명령). 토큰 값은 돌려주지 않고 존재 여부와 저장소 이름만 준다.
+#[tauri::command]
+fn token_read() -> CmdResult {
+    Ok(json!({ "present": load_refresh_token().is_some(), "storage": storage_name() }))
+}
+
+/// G-5 결과 보고. 메인 창 결과를 받으면 g5 팝업을 띄워 같은 명령을 팝업에서 부르게 한다.
+#[tauri::command]
+async fn g5_report(app: AppHandle, webview: tauri::WebviewWindow, args: Option<Value>) -> CmdResult {
+    let results = arg(&args, "results").cloned().unwrap_or(Value::Null);
+    let label = webview.label().to_string();
+    // 보고한 창은 인자가 아니라 실제 발신 창 label로 정한다.
+    let window = if label == "main" { "main" } else if label.starts_with("popup-") { "popup" } else { "unknown" };
+    log(&app, format!("G-5 결과({window}): {results}"));
+    mock_send("/poc/g5".into(), Some(json!({ "stack": "tauri", "window": window, "label": label, "results": results })));
+    if window == "main" {
+        let a = app.clone();
+        app.run_on_main_thread(move || {
+            show_popup(&a, json!({ "id": "g5-popup", "title": "G-5 권한 대조", "body": "팝업에서 민감 명령 호출 시험", "route": "/notifications/g5-popup", "ttlMs": 30000, "g5": true }))
+        })
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(json!(true))
+}
+
+/// 메인 창 경로 보고(알림 클릭 → 해당 화면 이동 확인용).
+#[tauri::command]
+fn report_route(args: Option<Value>) -> CmdResult {
+    let route = arg(&args, "route").and_then(Value::as_str).unwrap_or("").to_string();
+    mock_send(format!("/poc/route?stack=tauri&route={}", enc(&route)), None);
+    Ok(json!(true))
+}
+
+fn updater_desc(app: &AppHandle) -> Value {
+    match app.config().plugins.0.get("updater") {
+        None => json!({ "configured": false }),
+        Some(c) => json!({
+            "configured": true,
+            "endpoints": c.get("endpoints"),
+            "dangerousInsecureTransportProtocol": c.get("dangerousInsecureTransportProtocol").and_then(Value::as_bool).unwrap_or(false),
+        }),
+    }
+}
+
+/// M-2: 업데이트 확인(install=false) 또는 다운로드·적용·재시작(install=true). 결과는 모의 서버에 보고한다.
+async fn do_update(app: AppHandle, install: bool) -> CmdResult {
+    use tauri_plugin_updater::UpdaterExt;
+    let desc = updater_desc(&app);
+    let current = app_version(&app);
+    let report = |phase: &str, detail: Value| {
+        mock_send("/poc/update".into(), Some(json!({ "stack": "tauri", "phase": phase, "currentVersion": current, "updater": desc, "detail": detail, "os": std::env::consts::OS })));
+    };
+    if desc["configured"] != json!(true) {
+        let e = "updater 미구성: update-build 오버레이 없이 빌드된 실행 파일".to_string();
+        report("error", json!({ "error": e }));
+        return Err(e);
+    }
+    let r: Result<Option<tauri_plugin_updater::Update>, String> = async { app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string()) }.await;
+    let update = match r {
+        Err(e) => {
+            log(&app, format!("업데이트 확인 실패: {e}"));
+            report("error", json!({ "step": "check", "error": e }));
+            return Err(e);
+        }
+        Ok(None) => {
+            log(&app, "업데이트 없음");
+            report("checked", json!({ "available": false }));
+            return Ok(json!({ "available": false, "currentVersion": current }));
+        }
+        Ok(Some(u)) => u,
+    };
+    let version = update.version.clone();
+    log(&app, format!("업데이트 있음: {current} → {version}"));
+    report("checked", json!({ "available": true, "version": version }));
+    if !install {
+        return Ok(json!({ "available": true, "version": version, "currentVersion": current }));
+    }
+    let mut total = 0usize;
+    let r = update
+        .download_and_install(|n, _| total += n, || report("downloaded", json!({ "version": version })))
+        .await;
+    match r {
+        Err(e) => {
+            let e = e.to_string();
+            log(&app, format!("업데이트 적용 실패: {e}"));
+            report("error", json!({ "step": "install", "error": e, "bytes": total }));
+            Err(e)
+        }
+        Ok(()) => {
+            log(&app, format!("업데이트 적용 완료({total} B), 재시작"));
+            report("installed", json!({ "version": version, "bytes": total }));
+            app.restart();
+        }
+    }
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> CmdResult {
+    do_update(app, false).await
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> CmdResult {
+    do_update(app, true).await
 }
 
 #[tauri::command]
@@ -409,10 +578,11 @@ async fn popup_close(app: AppHandle) -> CmdResult {
 }
 
 #[tauri::command]
-async fn notify_local(app: AppHandle) -> CmdResult {
+async fn notify_local(app: AppHandle, args: Option<Value>) -> CmdResult {
     let a = app.clone();
     let id = format!("local-{}", SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis());
-    app.run_on_main_thread(move || show_popup(&a, json!({ "id": id, "title": "로컬 테스트 알림", "body": "서버 없이 만든 알림", "route": "/notifications", "ttlMs": 8000 })))
+    let title = arg(&args, "title").and_then(Value::as_str).unwrap_or("로컬 테스트 알림").to_string();
+    app.run_on_main_thread(move || show_popup(&a, json!({ "id": id, "title": title, "body": "서버 없이 만든 알림", "route": "/notifications", "ttlMs": 8000 })))
         .map_err(|e| e.to_string())?;
     Ok(json!(true))
 }
@@ -453,11 +623,25 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
+    #[allow(deprecated)] // updater 플러그인이 쓰는 ring 공급자와 맞춘다(PoC)
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let context = tauri::generate_context!();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // updater는 update 빌드 오버레이(plugins.updater 설정)가 있을 때만 켠다. 기본 빌드에는 업데이트 설정이 없다.
+    if context.config().plugins.0.contains_key("updater") {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .manage(Shared::default())
+        // 진단용: 창마다 페이지 로드 완료를 로그로 남긴다(웹뷰가 UI를 못 그릴 때 원인 구분).
+        .on_page_load(|webview, payload| {
+            if let tauri::webview::PageLoadEvent::Finished = payload.event() {
+                println!("[info] page loaded: {} {}", webview.label(), payload.url());
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            get_info, get_state, ui_ready, login, refresh_token, logout, launch_dummy, set_watch, popup_click, popup_close, notify_local, log_ui
+            get_info, get_state, ui_ready, login, refresh_token, logout, token_read, launch_dummy, set_watch, popup_click, popup_close,
+            notify_local, log_ui, g5_report, report_route, check_update, install_update
         ])
         .setup(|app| {
             build_tray(app)?;
@@ -470,7 +654,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     app.run(|app, event| {

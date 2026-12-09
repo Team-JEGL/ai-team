@@ -1,10 +1,20 @@
 // Project-B PoC 모의 서버 (외부 의존성 없음, Node 20+).
 // - 모의 OIDC 인가 서버: Authorization Code + PKCE(S256), 공개 클라이언트, 루프백 리디렉트(RFC 8252)
 // - SSE 이벤트 서버: 알림(notification)과 측정 자동화용 제어(control) 이벤트
-// - 측정 보조 엔드포인트: 기동 시간 측정(/poc/mark, /poc/ready, /poc/status)
+// - 측정 보조 엔드포인트: 기동 시간(/poc/mark, /poc/ready), 팝업 표시(G-1), 화면 이동(/poc/route),
+//   G-5 대조 결과(/poc/g5), 업데이트 결과(/poc/update), 모아 보기(/poc/status), 초기화(/poc/reset)
+// - M-2 정적 업데이트 피드: /updates/* → POC_FEED_DIR(기본 ../results/feed)
+//   POC_TLS_CERT·POC_TLS_KEY가 있으면 같은 처리기를 HTTPS(POC_TLS_PORT, 기본 8443)로도 연다(로컬 HTTPS 피드).
 // 운영 서비스·계정·비밀값을 쓰지 않는다. 모든 토큰은 메모리에만 있는 무작위 값이다.
 import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_FEED_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'results', 'feed');
+const MIME = { '.json': 'application/json', '.zip': 'application/zip', '.gz': 'application/gzip', '.sig': 'text/plain', '.nupkg': 'application/octet-stream' };
 
 export const CLIENT_ID = 'project-b-poc-desktop';
 
@@ -35,13 +45,15 @@ async function readBody(req) {
   return Object.fromEntries(new URLSearchParams(raw));
 }
 
-export function createMockServer({ log = () => {} } = {}) {
+export function createMockServer({ log = () => {}, feedDir = process.env.POC_FEED_DIR || DEFAULT_FEED_DIR } = {}) {
   const pendingAuth = new Map(); // request id -> authorize params
   const codes = new Map(); // code -> { challenge, redirectUri, clientId, sub, exp }
   const refreshTokens = new Map(); // refresh token -> { sub, clientId }
   const sseClients = new Set();
   const marks = {}; // name -> epoch ms (server clock)
   const ready = {}; // stack -> epoch ms
+  // 측정 보고(스택별). 실행마다 /poc/reset 또는 /poc/mark?name=launch로 비운다.
+  const reports = { popups: [], routes: [], g5: [], updates: [], versions: [] };
   const signingKey = crypto.randomBytes(32); // 프로세스 수명 동안만 존재하는 임시 키
   let eventSeq = 0;
 
@@ -52,7 +64,7 @@ export function createMockServer({ log = () => {} } = {}) {
     const sig = b64url(crypto.createHmac('sha256', signingKey).update(`${header}.${payload}`).digest());
     const refresh = rand();
     refreshTokens.set(refresh, { sub, clientId });
-    return { access_token: rand(), token_type: 'Bearer', expires_in: 300, refresh_token: refresh, id_token: `${header}.${payload}.${sig}`, scope: 'openid offline_access' };
+    return { access_token: rand(), token_type: 'Bearer', expires_in: 300, refresh_token: refresh, id_token: `${header}.${payload}.${sig}`, scope: 'openid' };
   }
 
   let baseUrl = '';
@@ -89,7 +101,7 @@ export function createMockServer({ log = () => {} } = {}) {
           grant_types_supported: ['authorization_code', 'refresh_token'],
           code_challenge_methods_supported: ['S256'],
           token_endpoint_auth_methods_supported: ['none'],
-          scopes_supported: ['openid', 'offline_access'],
+          scopes_supported: ['openid'],
         });
       }
       if (p === '/authorize' && req.method === 'GET') {
@@ -185,13 +197,44 @@ export function createMockServer({ log = () => {} } = {}) {
       }
       if (p === '/poc/ready') {
         const stack = url.searchParams.get('stack') || 'unknown';
+        const win = url.searchParams.get('window') || 'main';
+        if (win === 'popup') {
+          reports.popups.push({ stack, id: url.searchParams.get('id') || '', at: Date.now() });
+          return json(res, 200, { stack, window: win });
+        }
         if (!ready[stack]) ready[stack] = Date.now();
+        const version = url.searchParams.get('version');
+        if (version) reports.versions.push({ stack, version, at: Date.now() });
         return json(res, 200, { stack, at: ready[stack] });
+      }
+      if (p === '/poc/route') {
+        reports.routes.push({ stack: url.searchParams.get('stack') || 'unknown', route: url.searchParams.get('route') || '', at: Date.now() });
+        return json(res, 200, { ok: true });
+      }
+      if ((p === '/poc/g5' || p === '/poc/update') && req.method === 'POST') {
+        const body = await readBody(req);
+        (p === '/poc/g5' ? reports.g5 : reports.updates).push({ ...body, at: Date.now() });
+        return json(res, 200, { ok: true });
+      }
+      if (p === '/poc/reset') {
+        for (const k of Object.keys(reports)) reports[k].length = 0;
+        return json(res, 200, { ok: true });
       }
       if (p === '/poc/status') {
         const startup = {};
         for (const [k, v] of Object.entries(ready)) if (marks.launch) startup[k] = v - marks.launch;
-        return json(res, 200, { marks, ready, startupMs: startup, sseClients: sseClients.size });
+        return json(res, 200, { marks, ready, startupMs: startup, sseClients: sseClients.size, ...reports });
+      }
+      if (p.startsWith('/updates/') && (req.method === 'GET' || req.method === 'HEAD')) {
+        // 정적 피드. 경로 이탈을 막는다.
+        const rel = decodeURIComponent(p.slice('/updates/'.length));
+        const file = path.resolve(feedDir, rel);
+        if (!file.startsWith(path.resolve(feedDir) + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return json(res, 404, { error: 'not_found' });
+        const st = fs.statSync(file);
+        log(`[feed] ${req.method} ${rel} (${req.socket.encrypted ? 'https' : 'http'})`);
+        res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-store' });
+        if (req.method === 'HEAD') return res.end();
+        return fs.createReadStream(file).pipe(res);
       }
       if (p === '/healthz') return json(res, 200, { ok: true });
       json(res, 404, { error: 'not_found' });
@@ -201,9 +244,15 @@ export function createMockServer({ log = () => {} } = {}) {
     }
   });
 
+  let tlsServer = null;
   return {
     server,
     broadcast,
+    /** 같은 처리기를 HTTPS로도 연다(로컬 HTTPS 업데이트 피드). */
+    listenTls({ cert, key, port = 8443, host = '127.0.0.1' }) {
+      tlsServer = https.createServer({ cert, key }, (req, res) => server.emit('request', req, res));
+      return new Promise((resolve) => tlsServer.listen(port, host, () => resolve(`https://${host}:${tlsServer.address().port}`)));
+    },
     listen(port = 8787, host = '127.0.0.1') {
       return new Promise((resolve) => {
         server.listen(port, host, () => {
@@ -214,6 +263,7 @@ export function createMockServer({ log = () => {} } = {}) {
     },
     close() {
       for (const res of sseClients) res.end();
+      tlsServer?.close();
       return new Promise((r) => server.close(r));
     },
   };
@@ -223,4 +273,10 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   const port = Number(process.env.POC_MOCK_PORT || 8787);
   const s = createMockServer({ log: (m) => console.log(new Date().toISOString(), m) });
   s.listen(port).then((u) => console.log(`mock server listening on ${u}`));
+  const { POC_TLS_CERT: certFile, POC_TLS_KEY: keyFile } = process.env;
+  if (certFile && keyFile) {
+    s.listenTls({ cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile), port: Number(process.env.POC_TLS_PORT || 8443) }).then((u) =>
+      console.log(`mock server (update feed) listening on ${u}`),
+    );
+  }
 }
