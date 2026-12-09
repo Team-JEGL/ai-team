@@ -1,6 +1,6 @@
 # web-bff 데스크톱 Bearer 진입 경로 OpenAPI 3.1 변경 초안 (Project-B B2, 2026-12-09).
 # 이 파일은 설계 초안이다. contracts/common-platform 의 공식 패키지가 아니며 검증 스크립트 대상도 아니다.
-# 요청·응답 스키마는 웹 계약 초안(v0.1.0-draft web-bff)을 그대로 참조한다 — 웹·데스크톱 동등 원칙.
+# 웹 스키마를 공유한다. desktopGetMe의 축소 응답은 D-B2-09에 따른 예외다.
 # 웹 문서(info.x-browser-facing: true)에는 Bearer 스킴을 넣을 수 없다(validate-contracts.mjs 5-3). 그래서 별도 문서로 둔다.
 openapi: 3.1.0
 info:
@@ -10,9 +10,9 @@ info:
     데스크톱 앱의 네이티브 계층이 호출하는 web-bff 경로 묶음(초안). 근거: Project-B 사용자 결정 2026-12-09(데스크톱 API 진입은 web-bff Bearer 경로),
     docs/project-b/contracts/WEB_BFF_BEARER_ENTRY.md.
     - 인증 수단은 `Authorization: Bearer <JWT>`뿐이다. 세션 쿠키·CSRF 토큰은 쓰지도 발급하지도 않는다(Set-Cookie 없음).
-    - 요청에 `Origin` 헤더가 있으면 403 `BFF_ORIGIN_NOT_ALLOWED`. 웹뷰·브라우저에서 직접 호출하지 않는다.
-    - BFF는 받은 Access Token을 그대로 하위 서비스에 전달한다. 토큰 갱신은 데스크톱이 한다(BFF는 Refresh Token을 받지 않는다).
-    - 각 operation의 응답 본문은 같은 이름의 웹 operation(`x-web-twin`)과 같다.
+    - 데스크톱 Bearer 경로는 `Origin` 헤더를 검사하지 않는다(D-B2-10). 신원과 권한은 토큰 검증으로만 판단한다.
+    - BFF는 받은 Access Token을 그대로 하위 서비스에 전달한다. D-B2-09에 따라 /me의 account·rewards 조회에는 web-bff 서비스 토큰을 쓴다. 사용자 토큰 갱신은 데스크톱이 한다(BFF는 Refresh Token을 받지 않는다).
+    - 응답 본문은 대응 웹 operation(`x-web-twin`)과 같다. /me는 D-B2-09에 따라 축소 스키마 DesktopMeView를 반환한다(`x-web-twin-exception`).
   x-client-facing: desktop
   x-web-twin-document: ../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
@@ -35,8 +35,16 @@ paths:
         - 사용자는 검증된 토큰의 `sub`로만 정한다. 이 operation은 파라미터를 받지 않는다. 쿼리 파라미터가 있으면 400 VALIDATION_FAILED.
         - account·rewards는 web-bff 서비스 토큰으로 하위 서비스 간 조회(userId = sub)를 해서 필요한 필드만 돌려준다.
         - profile·unreadNotificationCount는 받은 데스크톱 토큰을 하위 서비스에 그대로 전달해 가져온다.
-        - 부분 실패: profile·rewards·notifications가 실패하면 해당 필드는 생략하지 않고 null로 두고, 이름을 degraded에 넣는다. 하위 오류 내용은 본문에 싣지 않는다.
-          account가 실패하거나 응답 accountId가 sub와 다르면 전체 503 DEPENDENCY_UNAVAILABLE.
+
+        실패 처리 우선순위.
+
+        1. 진입 검증을 먼저 한다. 사용자 토큰이 없거나 유효하지 않으면 401 `BFF_TOKEN_INVALID`, 진입 scope가 부족하면 403 `BFF_FORBIDDEN`이다. 진입 검증에 실패하면 하위 호출을 하지 않는다.
+        2. 진입 검증을 통과한 요청에 쿼리 파라미터가 있으면 400 `VALIDATION_FAILED`다. 하위 호출을 하지 않는다.
+        3. 서비스 토큰 발급 실패 또는 하위 서비스의 서비스 토큰 거부(401 포함)는 해당 구성 요소의 실패로 처리한다. account용 토큰 실패는 account 실패, rewards용 토큰 실패는 rewards 실패다. 둘에 필요한 서비스 토큰을 모두 확보하지 못했다면 각각 실패로 처리한다.
+        4. account가 실패하면 다른 구성 요소의 결과보다 우선하여 전체 503 `DEPENDENCY_UNAVAILABLE`을 반환한다. 조회 오류(401 포함), 시간 초과, 응답 `accountId`와 `sub`의 불일치도 account 실패다.
+        5. account가 성공하면 전체 200을 반환한다. `profile`·`rewards`·`notifications`의 오류(401 포함), 시간 초과, 해당하는 응답 사용자 ID와 `sub`의 불일치는 구성 요소 실패로 처리한다. 해당 필드를 생략하지 않고 `null`로 두고, `degraded`에 이름을 중복 없이 넣는다. 모두 성공하면 `degraded: []`다. 하위 오류 코드·메시지는 본문에 싣지 않는다.
+
+        하위 401은 전달한 데스크톱 사용자 토큰을 거부한 경우에도 `/me`의 사용자 401로 반환하지 않는다. `/me`의 401은 1단계에서만 반환한다.
       x-web-twin: bffGetMe
       x-web-twin-exception: 응답이 축소 스키마 DesktopMeView다. 웹 MeView는 바꾸지 않는다(D-B2-09)
       x-required-scopes: [bff.desktop:access]
@@ -81,10 +89,11 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/BearerInvalid"
+          description: BFF 진입 검증의 사용자 토큰 누락 또는 검증 실패(BFF_TOKEN_INVALID). 하위 401은 §3.1의 구성 요소 실패 규칙을 따른다.
         "403":
           $ref: "#/components/responses/BearerForbidden"
         "503":
-          description: account 조회 실패 또는 응답 accountId ≠ sub. code DEPENDENCY_UNAVAILABLE
+          description: account 실패(서비스 토큰 발급 실패·거부, 조회 오류·시간 초과, accountId와 sub 불일치). code DEPENDENCY_UNAVAILABLE
           content:
             application/problem+json:
               schema:
@@ -400,7 +409,7 @@ components:
             code: BFF_TOKEN_INVALID
             traceId: 4bf92f3577b34da6a3ce929d0e0e4736
     BearerForbidden:
-      description: scope 부족(BFF_FORBIDDEN, WWW-Authenticate error="insufficient_scope") 또는 Origin 헤더가 있는 요청(BFF_ORIGIN_NOT_ALLOWED)
+      description: scope 부족(BFF_FORBIDDEN, WWW-Authenticate error="insufficient_scope")
       headers:
         WWW-Authenticate:
           schema:

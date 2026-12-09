@@ -27,8 +27,8 @@
 | K-4 | auth-service 인증 인터페이스 문서 | "사용자 위임 클라이언트 = web-bff 기밀 클라이언트" 문구 | 정책 문구 | `v0.1.0-draft/auth-service/AUTH_INTERFACE.md:19`는 기록으로 두고 새 패키지에서 대체 규칙을 정의 | 문서상 비호환이나 런타임 영향 없음 — 방향 확정(D-B2-05·07). 문서 반영은 R-0 |
 | K-5 | auth-service Discovery | `token_endpoint_auth_methods_supported`에 `none` 추가 | 목록 확장 | 계약 문서화 대상 아님(표준 메타데이터) | 호환 |
 | K-6 | web-bff | 새 문서 `web-bff-desktop`(`/api/desktop/v1/**`, `desktopBearer`) | 새 문서·새 경로 | 새 문서 `0.1.0-draft`. 웹 문서 `info.version` 변화 없음 | 호환 |
-| K-7 | web-bff 웹 문서 | (선택) 쿠키 경로의 `Authorization` 헤더 거부 I-6과 오류 코드 `BFF_BEARER_NOT_ALLOWED` | 동작 강화 | 오류 코드 추가는 minor | 호환(별도 리뷰) |
-| K-8 | 오류 코드 목록 | `BFF_TOKEN_INVALID`, `BFF_BEARER_NOT_ALLOWED`(선택) 추가 | 추가 | `platform-common/ERROR_CODES.md` 덧붙임 | 호환 |
+| K-7 | web-bff 웹 문서 | 쿠키 경로의 Bearer 헤더는 필수로 거부(I-6). 400 `BFF_BEARER_NOT_ALLOWED` | 동작 강화 | 오류 코드 추가는 minor | 호환(별도 리뷰) |
+| K-8 | 오류 코드 목록 | `BFF_TOKEN_INVALID`, `BFF_BEARER_NOT_ALLOWED` 추가 | 추가 | `platform-common/ERROR_CODES.md` 덧붙임 | 호환 |
 | K-9 | notification-service OpenAPI `Notification` | 선택 필드 `target`(ResourceRef 1.0.0) | 필드 추가 | `info.version` minor. 생산자 스키마·계약 테스트 기대값 갱신 | 호환 |
 | K-10 | notification-service 스트림 | 429 Problem 확장 `limit`, `sid` 필수 | 추가·강화 | minor | 호환 |
 | K-11 | notification-service 설정 | `max-per-session` 신규, `max-per-user` 기본 2→6 | 설정 | 계약 아님(README) | 호환 |
@@ -58,7 +58,7 @@ contracts/common-platform/desktop-v0.1.0/
 `check-desktop.mjs`가 강제할 것:
 1. 원본 scope·audience·클라이언트 항목이 값 그대로다(check-e1 방식).
 2. `desktop-app`의 grant에 `client_credentials`가 없다. scope에 `kind: admin`·`kind: service`가 없다.
-3. `x-client-facing: desktop` 문서는 `desktopBearer`만 쓴다. 토큰 필드·`Set-Cookie`가 없다. `x-web-twin`의 200 스키마가 웹 문서와 같다([WEB_BFF_BEARER_ENTRY §5](WEB_BFF_BEARER_ENTRY.md#5-openapi-변경-초안)).
+3. `x-client-facing: desktop` 문서는 `desktopBearer`만 쓴다. 토큰 필드·`Set-Cookie`가 없다. `x-web-twin` 대상 operation이 웹 문서에 존재하고 200 스키마가 같다. `desktopGetMe`의 `x-web-twin-exception`(D-B2-09)은 스키마 동일성 검사에서 제외하고, 200 스키마가 `DesktopMeView`인지 검사한다. 이 operation은 진입 scope로 `bff.desktop:access`만 요구하고, account·rewards 조회에 각각 `auth.account.summary:read`·`reward.summary:read`의 web-bff 서비스 토큰을 쓰는지 검사한다([WEB_BFF_BEARER_ENTRY §5](WEB_BFF_BEARER_ENTRY.md#5-openapi-변경-초안)).
 4. `Notification.target`이 ResourceRef 1.0.0과 같다. category별 `target` 예시가 규칙 표와 맞다.
 
 패키지를 추가하면 `scripts/verify-common-platform-contracts.mjs`와 `contracts/common-platform/README.md` 표에 등록한다. 그러면 공식 검사 수가 9개에서 늘어난다(README.md:29).
@@ -67,7 +67,7 @@ contracts/common-platform/desktop-v0.1.0/
 
 | 단계 | 내용 | 저장소 | 선행 | 승인 |
 |---|---|---|---|---|
-| R-0 | 확정 결정(D-B2-01~08, 2026-12-09)의 문서 반영: DECISIONS 등재, SECURITY.md "데스크톱 공개 클라이언트" 절(절대 수명 90일 포함), web-bff 책임 문구 갱신(SERVICE_OWNERSHIP·ARCHITECTURE) | ai-team | 이 초안 리뷰 | 결정은 확정. 문서 PR 독립 리뷰 |
+| R-0 | 확정 결정(D-B2-01~10, 2026-12-09)의 문서 반영: DECISIONS 등재(`/me` 서비스 토큰·축소 응답 및 Origin 결정 포함), scope 명명 규칙에 두 단계 리소스 허용 명문화(예: `auth.account.summary:read`), SECURITY.md "데스크톱 공개 클라이언트" 절(절대 수명 90일 포함), web-bff 책임 문구 갱신(SERVICE_OWNERSHIP·ARCHITECTURE) | ai-team | 이 초안 리뷰 | 결정은 확정. 문서 PR 독립 리뷰 |
 | R-1 | 공식 계약 패키지 `desktop-v0.1.0` + `check-desktop.mjs` | ai-team | R-0 | 계약 리뷰(독립 리뷰) |
 | R-2a | notification-service N-1·N-2·N-4·N-5(`target`, 상한, 429 `limit`) | notification-service | R-1 | 계약 리뷰. 운영값 변경은 운영 승인 |
 | R-2b | notification-service N-3(스트림 `sid` 필수, 없으면 401) | notification-service | R-1 | **인증 규칙 변경 — 병합 전 사용자 수동 승인**(`policies/global-instructions.md:64-69`) |

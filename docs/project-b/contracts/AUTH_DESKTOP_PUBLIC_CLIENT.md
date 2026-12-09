@@ -115,7 +115,7 @@ auth:
 7. 기밀 클라이언트(`web-bff`)가 `client_id`만으로 refresh하면 거부된다(기밀 클라이언트 인증 우회 방지).
 8. 인가 요청 파라미터 저장 금지·형식 검증(D-B2-08, §6.2). 다음 두 시점 모두에서 authorization 행 전체(`attributes` 직렬화 값 포함)를 확인한다. 시점 ①은 인가 코드 발급 직후(토큰 교환 전), 시점 ②는 토큰 교환 후다. 세션 목록 응답도 확인한다.
    - (a) `device_name`, 기타 허용 목록 밖 파라미터는 어디에도 남지 않는다.
-   - (b) 형식이 틀린 `device_os`(목록 밖 값, 대문자 혼용, 17자 이상), 형식이 틀린 `app_version`(SemVer 아님, 33자 이상, 비 ASCII·제어문자), 같은 파라미터 중복은 두 시점 모두에 남지 않는다. 로그인은 계속되고 해당 필드는 `null`로 응답한다.
+   - (b) 형식이 틀린 `device_os`(목록 밖 값, 대문자 혼용, 17자 이상), 형식이 틀린 `app_version`(§6.2의 SemVer 반례 전체, 33자 이상, 비 ASCII·제어문자), 같은 파라미터 중복은 두 시점 모두에 남지 않는다. 로그인은 계속되고 해당 필드는 `null`로 응답한다.
    - (c) 형식이 맞는 값은 두 시점에서 같은 정규화 값이고, 세션 목록에 `osFamily`·`appVersion`으로 보인다.
 
 ## 5. 로그아웃
@@ -146,7 +146,11 @@ auth:
 - **`deviceName`은 저장하지 않고 계약에 두지 않는다**(D-B2-08). 사용자가 정한 기기 이름은 개인정보가 될 수 있어서다. 세션은 `platform`·`osFamily`·`appVersion`과 기존 `createdAt`·`lastActiveAt`으로 구분해 표시한다.
 - 전달 방법: 인가 요청의 추가 파라미터 `device_os`, `app_version`으로 받는다. 허용 형식(검증 규칙)은 다음과 같다.
   - `device_os`: `windows`, `macos`, `linux`, `other` 중 하나, 소문자 ASCII, 최대 16자. 응답 `osFamily`는 대문자 enum으로 바꿔 쓴다.
-  - `app_version`: SemVer 2.0.0 형식(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`), ASCII만, 최대 32자.
+  - `app_version`: [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) 문자열 전체와 일치해야 한다. ASCII만 허용하며 최대 32자다. 공백 제거 등 보정 없이 검증한다.
+    - 코어는 `MAJOR.MINOR.PATCH`다. 각 부분은 ASCII 숫자만 쓰며, `0` 이외에는 선행 0을 허용하지 않는다.
+    - 선택적 프리릴리스(`-` 뒤)와 빌드 메타데이터(`+` 뒤)는 각각 점으로 구분한 하나 이상의 비어 있지 않은 식별자로 구성한다. 둘 다 있으면 프리릴리스가 먼저다. 각 식별자는 ASCII 영문자·숫자·하이픈만 허용한다.
+    - 숫자로만 구성된 프리릴리스 식별자는 `0` 이외에 선행 0을 허용하지 않는다. 빌드 식별자에는 이 제한이 없다. 예를 들어 `1.2.3-0.01a+001`은 유효하다.
+    - 거부 예: `01.2.3`, `v1.2.3`, `1.2`, `1.2.3-`, `1.2.3-01`, `1.2.3-a..b`, `1.2.3+`, `1.2.3+foo.`, `1.2.3+a_b`.
   - 각 파라미터는 한 번만 허용한다. 중복되면 그 파라미터를 버린다.
 - **검증 시점 — SAS가 attributes에 처음 저장하기 전.** SAS는 인가 요청의 추가 파라미터를 `OAuth2AuthorizationRequest.additionalParameters`에 담는다. 이 값은 authorization 행의 `attributes` 컬럼에 직렬화돼 남는다. 그래서 "새 컬럼에 옮기지 않는 것"만으로는 저장 금지가 지켜지지 않는다. auth-service는 인가 엔드포인트 요청 변환 단계(`authorizationEndpoint`의 `authorizationRequestConverters` 확장 지점)에서 한 번에 두 가지를 한다. (1) 허용 목록(`device_os`, `app_version`) 밖의 비표준 추가 파라미터를 제거한다. (2) 허용된 두 값의 형식·길이를 위 규칙으로 검증해 틀린 값을 제거한다. 이 단계는 인증 객체가 만들어지기 전이다. 그래서 인가 코드 발급 때 저장되는 첫 authorization 행에도 검증을 통과한 값만 들어간다(테스트 8 시점 ①). 형식이 틀려도 로그인은 막지 않는다. 표준 OAuth 파라미터(`state`, `nonce`, `prompt` 등)는 건드리지 않는다. code 교환 뒤 `AuthorizationPersistence.save`(`oauth/RefreshRotation.kt:62-118`)가 이 값을 새 컬럼에 옮길 때 같은 규칙으로 한 번 더 검증한다(방어선). 실패하면 `null`로 저장한다.
 - 스키마: `oauth2_authorization`에 `device_os varchar(16)`, `app_version varchar(32)`를 추가한다. 모두 nullable이다. 새 Flyway 마이그레이션 `V7__session_device.sql`.

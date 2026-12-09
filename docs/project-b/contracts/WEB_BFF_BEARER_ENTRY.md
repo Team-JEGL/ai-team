@@ -31,7 +31,7 @@
 | `/api/v1/` 같은 경로에서 `Authorization` 헤더 유무로 분기 | 비권장. 두 인증 방식이 한 체인·한 핸들러에 섞여 격리 요구와 맞지 않는다 |
 | `/api/client/v1/`(플랫폼 중립 이름) | 보류. 다른 네이티브 클라이언트(모바일 등)는 현재 범위 밖이다. 생기면 `client_id` 허용 목록으로 같은 경로를 쓸지 그때 정한다 |
 
-**경로 대응 규칙.** 웹 경로 `/api/v1/<X>` 중 클라이언트에 중립인 조합 API는 `/api/desktop/v1/<X>`에 쌍을 둔다. 요청·응답 스키마는 같게 하고 인증만 다르게 한다(웹·데스크톱 동등 원칙). 다음 브라우저 전용 경로는 쌍을 두지 않는다: `/api/v1/session`, `/api/v1/auth/*`, `/api/v1/registrations`, `/api/v1/email-verifications`. 가입·이메일 인증은 시스템 브라우저 웹 화면으로 한다([AUTH_DESKTOP_PUBLIC_CLIENT §4 C-10](AUTH_DESKTOP_PUBLIC_CLIENT.md#4-auth-service-변경-범위-b3-구현-대상)).
+**경로 대응 규칙.** 웹 경로 `/api/v1/<X>` 중 클라이언트에 중립인 조합 API는 `/api/desktop/v1/<X>`에 쌍을 둔다. 요청·응답 스키마는 같게 하고 인증만 다르게 한다(웹·데스크톱 동등 원칙). D-B2-09의 `/me` 축소 응답은 §3.1에 정의한다. 다음 브라우저 전용 경로는 쌍을 두지 않는다: `/api/v1/session`, `/api/v1/auth/*`, `/api/v1/registrations`, `/api/v1/email-verifications`. 가입·이메일 인증은 시스템 브라우저 웹 화면으로 한다([AUTH_DESKTOP_PUBLIC_CLIENT §4 C-10](AUTH_DESKTOP_PUBLIC_CLIENT.md#4-auth-service-변경-범위-b3-구현-대상)).
 
 ## 3. 토큰 검증
 
@@ -49,7 +49,7 @@
 
 토큰 전달: 검증을 통과한 **같은 Access Token**을 하위 서비스에 `Authorization: Bearer`로 보낸다. 예외는 `/me`의 account·rewards다. 이 둘은 web-bff 서비스 토큰으로 가져온다(§3.1). 이 토큰의 `aud`에는 scope 매핑으로 하위 서비스(user-service 등)도 들어 있어 하위 검증을 통과한다. 웹 경로도 같은 방식으로 사용자 토큰을 전달한다(`bff/ProfileDownstream.kt:39-47`). 토큰 교환(RFC 8693)으로 audience를 줄이는 방식은 SAS 7.2.0에 `OAuth2TokenExchangeAuthenticationConverter`가 있어 가능성은 있다. 다만 공개 클라이언트·BFF 조합에서의 동작은 **미확인**이라 1단계에서는 쓰지 않는다.
 
-갱신: BFF는 데스크톱 토큰을 갱신하지 않고 Refresh Token을 받지도 않는다. 하위 서비스가 401을 주면 BFF도 401 `BFF_TOKEN_INVALID`를 준다. 데스크톱 네이티브 계층이 갱신 뒤 1회 재시도한다. 웹 경로의 "BFF가 갱신" 규칙(`bff/ProfileHttp.kt:98-109`)과 다른 점이다.
+갱신: BFF는 데스크톱 토큰을 갱신하지 않고 Refresh Token을 받지도 않는다. `/me` 조합 응답을 제외한 사용자 토큰 전달 operation에서 하위 서비스가 401을 주면 BFF도 401 `BFF_TOKEN_INVALID`를 준다. `/me`의 하위 401은 §3.1을 따른다. BFF가 401을 반환하면 데스크톱 네이티브 계층이 갱신 뒤 1회 재시도한다. 웹 경로의 "BFF가 갱신" 규칙(`bff/ProfileHttp.kt:98-109`)과 다른 점이다.
 
 ### 3.1 `/me` 권한과 부분 응답 (D-B2-09, 확정 2026-12-09)
 
@@ -84,15 +84,15 @@
 | `unreadNotificationCount` | 정수 ≥ 0 또는 `null` | |
 | `degraded` | `profile`, `rewards`, `notifications` 중 실패한 것의 집합 | 중복 없는 배열 |
 
-**부분 실패 규칙.**
+**실패 처리 우선순위.**
 
-| 실패한 구성 요소 | HTTP | 본문 |
-|---|---|---|
-| 없음 | 200 | 모든 필드 채움, `degraded: []` |
-| `profile`·`rewards`·`notifications` 중 일부(오류·시간 초과·응답 `sub` 불일치·서비스 토큰 발급 실패) | 200 | **필드는 생략하지 않고 `null`로 둔다.** 이름을 `degraded`에 넣는다. 하위 오류 코드·메시지는 본문에 싣지 않는다(내부 정보 노출 방지, 로그에만 `traceId`로 남김) |
-| `account`(조회 실패, `sub` 불일치) | 503 `DEPENDENCY_UNAVAILABLE` | 계정 상태를 모르면 화면을 보여 줄 수 없다. 웹 `bffGetMe`와 같은 규칙(web-bff 초안 `web-bff.openapi.yaml:286-287`) |
-| 하위 사용자 토큰 401(전달한 데스크톱 토큰 거부) | 401 `BFF_TOKEN_INVALID` | 데스크톱이 갱신 뒤 재시도 |
-| 진입 검증 실패 | 401 / 403 | §3 |
+1. 진입 검증을 먼저 한다. 사용자 토큰이 없거나 유효하지 않으면 401 `BFF_TOKEN_INVALID`, 진입 scope가 부족하면 403 `BFF_FORBIDDEN`이다. 진입 검증에 실패하면 하위 호출을 하지 않는다.
+2. 진입 검증을 통과한 요청에 쿼리 파라미터가 있으면 400 `VALIDATION_FAILED`다. 하위 호출을 하지 않는다.
+3. 서비스 토큰 발급 실패 또는 하위 서비스의 서비스 토큰 거부(401 포함)는 해당 구성 요소의 실패로 처리한다. account용 토큰 실패는 account 실패, rewards용 토큰 실패는 rewards 실패다. 둘에 필요한 서비스 토큰을 모두 확보하지 못했다면 각각 실패로 처리한다.
+4. account가 실패하면 다른 구성 요소의 결과보다 우선하여 전체 503 `DEPENDENCY_UNAVAILABLE`을 반환한다. 조회 오류(401 포함), 시간 초과, 응답 `accountId`와 `sub`의 불일치도 account 실패다.
+5. account가 성공하면 전체 200을 반환한다. `profile`·`rewards`·`notifications`의 오류(401 포함), 시간 초과, 해당하는 응답 사용자 ID와 `sub`의 불일치는 구성 요소 실패로 처리한다. 해당 필드를 생략하지 않고 `null`로 두고, `degraded`에 이름을 중복 없이 넣는다. 모두 성공하면 `degraded: []`다. 하위 오류 코드·메시지는 본문에 싣지 않는다.
+
+하위 401은 전달한 데스크톱 사용자 토큰을 거부한 경우에도 `/me`의 사용자 401로 반환하지 않는다. `/me`의 401은 1단계에서만 반환한다.
 
 하위 호출 시간 제한은 기존 BFF와 같다. 연결 3초, 응답 5초다(web-bff `README.md:40`).
 
@@ -104,10 +104,10 @@
 | I-2 | 세션 미사용 | `sessionCreationPolicy(STATELESS)`. 핸들러는 `HttpSession`을 만들지 않는다. 응답에 `Set-Cookie`가 없어야 한다(테스트) | 쿠키 세션과 Bearer 인증이 한 요청에서 섞이지 않게 한다 |
 | I-3 | 쿠키 무시 | 데스크톱 체인은 `__Host-session` 쿠키를 인증에 쓰지 않는다. 쿠키만 있고 Bearer가 없으면 401 | 쿠키로 데스크톱 경로에 들어오는 길을 막는다 |
 | I-4 | CSRF 끔 | 데스크톱 체인에서 `csrf.disable()` | Bearer는 브라우저가 자동으로 붙이지 않는다. CSRF 전제(자동 첨부 자격 증명)가 없다 |
-| I-5 | 브라우저 호출 차단(**보조 통제**) | `Origin` 헤더가 있는 요청은 모두 403 `BFF_ORIGIN_NOT_ALLOWED`. CORS는 끈 상태 유지 | 토큰은 네이티브 계층에만 있다(A-1 개선안 3). 웹뷰·브라우저 JS가 이 경로를 부르는 설계 위반을 일찍 드러내는 보조 장치다. **`Origin`은 클라이언트가 정하는 값이라 신원이나 권한의 근거가 아니다. 데스크톱 경로의 신원·권한은 오직 §3 토큰 검증(V-1~V-7)에 의존한다.** 쿠키 경로의 "허용 origin 일치" 검사(`bff/SessionSecurity.kt:175-177`)와는 목적이 다르다. 그 검사는 CSRF 방어용이고 데스크톱 경로에는 적용하지 않는다(PR #45 `ARCHITECTURE_IMPACT.md:115` 분리 원칙 (2)). 네이티브 HTTP 클라이언트가 `Origin`을 보내지 않는지는 **미확인**(B1 PoC) |
+| I-5 | 데스크톱 Bearer 경로는 `Origin` 헤더를 검사하지 않는다 | 신원과 권한은 §3의 토큰 검증으로만 판단한다. 쿠키 경로의 CSRF·Origin 검사는 기존대로 적용한다 | 사용자 결정 D-B2-10(2026-12-09), PR #45 `ARCHITECTURE_IMPACT.md:115` 분리 원칙 (2) |
 | I-6 | 쿠키 경로는 Bearer를 받지 않는다(PR #45 `ARCHITECTURE_IMPACT.md:115` 분리 원칙 (2)) | 기존 체인에서 `Authorization` 헤더가 있는 요청은 인증·세션 처리 전에 400 `BFF_BEARER_NOT_ALLOWED`로 끝낸다 | BFF_INTERFACE.md:11 원칙을 서버에서 강제한다. 지금은 헤더를 무시만 한다. 기존 동작이 바뀌므로 구현 PR 리뷰에서 회귀 테스트로 확인한다 |
 | I-7 | 핸들러 분리, 조합 로직 공유 | 컨트롤러는 경로별로 따로 둔다(`OAuth2AuthenticationToken` vs `JwtAuthenticationToken`). 하위 호출·응답 정제는 "Access Token 문자열 + 비밀 목록"을 받는 공통 함수로 바꾼다 | `bff/ProfileHttp.kt:31`, `:38`이 `OAuth2AuthenticationToken`에 묶여 있다. `bff/ProfileDownstream.kt:33-39`, `:50`은 `OAuth2AuthorizedClient`에 묶여 있다 |
-| I-8 | 오류 코드 분리 | 데스크톱 경로는 `BFF_SESSION_REQUIRED`·`BFF_CSRF_INVALID`를 쓰지 않는다. `BFF_TOKEN_INVALID`(신규), `BFF_FORBIDDEN`, `BFF_ORIGIN_NOT_ALLOWED`를 쓴다 | 클라이언트가 원인을 혼동하지 않게 한다 |
+| I-8 | 오류 코드 분리 | 데스크톱 경로는 `BFF_SESSION_REQUIRED`·`BFF_CSRF_INVALID`를 쓰지 않는다. `BFF_TOKEN_INVALID`(신규)와 `BFF_FORBIDDEN`을 쓴다 | 클라이언트가 원인을 혼동하지 않게 한다 |
 | I-10 | 쿠키와 Bearer가 함께 온 요청 | 아래 혼합 요청 표 | 한 요청이 두 인증 수단으로 동시에 평가되지 않게 한다 |
 | I-9 | 로그·추적 | 데스크톱 경로 로그에 `Authorization` 헤더를 남기지 않는다. 기존 응답 누출 검사(`bff/ProfileDownstream.kt:103`)를 Access Token 기준으로 그대로 적용한다 | 토큰 누출 방지 |
 
@@ -140,9 +140,9 @@
 - 검증 스크립트에 추가할 규칙(제안, 정식 계약 패키지로 옮길 때):
   1. `x-client-facing: desktop` 문서의 모든 operation은 `desktopBearer`만 쓴다. `bffSession`·`csrfToken`은 쓰지 않는다.
   2. 응답 스키마에 `token`·`jwt`·`bearer` 필드가 없다(웹 규칙 재사용). 응답 헤더에 `Set-Cookie`가 없다.
-  3. `x-web-twin`이 가리키는 웹 operation이 있고, 200 응답 스키마 `$ref`가 같다.
+  3. `x-web-twin`이 가리키는 웹 operation이 있다. 200 응답 스키마 `$ref`는 `x-web-twin-exception`이 있는 `desktopGetMe`를 제외하고 같다.
 - 초안 범위: `me`, `me/profile`, `me/sessions`, `me/notifications`, `me/notification-stream`. 챌린지·보상·배지 조회는 같은 대응 규칙으로 정식 패키지 작성 때 추가한다.
-- `desktopGetMe`는 진입 scope `bff.desktop:access`만 요구한다. account·rewards는 BFF 서비스 토큰으로 가져온다(§3.1, D-B2-09). 응답은 축소 스키마 `DesktopMeView`이고 `x-web-twin-exception`으로 표시한다. 검증 규칙 3은 이 표시가 있는 operation을 제외한다.
+- `desktopGetMe`는 진입 scope `bff.desktop:access`만 요구한다. account·rewards는 BFF 서비스 토큰으로 가져온다(§3.1, D-B2-09). 응답은 축소 스키마 `DesktopMeView`이고 `x-web-twin-exception`으로 표시한다. 검증 규칙 3의 200 응답 스키마 동일성 검사에서만 예외로 둔다.
 
 ## 6. 하위 호환성
 
@@ -181,5 +181,4 @@
 
 - 운영 Nginx·Cloudflare가 `/api/desktop/`을 web-bff로 보내는지, 속도 제한이 있는지(infrastructure 저장소에서 설정 파일 미발견, A-2).
 - SAS 7.2.0 Access Token의 `typ` 헤더 값.
-- Tauri·Electron 네이티브 HTTP 클라이언트가 `Origin`을 보내지 않는지(B1 PoC).
 - RFC 8693 토큰 교환을 공개 클라이언트 토큰에 쓸 수 있는지.

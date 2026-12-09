@@ -9,7 +9,7 @@
 
 | ID | 결정 | 상태 | 반영 |
 |---|---|---|---|
-| D-B2-01 | 웹·데스크톱 동등 원칙 | 확정(2026-12-09) | 데스크톱 경로의 응답 스키마는 웹과 같다(OpenAPI `$ref` 공유). 세션 목록·알림 필드는 두 플랫폼에 같이 적용 |
+| D-B2-01 | 웹·데스크톱 동등 원칙 | 확정(2026-12-09) | 데스크톱 경로의 응답 스키마는 웹과 같다(OpenAPI `$ref` 공유). 데스크톱 `/me`의 서비스 토큰 조회와 축소 응답은 D-B2-09에 따른 예외다. 세션 목록·알림 필드는 두 플랫폼에 같이 적용 |
 | D-B2-02 | 데스크톱 API 진입은 web-bff의 Bearer 경로(쿠키·CSRF 경로와 분리) | 확정(2026-12-09) | (2) `/api/desktop/v1/**` 전용 필터 체인 |
 | D-B2-03 | 인증은 Spring Authorization Server 유지(D-V41-01) | 확정(2026-12-09) | (1) SAS 7.2.0 표준 확장 지점만 사용 |
 | D-B2-04 | 알림 수신 범위는 트레이 상주까지 | 확정(2026-12-09) | (3) OS 푸시·신규 채널 없음 |
@@ -17,7 +17,8 @@
 | D-B2-06 | PB-D-04: 데스크톱 Refresh Token 절대 수명 **90일**. 회전·재사용 감지는 웹과 같다 | 확정(2026-12-09) | (1) §3, C-7 |
 | D-B2-07 | web-bff용 audience `web-bff`와 scope `bff.desktop:access` 추가. web-bff가 데스크톱 진입점 책임까지 맡는다 | 확정(2026-12-09) | (1) C-8, (2) §3·§8 |
 | D-B2-08 | 세션 목록 기기 정보는 `osFamily`·`appVersion`만 저장한다. `deviceName`은 저장하지 않고 계약에서 제거한다 | 확정(2026-12-09) | (1) §6 |
-| D-B2-09 | `/me` 권한: 진입 권한과 부분 응답을 분리한다. 데스크톱 진입은 `bff.desktop:access`만 요구한다. `/me`의 account·rewards는 web-bff가 자기 서비스 토큰으로 가져와 필요한 필드만 돌려준다. 데스크톱 토큰에는 `auth.account:read`·`reward:read`를 발급하지 않는다. 사용자 식별은 토큰 `sub`로만 한다 | 확정(2026-12-09) | (2) §3.1, (2a) `desktopGetMe`, (1) C-8 |
+| D-B2-09 | `/me` 권한: 진입 권한과 부분 응답을 분리한다. 데스크톱 진입은 `bff.desktop:access`만 요구한다. `/me`의 account·rewards는 web-bff가 자기 서비스 토큰으로 가져와 축소 스키마 `DesktopMeView`로 필요한 필드만 돌려준다. 데스크톱 토큰에는 `auth.account:read`·`reward:read`를 발급하지 않는다. 사용자 식별은 토큰 `sub`로만 한다 | 확정(2026-12-09) | (2) §3.1, (2a) `desktopGetMe`, (1) C-8 |
+| D-B2-10 | 데스크톱 Bearer 경로에서 `Origin` 헤더를 검사하지 않는다. 신원과 권한은 토큰 검증으로만 판단한다 | 확정(2026-12-09) | (2) §4 I-5, (2a) 문서 설명, PR #45 `ARCHITECTURE_IMPACT.md:115` 분리 원칙 (2) |
 
 ## 문서
 
@@ -44,7 +45,7 @@
 1. **loopback 임의 포트는 SAS 7.2.0 기본 기능으로 된다.** 대상은 `127.0.0.0/8`, `[::1]`이고 `localhost`는 제외된다. 등록 URI는 포트 없이 둔다.
 2. **공개 클라이언트 Refresh Token은 SAS 7.2.0 기본값으로는 안 된다.** 기본 토큰 생성기가 발급하지 않는다. 기본 공개 클라이언트 인증은 PKCE code 교환만 받아서 refresh·revoke 요청도 실패한다. 공개 확장 지점(토큰 생성기, 클라이언트 인증 변환기·제공자) 교체가 필요하다. 이 방향은 D-B2-05로 확정됐다. 구현 PR은 보안 리뷰와 병합 승인을 다시 받는다.
 3. 데스크톱 세션은 Refresh Token이 없으면 세션 목록에도 나타나지 않는다. 목록 쿼리가 Refresh Token 만료를 조건으로 쓰기 때문이다. 2번이 B3의 선결 과제다.
-4. web-bff Bearer 경로는 별도 체인·별도 OpenAPI 문서로 격리한다. 웹 문서는 `x-browser-facing` 불변식 때문에 Bearer를 섞을 수 없다.
+4. web-bff Bearer 경로는 별도 체인·별도 OpenAPI 문서로 격리한다. 웹 문서는 `x-browser-facing` 불변식 때문에 Bearer를 섞을 수 없다. 데스크톱 `/me`는 account·rewards에 web-bff 서비스 토큰을 쓰고 `DesktopMeView`를 반환한다(D-B2-09).
 5. 비호환 REST·이벤트 변경은 없다. 모든 계약 변경은 추가(minor)다. 정책 문구(사용자 위임 클라이언트 정의 확장)는 D-B2-05·07로 방향이 확정됐다. 문서 반영은 R-0에서 한다.
 
 ## 승인 상태 요약
@@ -67,7 +68,7 @@
 
 - CI가 해석하는 SAS 버전. 잠금 파일이 없어 Boot BOM과 로컬 캐시로 7.2.0을 판단했다.
 - 하위 Resource Server가 `cnf`(DPoP) 클레임 토큰을 다루는 방식. DPoP 2단계 판단에 필요하다.
-- 커스텀 스킴 redirect의 OS별 실제 동작, OP 세션 쿠키의 시스템 브라우저 동작, 네이티브 HTTP 클라이언트가 `Origin`을 보내지 않는지(B1 PoC).
+- 커스텀 스킴 redirect의 OS별 실제 동작, OP 세션 쿠키의 시스템 브라우저 동작.
 - SAS Access Token `typ` 헤더 값, RFC 8693 토큰 교환을 공개 클라이언트에 쓸 수 있는지.
 - 운영 Nginx·Cloudflare 라우팅과 속도 제한, notification SSE 운영 상한값(문서 100, 코드 32), 운영 인스턴스 수.
 - 대상 저장소의 열린 PR과 충돌 여부.
