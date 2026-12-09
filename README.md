@@ -5,5 +5,6 @@
 - [macOS 이전 방법](docs/migration-macos.md)
 - [설정](docs/setup.md)
 - [자율 운영](docs/autonomous-operations.md)
+- [Manager 인수인계 절차](docs/manager-handover.md) · [현재 상태 스냅샷](docs/status/current.md)
 - [공개 저장소 비밀값 검사 결과 (2026-12-03)](docs/security-audit-2026-12-03.md)
 - [운영 정책](policies/global-instructions.md)
