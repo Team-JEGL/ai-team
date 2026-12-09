@@ -91,7 +91,7 @@
 
 - **구분 키는 토큰 클레임만 쓴다.** `sid`(세션 = 로그인 기기)와 `client_id`(플랫폼)다. 둘 다 auth-service가 사용자 토큰에 넣는다(auth-service:`oauth/OAuthConfiguration.kt:264`, `:279`). 클라이언트가 보내는 기기 헤더(예: `X-Device-Id`)는 받지 않는다. 위조할 수 있고 새 개인정보가 되기 때문이다.
 - BFF 중계 경로에서도 그대로 된다. web-bff는 웹 세션의 토큰을, 데스크톱 경로는 데스크톱 토큰을 하위로 전달한다. 그래서 notification-service는 연결마다 올바른 `sid`를 본다([WEB_BFF_BEARER_ENTRY §3](WEB_BFF_BEARER_ENTRY.md#3-토큰-검증)).
-- 사용자 토큰 접근 규칙 변경: 지금은 `sub` UUID v7, `client_id`, scope만 본다(`adapter/EmailSecurity.kt:136-146`). 스트림 경로에서는 **`sid` 필수**를 추가한다. 사용자 토큰에는 항상 `sid`가 있으므로 정상 클라이언트 영향은 없다. 서비스 토큰은 이미 `sid`를 가질 수 없고 사용자 경로에서 거부된다(`:144`, `:174`).
+- 사용자 토큰 접근 규칙 변경: 지금은 `sub` UUID v7, `client_id`, scope만 본다(`adapter/EmailSecurity.kt:136-146`). 스트림 경로에서는 **`sid` 필수**를 추가한다. `sid`가 없으면 401이다. 사용자 토큰에는 항상 `sid`가 있으므로 정상 클라이언트 영향은 없다. 다만 **인증 규칙 변경**이므로 `policies/global-instructions.md:64-69`("인증·인가·…·보안 정책 변경")에 따라 이 변경을 담은 구현 PR은 자동 병합 대상에서 제외하고 **병합 전에 사용자 수동 승인**을 받는다. 서비스 토큰은 이미 `sid`를 가질 수 없고 사용자 경로에서 거부된다(`:144`, `:174`).
 - 관측: 연결 수 지표에 `client_id` 라벨(플랫폼 단위)만 붙인다. `sid`·`sub`는 지표 라벨로 쓰지 않는다(카디널리티·개인정보).
 - 노출 금지: "다른 기기가 지금 연결돼 있다" 같은 접속 상태를 API로 내보내지 않는다. 접속 상태는 A-5(PB-D-05) 결정 전까지 범위 밖이다.
 - 후속(이번 범위 밖): `sid` 기반 세션 폐기 신호로 열린 스트림 닫기(Q-11 뒤), 읽음 변경 SSE 이벤트(`notification.read`, A-4 개선안 2).
@@ -102,7 +102,7 @@
 |---|---|---|---|
 | N-1 | `WebNotification` 직렬화 | 선택 필드 `target` 계산·출력 | `adapter/WebNotificationStore.kt:14-21` |
 | N-2 | `WebNotificationStream` | 카운터 키를 `(user, sid)`와 `user` 두 개로 바꾼다. `max-per-session` 설정 추가, `max-per-user` 기본값 6 | `adapter/WebNotificationStream.kt:20-30`, `:65-78` |
-| N-3 | `WebNotificationApi.stream` | `sid` 클레임을 읽어 `open`에 전달한다. 없으면 401 | `adapter/WebNotificationApi.kt:70-83` |
+| N-3 | `WebNotificationApi.stream` | `sid` 클레임을 읽어 `open`에 전달한다. 없으면 401. **인증 규칙 변경 → 구현 PR 병합 전 사용자 수동 승인**(`policies/global-instructions.md:64-69`). N-1·N-2·N-4와 분리한 PR로 내는 것을 권장한다 | `adapter/WebNotificationApi.kt:70-83` |
 | N-4 | 429 Problem | 선택 확장 `limit` | `adapter/WebNotificationStream.kt:68` |
 | N-5 | README·계약 | 설정 표(README.md:27-28)와 OpenAPI `Notification`·스트림 설명 갱신 | — |
 
@@ -132,7 +132,7 @@ DB 마이그레이션은 없다.
 |---|---|---|
 | `target` 필드 | 계약 리뷰(승인 불필요로 판단) | 하위 호환 계약 확장. 서비스 경계·보안 정책 변화 없음 |
 | SSE 상한 기준·기본값 | 계약 리뷰. **운영 환경변수 변경은 운영 승인** | 설정·자원 |
-| 스트림 `sid` 필수 | 계약 리뷰 | 인증 규칙 강화(호환) |
+| 스트림 `sid` 필수(N-3, 없으면 401) | **구현 PR 병합 전 사용자 수동 승인 필요** | 인증 규칙 변경. `policies/global-instructions.md:64-69` "자동 병합 제외(수동 승인 필수)"의 "인증·인가·…·보안 정책 변경"에 해당. 하위 호환이어도 예외가 아니다 |
 | OS 푸시 등 앱 종료 상태 수신 | 해당 없음 | 2026-12-09 결정으로 범위 밖 |
 
 ## 9. 미확인

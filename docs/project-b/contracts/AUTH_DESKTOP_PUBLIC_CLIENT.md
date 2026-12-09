@@ -61,8 +61,9 @@ SAS는 Spring Security 7부터 Spring Security 본체에 합쳐졌다. 그래서
 | Access Token 수명 | 15분 | 15분(같음) | `oauth/OAuthConfiguration.kt:201` |
 | Refresh Token 회전 | 재사용 금지(회전) | 같음 | `:203`, `oauth/RefreshRotation.kt:187-201` |
 | 재사용 감지 | 옛 토큰을 쓰면 해당 authorization 삭제 | 같음 | `oauth/RefreshRotation.kt:195-198` |
-| 유휴 수명 | 30일. 회전할 때마다 새 만료 | 30일(같음) | `:202`. 트레이 상주 중 15분마다 갱신하므로 사용 중에는 끊기지 않는다 |
-| 절대 수명 | 없음(회전마다 연장) | **90일**. 넘으면 다시 로그인 | PB-D-04 확정(2026-12-09). 분실 기기 위험 대비. 기준 시각은 세션 생성(`authorization_code_issued_at`) |
+| 유휴 수명 | 30일. 회전할 때마다 새 만료 | 30일(같음). 단 아래 절대 수명 상한을 넘지 않는다 | `:202`. 트레이 상주 중 15분마다 갱신하므로 사용 중에는 끊기지 않는다 |
+| 절대 수명 | 없음(회전마다 연장) | **90일**. 넘으면 다시 로그인 | PB-D-04 확정(2026-12-09). 분실 기기 위험 대비. 기준 시각은 최초 세션 시작 = 인가 코드 발급 시각(`authorization_code_issued_at`) |
+| **Refresh Token 만료 계산** | `발급 시각 + 30일` | **`min(발급 시각 + 30일, 최초 세션 시작 + 90일)`**. code 교환 때 최초 발급과 매 회전 발급에 모두 적용한다 | 만료 시각 자체를 상한으로 잘라야 한다. 그래야 90일이 지난 뒤에는 SAS 기본 검사(`refresh_token is not active`)로 갱신이 거부되고, 세션 목록(`refresh_token_expires_at > now`, `oauth/LoginSessions.kt:142-145`)에서도 빠진다. 거부만 하고 만료를 그대로 두면 90일 뒤에도 최대 30일간 갱신할 수 없는 세션이 목록에 남는다 |
 | 원격 폐기 | 세션 폐기 시 refresh 차단 | 같음. Access Token과 열린 SSE는 최대 15분 남는다 | `oauth/LoginSessions.kt:64-130`, A-3 |
 | 발신자 제한(DPoP, RFC 9449) | 없음 | **1단계 미적용, 2단계 후보** | 아래 참고 |
 
@@ -80,10 +81,10 @@ SAS는 Spring Security 7부터 Spring Security 본체에 합쳐졌다. 그래서
 | C-2 | redirect 등록 규칙 | `redirectUri`는 `web-bff`만 | 유형별 규칙: `CONFIDENTIAL`은 기존 HTTPS 1개. `PUBLIC_NATIVE`는 `http` + host `127.0.0.1`·`[::1]` + 포트 없음 + 쿼리·프래그먼트 없음만 허용 | `:184-185` |
 | C-3 | 클라이언트 인증 방식 | 모두 `PRIVATE_KEY_JWT` | 유형에 따라 `NONE` | `:190-197` |
 | C-4 | Discovery | `token_endpoint_auth_methods_supported`를 `private_key_jwt`로 제한 | `none` 추가 | `:90-91` |
-| C-5 | Refresh Token 발급 | SAS 기본 `OAuth2RefreshTokenGenerator`(공개 클라이언트 거부, §1.2) | 위임형 생성기: `PUBLIC_NATIVE`로 등록된 클라이언트에만 발급을 허용한다. 나머지는 기본 생성기에 맡긴다 | SAS 확장 지점 `OAuth2TokenGenerator` |
+| C-5 | Refresh Token 발급 | SAS 기본 `OAuth2RefreshTokenGenerator`(공개 클라이언트 거부, §1.2). 만료는 `발급 + refreshTokenTimeToLive`(바이트코드 오프셋 34–50) | 위임형 생성기: `PUBLIC_NATIVE`로 등록된 클라이언트에만 발급을 허용한다. 만료는 `min(now + 30일, 세션 시작 + 90일)`이다. 세션 시작은 code 교환이면 현재 authorization의 인가 코드 발급 시각이고, 회전이면 `OAuth2TokenContext.authorization`의 인가 코드 발급 시각이다. 세션 시작을 알 수 없거나 계산한 만료가 `now` 이하이면 발급하지 않고 `invalid_grant`로 끝낸다(fail closed). 기밀 클라이언트는 기본 생성기에 맡긴다(웹 동작 불변) | SAS 확장 지점 `OAuth2TokenGenerator` |
 | C-6 | 공개 클라이언트 refresh·revoke 인증 | 변환기가 PKCE code 요청만 매칭 | `grant_type=refresh_token`·`/oauth2/revoke` 요청에서 `client_id` 하나만 있고 비밀·assertion이 없으며 그 클라이언트가 `PUBLIC_NATIVE`일 때 `NONE` 인증 토큰을 만드는 변환기·제공자 추가. **인증된(`isAuthenticated=true`) 클라이언트 토큰을 만들어야 회전 래퍼가 동작한다** | `oauth/RefreshRotation.kt:141`, `:153`(미인증이면 회전 검사를 건너뛰고 위임) |
-| C-7 | 절대 수명 | 없음 | refresh 시 `authorization_code_issued_at + 90일`을 넘으면 `invalid_grant`. 회전 래퍼(`rotate`) 안에서 검사 | `oauth/RefreshRotation.kt:187-201` |
-| C-8 | scope·audience 표 | `bff.desktop:access` 없음 | `userAudiences`에 `"bff.desktop:access" to "web-bff"` 추가 | `:287-299` |
+| C-7 | 절대 수명 경계 | 없음 | 1차 통제는 C-5의 만료 상한이다. 방어선을 하나 더 둔다. 회전 래퍼(`rotate`) 안에서 `now >= authorization_code_issued_at + 90일`이면 `invalid_grant`로 끝낸다. 경계 시각 정각은 거부한다 | `oauth/RefreshRotation.kt:187-201` |
+| C-8 | scope·audience 표 | `bff.desktop:access` 없음 | `userAudiences`에 `"bff.desktop:access" to "web-bff"` 추가. `serviceScopes["web-bff"]`에 `auth.account.summary:read`(→ auth-service)와 `reward.summary:read`(→ reward-service) 추가(D-B2-09, `/me`용). 데스크톱 클라이언트에는 `auth.account:read`·`reward:read`를 등록하지 않는다 | `:287-305` |
 | C-9 | 세션 기기 메타데이터 | 없음 | §6 | `oauth/LoginSessions.kt:13-19` |
 | C-10 | 가입 API | `web-bff` 서비스 토큰만 | **변경 없음**(데스크톱은 시스템 브라우저의 웹 가입 화면 사용) | `:146-149` |
 | C-11 | OP 세션 쿠키 | `secure`, `http-only`, `same-site: lax` | 변경 없음. 시스템 브라우저 최상위 탐색이라 영향 없을 것으로 본다(PoC 확인) | `src/main/resources/application.yml:1-7` |
@@ -109,10 +110,13 @@ auth:
 2. 공개 클라이언트가 PKCE 없이 요청하거나 `plain`으로 요청하면 거부된다.
 3. 공개 클라이언트가 code 교환으로 Refresh Token을 받는다. 같은 흐름에서 기밀 클라이언트의 동작은 바뀌지 않는다.
 4. 공개 클라이언트 refresh가 회전되고, 옛 토큰을 재사용하면 패밀리가 폐기된다.
-5. 절대 수명을 넘은 refresh는 `invalid_grant`다.
+5. 절대 수명 경계: (a) 세션 시작 + 89일에 회전하면 새 Refresh Token 만료가 `세션 시작 + 90일`로 잘린다(30일 연장 아님). (b) `세션 시작 + 90일` 정각과 그 뒤의 refresh는 `invalid_grant`다. (c) 그 시각 이후 세션 목록(`GET /api/v1/sessions`)에 그 세션이 나타나지 않는다. (d) 90일 이전 마지막 회전 직후에는 목록에 나타난다. (e) 기밀 클라이언트(`web-bff`) 만료 계산은 그대로다(시계 고정 테스트).
 6. `client_id`를 다른 공개 클라이언트로 바꾼 refresh·revoke는 실패한다.
 7. 기밀 클라이언트(`web-bff`)가 `client_id`만으로 refresh하면 거부된다(기밀 클라이언트 인증 우회 방지).
-8. 인가 요청에 `device_name`을 넣어도 authorization 행(`attributes` 포함)과 세션 응답 어디에도 남지 않는다. `device_os`·`app_version`은 검증된 값만 저장된다(D-B2-08).
+8. 인가 요청 파라미터 저장 금지·형식 검증(D-B2-08, §6.2). 다음 두 시점 모두에서 authorization 행 전체(`attributes` 직렬화 값 포함)를 확인한다. 시점 ①은 인가 코드 발급 직후(토큰 교환 전), 시점 ②는 토큰 교환 후다. 세션 목록 응답도 확인한다.
+   - (a) `device_name`, 기타 허용 목록 밖 파라미터는 어디에도 남지 않는다.
+   - (b) 형식이 틀린 `device_os`(목록 밖 값, 대문자 혼용, 17자 이상), 형식이 틀린 `app_version`(SemVer 아님, 33자 이상, 비 ASCII·제어문자), 같은 파라미터 중복은 두 시점 모두에 남지 않는다. 로그인은 계속되고 해당 필드는 `null`로 응답한다.
+   - (c) 형식이 맞는 값은 두 시점에서 같은 정규화 값이고, 세션 목록에 `osFamily`·`appVersion`으로 보인다.
 
 ## 5. 로그아웃
 
@@ -140,7 +144,11 @@ auth:
 | `appVersion` | string, SemVer 형식, ≤32자, 없으면 `null` | 클라이언트 자기 신고 | 신뢰 안 함 |
 
 - **`deviceName`은 저장하지 않고 계약에 두지 않는다**(D-B2-08). 사용자가 정한 기기 이름은 개인정보가 될 수 있어서다. 세션은 `platform`·`osFamily`·`appVersion`과 기존 `createdAt`·`lastActiveAt`으로 구분해 표시한다.
-- 전달 방법: 인가 요청의 추가 파라미터 `device_os`, `app_version`으로 받는다. SAS는 인가 요청의 추가 파라미터를 `OAuth2AuthorizationRequest.additionalParameters`에 담는다. 이 값은 authorization 행의 `attributes` 컬럼에 직렬화돼 남는다. 그래서 "새 컬럼에 옮기지 않는 것"만으로는 저장 금지가 지켜지지 않는다. auth-service는 인가 엔드포인트 요청 변환 단계(`authorizationEndpoint`의 `authorizationRequestConverters` 확장 지점)에서 허용 목록(`device_os`, `app_version`) 밖의 비표준 추가 파라미터를 제거한다. 그래서 `device_name` 등은 저장 전에 버려진다(테스트 8). auth-service는 code 교환 뒤 `AuthorizationPersistence.save`(`oauth/RefreshRotation.kt:62-118`)에서 검증한 값만 새 컬럼에 옮긴다. 검증에 실패한 값은 버리고 `null`로 저장한다(로그인은 막지 않는다).
+- 전달 방법: 인가 요청의 추가 파라미터 `device_os`, `app_version`으로 받는다. 허용 형식(검증 규칙)은 다음과 같다.
+  - `device_os`: `windows`, `macos`, `linux`, `other` 중 하나, 소문자 ASCII, 최대 16자. 응답 `osFamily`는 대문자 enum으로 바꿔 쓴다.
+  - `app_version`: SemVer 2.0.0 형식(`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$`), ASCII만, 최대 32자.
+  - 각 파라미터는 한 번만 허용한다. 중복되면 그 파라미터를 버린다.
+- **검증 시점 — SAS가 attributes에 처음 저장하기 전.** SAS는 인가 요청의 추가 파라미터를 `OAuth2AuthorizationRequest.additionalParameters`에 담는다. 이 값은 authorization 행의 `attributes` 컬럼에 직렬화돼 남는다. 그래서 "새 컬럼에 옮기지 않는 것"만으로는 저장 금지가 지켜지지 않는다. auth-service는 인가 엔드포인트 요청 변환 단계(`authorizationEndpoint`의 `authorizationRequestConverters` 확장 지점)에서 한 번에 두 가지를 한다. (1) 허용 목록(`device_os`, `app_version`) 밖의 비표준 추가 파라미터를 제거한다. (2) 허용된 두 값의 형식·길이를 위 규칙으로 검증해 틀린 값을 제거한다. 이 단계는 인증 객체가 만들어지기 전이다. 그래서 인가 코드 발급 때 저장되는 첫 authorization 행에도 검증을 통과한 값만 들어간다(테스트 8 시점 ①). 형식이 틀려도 로그인은 막지 않는다. 표준 OAuth 파라미터(`state`, `nonce`, `prompt` 등)는 건드리지 않는다. code 교환 뒤 `AuthorizationPersistence.save`(`oauth/RefreshRotation.kt:62-118`)가 이 값을 새 컬럼에 옮길 때 같은 규칙으로 한 번 더 검증한다(방어선). 실패하면 `null`로 저장한다.
 - 스키마: `oauth2_authorization`에 `device_os varchar(16)`, `app_version varchar(32)`를 추가한다. 모두 nullable이다. 새 Flyway 마이그레이션 `V7__session_device.sql`.
 - 개인정보: 기기 이름·호스트 이름·IP·전체 User-Agent는 저장하지 않는다(SECURITY.md:12 최소 수집). 보존 기간은 authorization 행과 같다(행 정리 정책 Q-36에 따름. 미결정).
 - 웹: 웹 세션은 `platform=WEB`만 채운다. `userAgentSummary`는 이번 범위 밖이다. 초안 필드는 그대로 둔다.
@@ -171,7 +179,7 @@ auth:
 |---|---|---|
 | 공개 클라이언트 유형과 `NONE` 인증 도입(C-1~C-6) | 방향 **확정(2026-12-09, D-B2-05)**. 구현 PR의 보안 리뷰·병합 승인은 **별도 필요** | 인증/보안 정책 변경(common-platfom/AGENTS "사용자 승인 필요") |
 | 데스크톱 절대 수명 값(C-7) | **확정(2026-12-09, D-B2-06)**: 90일 | PB-D-04 |
-| 신규 audience `web-bff`·scope `bff.desktop:access`(C-8) | **확정(2026-12-09, D-B2-07)**. 구현 PR 리뷰·병합 승인은 별도 | 서비스 책임 확장(web-bff 진입)과 묶임 |
+| 신규 audience `web-bff`·scope `bff.desktop:access`, web-bff service scope 2개(C-8) | **확정(2026-12-09, D-B2-07·09)**. auth-service scope 변경이므로 구현 PR은 `policies/global-instructions.md:64-69`에 따라 **병합 전 사용자 수동 승인** | 서비스 책임 확장(web-bff 진입)과 묶임 |
 | 세션 기기 메타데이터(§6) | **확정(2026-12-09, D-B2-08)**: `osFamily`·`appVersion`만, `deviceName` 제외 | 개인정보 최소화 |
 | SECURITY.md·DECISIONS.md "데스크톱 공개 클라이언트" 절 | 결정 확정. 문서 반영 PR(R-0) 리뷰 필요 | 정책 문서 |
 | DPoP 도입 | 이번 범위 아님 | 2단계 |

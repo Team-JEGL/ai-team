@@ -17,6 +17,7 @@
 | D-B2-06 | PB-D-04: 데스크톱 Refresh Token 절대 수명 **90일**. 회전·재사용 감지는 웹과 같다 | 확정(2026-12-09) | (1) §3, C-7 |
 | D-B2-07 | web-bff용 audience `web-bff`와 scope `bff.desktop:access` 추가. web-bff가 데스크톱 진입점 책임까지 맡는다 | 확정(2026-12-09) | (1) C-8, (2) §3·§8 |
 | D-B2-08 | 세션 목록 기기 정보는 `osFamily`·`appVersion`만 저장한다. `deviceName`은 저장하지 않고 계약에서 제거한다 | 확정(2026-12-09) | (1) §6 |
+| D-B2-09 | `/me` 권한: 진입 권한과 부분 응답을 분리한다. 데스크톱 진입은 `bff.desktop:access`만 요구한다. `/me`의 account·rewards는 web-bff가 자기 서비스 토큰으로 가져와 필요한 필드만 돌려준다. 데스크톱 토큰에는 `auth.account:read`·`reward:read`를 발급하지 않는다. 사용자 식별은 토큰 `sub`로만 한다 | 확정(2026-12-09) | (2) §3.1, (2a) `desktopGetMe`, (1) C-8 |
 
 ## 문서
 
@@ -50,14 +51,17 @@
 
 | 항목 | 상태 | 문서 |
 |---|---|---|
-| 공개 클라이언트 유형·`none` 인증·공개 클라이언트 Refresh Token 커스터마이징 | 방향 확정(D-B2-05). **auth-service 구현 PR의 보안 리뷰·병합 승인 별도 필요** | (1) §9 |
+| 공개 클라이언트 유형·`none` 인증·공개 클라이언트 Refresh Token 커스터마이징 | 방향 확정(D-B2-05). **auth-service 구현 PR은 독립 보안 리뷰 + 병합 전 사용자 수동 승인**(`policies/global-instructions.md:64-69`) | (1) §9 |
 | 데스크톱 Refresh Token 절대 수명 90일 | 확정(D-B2-06) | (1) §3 |
-| 신규 audience `web-bff`·scope `bff.desktop:access`, web-bff 책임 확장 | 확정(D-B2-07). **auth-service·web-bff 구현 PR의 리뷰·병합 승인 별도 필요** | (1) §9, (2) §8 |
+| 신규 audience `web-bff`·scope `bff.desktop:access`, web-bff 책임 확장 | 확정(D-B2-07). **auth-service·web-bff 구현 PR은 독립 보안 리뷰 + 병합 전 사용자 수동 승인** | (1) §9, (2) §8 |
 | 세션 기기 정보 범위(`osFamily`·`appVersion`만, `deviceName` 없음) | 확정(D-B2-08) | (1) §6 |
+| `/me` 권한 분리와 web-bff service scope 2개 | 방향 확정(D-B2-09). **auth·reward·web-bff 구현 PR은 병합 전 사용자 수동 승인**(scope·인가 변경, `policies/global-instructions.md:64-69`) | (2) §3.1·§8 |
+| notification 스트림 `sid` 필수(없으면 401) | **구현 PR 병합 전 사용자 수동 승인**(인증 규칙 변경, `policies/global-instructions.md:64-69`) | (3) §4·§8, (4) R-2b |
+| web-bff 쿠키 경로 Bearer 거부·혼합 요청 규칙(I-6·I-10) | **구현 PR 병합 전 사용자 수동 승인**(인증 규칙 변경) | (2) §4 |
 | SECURITY.md·DECISIONS.md·SERVICE_OWNERSHIP·AUTH_INTERFACE 문구 갱신 | 결정 확정. 문서 반영 PR(R-0) 필요 | (4) R-0 |
 | 운영 활성화(클라이언트 등록·플래그·Nginx) | **미승인 — 운영 배포 승인 필요** | (4) R-7 |
 
-승인이 필요 없다고 판단한 것(계약 리뷰만): 알림 `target`, SSE 상한 기준 변경(운영값 변경은 운영 승인), 스트림 `sid` 필수.
+승인이 필요 없다고 판단한 것(계약 리뷰만): 알림 `target`, SSE 상한 기준 변경(운영값 변경은 운영 승인).
 
 ## 미확인 (각 문서 §미확인 종합)
 

@@ -28,21 +28,67 @@ paths:
     get:
       tags: [desktop-me]
       operationId: desktopGetMe
-      summary: 내 홈 화면 조합 응답(웹과 동일)
+      summary: 내 홈 화면 조합 응답(데스크톱 축소 응답, D-B2-09)
+      description: |
+        진입 권한과 부분 응답을 분리한다(사용자 결정 2026-12-09, D-B2-09). WEB_BFF_BEARER_ENTRY.md §3.1.
+        - 진입에는 `bff.desktop:access`만 요구한다. 데스크톱 토큰에는 auth.account:read·reward:read가 없다.
+        - 사용자는 검증된 토큰의 `sub`로만 정한다. 이 operation은 파라미터를 받지 않는다. 쿼리 파라미터가 있으면 400 VALIDATION_FAILED.
+        - account·rewards는 web-bff 서비스 토큰으로 하위 서비스 간 조회(userId = sub)를 해서 필요한 필드만 돌려준다.
+        - profile·unreadNotificationCount는 받은 데스크톱 토큰을 하위 서비스에 그대로 전달해 가져온다.
+        - 부분 실패: profile·rewards·notifications가 실패하면 해당 필드는 생략하지 않고 null로 두고, 이름을 degraded에 넣는다. 하위 오류 내용은 본문에 싣지 않는다.
+          account가 실패하거나 응답 accountId가 sub와 다르면 전체 503 DEPENDENCY_UNAVAILABLE.
       x-web-twin: bffGetMe
-      x-required-scopes: [bff.desktop:access, auth.account:read, user.profile:read, reward:read, notification:read]
-      x-scope-note: 데스크톱 1단계 등록 scope에 auth.account:read·reward:read가 없다. 해당 필드는 웹과 같은 규칙으로 null + degraded 처리하거나 scope 추가를 결정한다(미결).
+      x-web-twin-exception: 응답이 축소 스키마 DesktopMeView다. 웹 MeView는 바꾸지 않는다(D-B2-09)
+      x-required-scopes: [bff.desktop:access]
+      x-downstream:
+        - service: auth-service
+          operationId: getAccountSummaryForService
+          token: web-bff-service
+          scope: auth.account.summary:read
+          note: 신규 서비스 간 조회. 이름은 구현 PR에서 확정
+        - service: user-service
+          operationId: getMyProfile
+          token: desktop-user-passthrough
+        - service: reward-service
+          operationId: getRewardSummaryForService
+          token: web-bff-service
+          scope: reward.summary:read
+          note: 신규 서비스 간 조회. 이름은 구현 PR에서 확정
+        - service: notification-service
+          operationId: getMyUnreadNotificationCount
+          token: desktop-user-passthrough
       responses:
         "200":
-          description: 조합 결과
+          description: 조합 결과(부분 실패 시 null + degraded)
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MeView"
+                $ref: "#/components/schemas/DesktopMeView"
+              examples:
+                rewardsDegraded:
+                  value:
+                    account:
+                      accountId: 01a22161-fe80-7000-8000-00000000a001
+                      status: ACTIVE
+                      emailVerified: true
+                      mfaEnabled: false
+                      roles: [USER]
+                    profile: null
+                    rewards: null
+                    unreadNotificationCount: 1
+                    degraded: [profile, rewards]
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/BearerInvalid"
         "403":
           $ref: "#/components/responses/BearerForbidden"
+        "503":
+          description: account 조회 실패 또는 응답 accountId ≠ sub. code DEPENDENCY_UNAVAILABLE
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/desktop/v1/me/profile:
     get:
       tags: [desktop-me]
@@ -251,12 +297,75 @@ components:
     Limit:
       $ref: "../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml#/components/parameters/Limit"
   schemas:
+    DesktopMeView:
+      type: object
+      description: 데스크톱 /me 축소 응답(D-B2-09). 필드는 항상 있고 실패한 구성 요소는 null이다.
+      required: [account, profile, rewards, unreadNotificationCount, degraded]
+      properties:
+        account:
+          $ref: "#/components/schemas/DesktopAccountSummary"
+        profile:
+          oneOf:
+            - $ref: "#/components/schemas/Profile"
+            - type: "null"
+        rewards:
+          oneOf:
+            - $ref: "#/components/schemas/DesktopRewardSummary"
+            - type: "null"
+        unreadNotificationCount:
+          type: [integer, "null"]
+          minimum: 0
+        degraded:
+          type: array
+          uniqueItems: true
+          items:
+            enum: [profile, rewards, notifications]
+      additionalProperties: false
+    DesktopAccountSummary:
+      type: object
+      description: 계정 요약. email·linkedProviders·createdAt은 싣지 않는다
+      required: [accountId, status, emailVerified, mfaEnabled, roles]
+      properties:
+        accountId:
+          $ref: "#/components/schemas/Uuid7"
+        status:
+          type: string
+          description: auth-service Account.status 값 그대로(enum은 auth-service 계약을 따른다)
+        emailVerified:
+          type: boolean
+        mfaEnabled:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+    DesktopRewardSummary:
+      type: object
+      description: 보상 요약. userId는 싣지 않는다(sub와 같다)
+      required: [totalExperience, level, levelPolicyVersion, nextLevelRequiredTotalExperience, pointBalance]
+      properties:
+        totalExperience:
+          type: integer
+          minimum: 0
+        level:
+          type: integer
+          minimum: 0
+        levelPolicyVersion:
+          type: integer
+          minimum: 1
+        nextLevelRequiredTotalExperience:
+          description: 최대 레벨이면 null
+          type: [integer, "null"]
+          minimum: 1
+        pointBalance:
+          type: integer
+          minimum: 0
+      additionalProperties: false
     Uuid7:
       $ref: "../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml#/components/schemas/Uuid7"
     Problem:
       $ref: "../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml#/components/schemas/Problem"
-    MeView:
-      $ref: "../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml#/components/schemas/MeView"
     Profile:
       $ref: "../../../contracts/common-platform/v0.1.0-draft/web-bff/openapi/web-bff.openapi.yaml#/components/schemas/Profile"
     ProfilePatch:

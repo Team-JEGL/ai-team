@@ -34,6 +34,9 @@
 | K-11 | notification-service 설정 | `max-per-session` 신규, `max-per-user` 기본 2→6 | 설정 | 계약 아님(README) | 호환 |
 | K-12 | platform-common `ResourceRef` | 재사용만 한다 | 없음 | 1.0.0 유지 | 호환 |
 | K-13 | 이벤트(CloudEvents) | 변경 없음 | — | — | 해당 없음 |
+| K-14 | web-bff 데스크톱 문서 | `desktopGetMe` 응답 축소 스키마 `DesktopMeView`(D-B2-09). 웹 `MeView` 변화 없음 | 새 스키마 | 새 문서 안에서 추가 | 호환 |
+| K-15 | auth-service scope 카탈로그, auth·reward OpenAPI | web-bff service scope `auth.account.summary:read`·`reward.summary:read`, 서비스 간 조회 operation 2개 추가 | 추가 | 카탈로그·`info.version` minor | 호환. **인가 변경이라 구현 PR 수동 승인** |
+| K-16 | notification-service 스트림 | `sid` 없는 토큰 401(N-3) | 인증 규칙 강화 | minor | 호환(정상 토큰 영향 없음). **인증 규칙 변경이라 구현 PR 수동 승인** |
 
 **결론: 비호환 REST·이벤트 변경이 없다.** `/api/v2/`도 `.v2` 이벤트도 필요 없다. 계약 문서상 정책을 바꾸는 항목은 K-4 하나다(사용자 위임 클라이언트 정의 확장). 이것은 버전 문제가 아니라 결정 문제이고, 2026-12-09에 확정됐다(D-B2-05·07).
 
@@ -66,20 +69,22 @@ contracts/common-platform/desktop-v0.1.0/
 |---|---|---|---|---|
 | R-0 | 확정 결정(D-B2-01~08, 2026-12-09)의 문서 반영: DECISIONS 등재, SECURITY.md "데스크톱 공개 클라이언트" 절(절대 수명 90일 포함), web-bff 책임 문구 갱신(SERVICE_OWNERSHIP·ARCHITECTURE) | ai-team | 이 초안 리뷰 | 결정은 확정. 문서 PR 독립 리뷰 |
 | R-1 | 공식 계약 패키지 `desktop-v0.1.0` + `check-desktop.mjs` | ai-team | R-0 | 계약 리뷰(독립 리뷰) |
-| R-2 | notification-service N-1~N-5(`target`, 상한, `sid`) | notification-service | R-1 | 계약 리뷰. 운영값 변경은 운영 승인 |
-| R-3a | auth-service 공개 클라이언트 기능 C-1~C-8, C-10~C-11. **운영 설정에는 `desktop-app`을 등록하지 않는다**(기능만 배포) | auth-service | R-1 | **별도 PR: 독립 보안 리뷰 + 병합 승인**(D-B2-05 조건) |
+| R-2a | notification-service N-1·N-2·N-4·N-5(`target`, 상한, 429 `limit`) | notification-service | R-1 | 계약 리뷰. 운영값 변경은 운영 승인 |
+| R-2b | notification-service N-3(스트림 `sid` 필수, 없으면 401) | notification-service | R-1 | **인증 규칙 변경 — 병합 전 사용자 수동 승인**(`policies/global-instructions.md:64-69`) |
+| R-3a | auth-service 공개 클라이언트 기능 C-1~C-8, C-10~C-11, web-bff service scope `auth.account.summary:read`와 계정 요약 서비스 간 조회(D-B2-09). **운영 설정에는 `desktop-app`을 등록하지 않는다**(기능만 배포) | auth-service | R-1 | **별도 PR: 독립 보안 리뷰 + 병합 전 사용자 수동 승인**(D-B2-05 조건, 인증·scope 변경 `policies/global-instructions.md:64-69`) |
 | R-3b | auth-service 세션 기기 메타데이터 C-9(`osFamily`·`appVersion`만, 마이그레이션 V7) | auth-service | R-3a | 별도 PR 리뷰·병합 승인 |
-| R-4 | web-bff Bearer 체인·경로·SSE 중계. `bff.desktop.enabled=false`로 배포 | web-bff | R-3a(audience `web-bff`·scope 존재) | **별도 PR: 독립 보안 리뷰 + 병합 승인** |
-| R-5 | 개발 환경 활성화: auth에 `desktop-app` 등록, BFF 플래그 on, Nginx `/api/desktop/` 경로·속도 제한 확인 | infrastructure | R-2, R-3a, R-4 | 개발 환경 변경 |
+| R-3c | reward-service 보상 요약 서비스 간 조회와 service scope `reward.summary:read` 검사(D-B2-09). scope 등록 자체는 R-3a의 auth-service | reward-service | R-3a | **병합 전 사용자 수동 승인**(인가 변경, `policies/global-instructions.md:64-69`) |
+| R-4 | web-bff Bearer 체인·경로·SSE 중계, `/me` 서비스 토큰 조회, 쿠키 경로 Bearer 거부(I-6). `bff.desktop.enabled=false`로 배포 | web-bff | R-3a, R-3c(audience `web-bff`·scope·서비스 간 조회 존재) | **별도 PR: 독립 보안 리뷰 + 병합 전 사용자 수동 승인**(인증 규칙 변경 `policies/global-instructions.md:64-69`) |
+| R-5 | 개발 환경 활성화: auth에 `desktop-app` 등록, BFF 플래그 on, Nginx `/api/desktop/` 경로·속도 제한 확인 | infrastructure | R-2a, R-2b, R-3a, R-3c, R-4 | 개발 환경 변경 |
 | R-6 | 데스크톱 앱 B4 연동(로그인·토큰 보관·SSE) | 데스크톱 저장소(PB-D-03) | R-5, 스택 확정(B1) | Figma 게이트(화면 부분) |
 | R-7 | 운영 활성화(클라이언트 등록 + 플래그 on) | auth·web-bff·infrastructure | R-6 검증 | **운영 배포 승인** |
 
-- 병렬: R-2와 R-3a는 서로 독립이다(ROADMAP 1.1). R-4는 R-3a 뒤에 한다. scope·audience가 없으면 데스크톱 토큰이 V-3·V-5 검증을 통과할 수 없다.
+- 병렬: R-2a·R-2b와 R-3a는 서로 독립이다(ROADMAP 1.1). R-4는 R-3a 뒤에 한다. scope·audience가 없으면 데스크톱 토큰이 V-3·V-5 검증을 통과할 수 없다.
 - 순서 이유: 하위 호환 확장(R-2)과 기능 배포(R-3a·R-4)를 먼저 하고, 활성화(R-5·R-7)를 설정으로 나중에 한다. 그러면 배포와 노출이 분리돼 되돌리기 쉽다.
 - 롤백:
   - R-7·R-5는 클라이언트 등록 제거와 플래그 off로 즉시 되돌린다. 이미 발급된 데스크톱 Refresh Token은 클라이언트 등록이 없으면 쓸 수 없다. 정리는 세션 일괄 폐기로 한다.
   - R-3b의 컬럼은 nullable이라 이전 버전이 무시한다.
-  - R-2의 `target`은 계산 필드라 롤백해도 데이터 영향이 없다.
+  - R-2a의 `target`은 계산 필드라 롤백해도 데이터 영향이 없다.
 
 ## 5. 기존 작업과의 충돌
 
