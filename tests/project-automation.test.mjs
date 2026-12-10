@@ -12,10 +12,172 @@ test('real roadmap parser: legacy 14 and expansion 10',()=>{const s=p.readRoadma
 test('migration replaces hook and prompt, preserves custom data and is idempotent',()=>{const old={defaultRunner:'codex',systemPrompt:'pwsh -NoProfile -File C:/AI/ai-team/scripts/Invoke-GitHub.ps1 api user --jq .login\nC:\\AI\\projects\\<repository>',custom:{keep:1},worktreeLifecycle:{afterCreate:[{id:'id',command:"pwsh.exe -NoProfile -NonInteractive -File 'C:/AI/ai-team/scripts/Configure-Worktree.ps1' -ProjectRoot {{ root_path }}"},{id:'custom',command:'echo keep'}],beforeRemove:[]}};const next=migrateConfig(old,repo);assert.equal(next.defaultRunner,old.defaultRunner);assert.deepEqual(next.custom,old.custom);assert.equal(next.worktreeLifecycle.afterCreate[0].id,'id');assert.equal(next.worktreeLifecycle.afterCreate[0].command,'node {{ root_path }}/../../ai-team/scripts/configure-worktree.mjs --project-root {{ root_path }}');assert.equal(next.worktreeLifecycle.afterCreate[1].command,'echo keep');assert.match(next.systemPrompt,/invoke-github\.mjs/);assert.ok(!next.systemPrompt.includes('pwsh'));assert.deepEqual(migrateConfig(next,repo),next);const compound={worktreeLifecycle:{afterCreate:[{id:'c',command:"pwsh -NoProfile -File C:/AI/ai-team/scripts/Configure-Worktree.ps1 -ProjectRoot {{ root_path }} && npm ci"}]}},warnings=[];assert.deepEqual(migrateConfig(compound,repo,warnings).worktreeLifecycle.afterCreate,compound.worktreeLifecycle.afterCreate);assert.equal(warnings.length,1);});
 test('initializer rejects unknown and unapproved catalog entry without tools/network',()=>{const r=args(path.join(sourceRoot,'scripts/initialize-project.mjs'),'--repository','not-in-catalog','--pass-thru');assert.equal(r.status,2);assert.equal(JSON.parse(r.stdout).at(-1).Status,'decision');});
 test('environment scan required missing exit 3 and valid JSON',()=>{const r=args(path.join(sourceRoot,'scripts/test-dev-environment.mjs'),'--require','team-jegl-nonexistent','--json');assert.equal(r.status,3);assert.equal(JSON.parse(r.stdout).find(x=>x.Name==='team-jegl-nonexistent').Found,false);});
-test('initializer: mocked GitHub and Cezar, dry run, failure, apply, idempotency', {skip:process.platform==='win32'},()=>{
- const f=path.join(tmp,'init-fixture');fs.mkdirSync(f,{recursive:true});const ar=path.join(f,'AI'),r=path.join(ar,'projects/infrastructure'),remote=path.join(f,'remote'),bin=path.join(f,'bin'),gh=path.join(f,'mock-github.mjs'),cez=path.join(f,'mock-cezar.mjs');fs.mkdirSync(bin);fs.writeFileSync(path.join(bin,'ssh'),'#!/bin/sh\nexit 1\n',{mode:0o755});fs.writeFileSync(path.join(bin,'gh'),'#!/bin/sh\nexit 1\n',{mode:0o755});fs.mkdirSync(remote);git(remote,'init','--quiet','--initial-branch=main');git(remote,'-c','user.name=fixture','-c','user.email=fixture@example.test','commit','--allow-empty','-qm','fixture');fs.writeFileSync(gh,`import fs from 'node:fs';const a=process.argv.slice(2),p=process.env.FIXTURE;if(process.env.TEAMJEGL_GITHUB_ACCOUNT!=='42jeelee')process.exit(1);if(a[0]==='api'){console.log('42jeelee');process.exit(0)}if(a[1]==='view'){if(fs.existsSync(p+'/error')){console.error('auth failed');process.exit(1)}if(fs.existsSync(p+'/created')){console.log(JSON.stringify({name:'infrastructure',visibility:'PRIVATE'}));process.exit(0)}console.error("Could not resolve to a Repository with the name 'Team-JEGL/infrastructure'");process.exit(1)}if(a[1]==='create'){fs.writeFileSync(p+'/created','');process.exit(0)}process.exit(1);`);fs.writeFileSync(cez,`import fs from 'node:fs';const a=process.argv.slice(2),p=process.env.FIXTURE+'/registry';if(a[1]==='list'){if(fs.existsSync(p))console.log('  ✓ infrastructure  '+fs.readFileSync(p,'utf8'));}else if(a[1]==='add'){fs.writeFileSync(p,a[2]);}else process.exit(1);`);
- const env={...process.env,AI_TEAM_ROOT:ar,FIXTURE:f,PATH:bin+path.delimiter+process.env.PATH,GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'url.'+remote+'.insteadOf',GIT_CONFIG_VALUE_0:'git@github.com:Team-JEGL/infrastructure.git'};const exec=(...a)=>{const t=spawnSync(process.execPath,[path.join(sourceRoot,'scripts/initialize-project.mjs'),'--repository','infrastructure','--github-command',gh,'--cezar-command',cez,'--pass-thru',...a],{encoding:'utf8',env});return {code:t.status,rows:JSON.parse(t.stdout)};};let q=exec();assert.equal(q.code,0,JSON.stringify(q.rows));assert.equal(q.rows.find(x=>x.Step==='remote').Status,'planned');assert.ok(!fs.existsSync(r)&&!fs.existsSync(path.join(f,'created'))&&!fs.existsSync(path.join(f,'registry')));fs.writeFileSync(path.join(f,'error'),'');q=exec('--apply');assert.equal(q.code,4);assert.ok(!fs.existsSync(path.join(f,'created')));fs.unlinkSync(path.join(f,'error'));q=exec('--apply');assert.equal(q.code,0,JSON.stringify(q.rows));const conf=readJson(path.join(r,'.ai/cezar/config.json'));assert.equal(conf.defaultRunner,'codex');assert.deepEqual(conf.worktreeLifecycle.beforeRemove,[]);assert.match(conf.worktreeLifecycle.afterCreate[0].command,/configure-worktree\.mjs/);assert.equal(fs.readdirSync(path.join(r,'.ai/cezar/workflows')).length,7);q=exec('--apply');assert.equal(q.code,0,JSON.stringify(q.rows));assert.ok(!q.rows.some(x=>x.Status==='changed'),JSON.stringify(q.rows));
+test('milestone 2 service bootstrap entries explicitly authorize public creation', () => {
+    for (const name of ['social-service', 'content-service', 'community-service', 'asset-service']) {
+        assert.equal(c.Repositories[name].Visibility, 'Public', name);
+        assert.equal(c.Repositories[name].Create, true, name);
+        assert.equal(c.Repositories[name].Login, '42jeelee', name);
+    }
 });
+
+for (const { scenario, name, visibility, expected } of [
+    { scenario: 'default', name: 'infrastructure', expected: 'private' },
+    { scenario: 'public', name: 'community-service', expected: 'public' },
+    { scenario: 'private', name: 'community-service', visibility: "'Private'", expected: 'private' },
+    { scenario: 'invalid', name: 'community-service', visibility: "'Internal'" },
+    { scenario: 'null', name: 'community-service', visibility: '$null' },
+]) {
+    test(`initializer visibility: ${scenario}`, { skip: process.platform === 'win32' }, () => {
+        const fixture = path.join(tmp, `init-${scenario}`);
+        fs.mkdirSync(fixture);
+        const aiRoot = path.join(fixture, 'AI');
+        const project = path.join(aiRoot, 'projects', name);
+        const remote = path.join(fixture, 'remote');
+        const bin = path.join(fixture, 'bin');
+        const github = path.join(fixture, 'mock-github.mjs');
+        const cezar = path.join(fixture, 'mock-cezar.mjs');
+        const created = path.join(fixture, 'created');
+        const registry = path.join(fixture, 'registry');
+        const requests = path.join(fixture, 'requests');
+        const slug = `Team-JEGL/${name}`;
+
+        let checkout = sourceRoot;
+        if (visibility !== undefined) {
+            checkout = path.join(fixture, 'checkout');
+            for (const dir of ['scripts', 'config', 'workflows', 'policies', 'skills']) {
+                fs.cpSync(path.join(sourceRoot, dir), path.join(checkout, dir), { recursive: true });
+            }
+            const docs = path.join(checkout, c.SpecificationDirectory);
+            fs.mkdirSync(docs, { recursive: true });
+            for (const file of ['ARCHITECTURE.md', 'ROADMAP.md']) {
+                fs.copyFileSync(specification(file), path.join(docs, file));
+            }
+            const catalogPath = path.join(checkout, 'config/repositories.psd1');
+            const catalogText = fs.readFileSync(catalogPath, 'utf8');
+            fs.writeFileSync(catalogPath, catalogText.replace(
+                /('community-service'.*Visibility = )'Public'/,
+                (_, key) => key + visibility,
+            ));
+        }
+
+        fs.mkdirSync(bin);
+        for (const tool of ['ssh', 'gh']) {
+            fs.writeFileSync(path.join(bin, tool), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        }
+        fs.mkdirSync(remote);
+        git(remote, 'init', '--quiet', '--initial-branch=main');
+        git(remote, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '--allow-empty', '-qm', 'fixture');
+        fs.writeFileSync(github, `
+            import fs from 'node:fs';
+            const args = process.argv.slice(2);
+            const fixture = process.env.FIXTURE;
+            fs.appendFileSync(fixture + '/requests', JSON.stringify(args) + '\\n');
+            if (process.env.TEAMJEGL_GITHUB_ACCOUNT !== '42jeelee') process.exit(1);
+            if (args[0] === 'api') {
+                console.log('42jeelee');
+            } else if (args[1] === 'view') {
+                if (fs.existsSync(fixture + '/error')) {
+                    console.error('auth failed');
+                    process.exit(1);
+                }
+                if (!fs.existsSync(fixture + '/created')) {
+                    console.error("Could not resolve to a Repository with the name '${slug}'");
+                    process.exit(1);
+                }
+                console.log(JSON.stringify({ name: '${name}', visibility: fs.readFileSync(fixture + '/created', 'utf8') }));
+            } else if (args[1] === 'create') {
+                fs.writeFileSync(fixture + '/created', args[3].slice(2).toUpperCase());
+            } else {
+                process.exit(1);
+            }
+        `);
+        fs.writeFileSync(cezar, `
+            import fs from 'node:fs';
+            const [, action, project] = process.argv.slice(2);
+            const registry = process.env.FIXTURE + '/registry';
+            if (action === 'list') {
+                if (fs.existsSync(registry)) console.log('  ✓ ${name}  ' + fs.readFileSync(registry, 'utf8'));
+            } else if (action === 'add') {
+                fs.writeFileSync(registry, project);
+            } else {
+                process.exit(1);
+            }
+        `);
+        const env = {
+            ...process.env,
+            AI_TEAM_ROOT: aiRoot,
+            CEZ_SINGLE_PROJECT: '0',
+            FIXTURE: fixture,
+            PATH: bin + path.delimiter + process.env.PATH,
+            GIT_CONFIG_COUNT: '1',
+            GIT_CONFIG_KEY_0: 'url.' + remote + '.insteadOf',
+            GIT_CONFIG_VALUE_0: `git@github.com:${slug}.git`,
+        };
+        const runInitializer = (...options) => {
+            const result = spawnSync(process.execPath, [
+                path.join(checkout, 'scripts/initialize-project.mjs'),
+                '--repository', name, '--github-command', github, '--cezar-command', cezar,
+                '--pass-thru', ...options,
+            ], { encoding: 'utf8', env, timeout: 15000 });
+            assert.ifError(result.error);
+            const rows = JSON.parse(result.stdout);
+            return { code: result.status, rows, remote: rows.find(row => row.Step === 'remote') };
+        };
+
+        const preview = runInitializer();
+        if (!expected) {
+            for (const result of [preview, runInitializer('--apply')]) {
+                assert.equal(result.code, 2);
+                assert.equal(result.rows.at(-1).Step, 'catalog');
+                assert.match(result.rows.at(-1).Detail, /Visibility/);
+            }
+            assert.equal(fs.existsSync(requests), false);
+            assert.equal(fs.existsSync(path.dirname(project)), false);
+            return;
+        }
+
+        const createArgs = ['repo', 'create', slug, `--${expected}`, '--add-readme'];
+        assert.equal(preview.code, 0, JSON.stringify(preview.rows));
+        assert.equal(preview.remote.Status, 'planned');
+        assert.equal(preview.remote.Command, createArgs.join(' '));
+        for (const target of [created, project, registry]) assert.equal(fs.existsSync(target), false);
+
+        if (scenario === 'default') {
+            const error = path.join(fixture, 'error');
+            fs.writeFileSync(error, '');
+            assert.equal(runInitializer('--apply').code, 4);
+            assert.equal(fs.existsSync(created), false);
+            fs.unlinkSync(error);
+        }
+
+        const applied = runInitializer('--apply');
+        assert.equal(applied.code, 0, JSON.stringify(applied.rows));
+        assert.equal(applied.remote.Status, 'changed');
+        assert.equal(applied.remote.Command, preview.remote.Command);
+        assert.equal(fs.readFileSync(created, 'utf8'), expected.toUpperCase());
+        const conf = readJson(path.join(project, '.ai/cezar/config.json'));
+        assert.equal(conf.defaultRunner, 'codex');
+        assert.deepEqual(conf.worktreeLifecycle.beforeRemove, []);
+        assert.match(conf.worktreeLifecycle.afterCreate[0].command, /configure-worktree\.mjs/);
+        assert.equal(fs.readdirSync(path.join(project, '.ai/cezar/workflows')).length, 7);
+
+        const again = runInitializer('--apply');
+        assert.equal(again.code, 0, JSON.stringify(again.rows));
+        assert.equal(again.remote.Status, 'ok');
+        assert.ok(!again.rows.some(row => row.Status === 'changed'), JSON.stringify(again.rows));
+
+        const actual = expected === 'public' ? 'PRIVATE' : 'PUBLIC';
+        fs.writeFileSync(created, actual);
+        const mismatch = runInitializer('--apply');
+        assert.equal(mismatch.code, 0, JSON.stringify(mismatch.rows));
+        assert.equal(mismatch.remote.Status, 'warning');
+        assert.match(mismatch.remote.Detail, new RegExp(`현재 ${actual}`));
+        assert.equal(fs.readFileSync(created, 'utf8'), actual);
+        assert.deepEqual(fs.readFileSync(requests, 'utf8').trim().split('\n')
+            .map(line => JSON.parse(line)).filter(([command, action]) => command === 'repo' && action !== 'view'),
+        [createArgs]);
+    });
+}
 test('GitHub wrapper rejects wrong identity and checks selected account without printing token', {skip:process.platform==='win32'},()=>{const f=path.join(tmp,'gh-fixture');fs.mkdirSync(f);const exe=path.join(f,'gh');fs.writeFileSync(exe,`#!/usr/bin/env node\nconst a=process.argv.slice(2);if(a[0]==='auth'&&a[1]==='token'){if(process.env.GH_TOKEN||process.env.GITHUB_TOKEN)process.exit(8);console.log('mock-secret');process.exit(0)}if(a[0]==='api'&&process.env.GH_TOKEN==='mock-secret'){if(a.includes('user'))console.log('42jeelee');else console.log('ok');process.exit(0)}process.exit(9);`,{mode:0o755});const script=path.join(sourceRoot,'scripts/invoke-github.mjs'),env={...process.env,PATH:f+path.delimiter+process.env.PATH,GH_TOKEN:'old-token',GITHUB_TOKEN:'other-token',TEAMJEGL_GITHUB_ACCOUNT:'42jeelee'};let q=spawnSync(process.execPath,[script,'api','repos/Team-JEGL/ai-team'],{encoding:'utf8',env,cwd:repo});assert.equal(q.status,0,q.stderr);assert.equal(q.stdout.trim(),'ok');assert.ok(!q.stdout.includes('mock-secret'));q=spawnSync(process.execPath,[script,'api','user'],{encoding:'utf8',env:{...env,TEAMJEGL_GITHUB_ACCOUNT:'ggyaal'},cwd:repo});assert.notEqual(q.status,0);});
 
 // Catalog single source (re-review B4): config/repositories.psd1 is the only tracked catalog. A local

@@ -160,7 +160,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/project-automation.test.mjs`(Node)와 `tests/Test-ProjectAutomation.ps1`(Windows PowerShell)이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로 비공개 생성할 계획이다. `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/project-automation.test.mjs`(Node)와 `tests/Test-ProjectAutomation.ps1`(Windows PowerShell)이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. 마일스톤 2 착수 준비로 `social-service`, `content-service`, `community-service`, `asset-service`에 공개 생성(`Visibility = Public`)을 명시했다. 실제 생성은 사용자가 42jeelee 계정으로 실행하며, 필수 CI에 비밀정보 스캔을 포함한다(Q-02 변경, 2026-12-10). `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -175,9 +175,11 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
 | social-service | 관계, 추천서, 소셜 피드, 프라이버시 (그룹·초대는 community-service로 이동, D-V41-07) | New | 없음 |
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
+| community-service | 커뮤니티 공간, 멤버십, 가입, 초대 | New | 없음 |
+| asset-service | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
-**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 7개는 v3 §5로 확정된 서비스다. Q-02(2026-11-30 확정)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 만든다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
+**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 6개는 v3 §5로 확정된 서비스다. Q-02(2026-12-10 변경)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소의 공개 생성을 카탈로그에 명시한다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
 
 | 계획 서비스 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -186,7 +188,6 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | `schedule-service` | 통합 일정과 참석 | New | 없음 |
 | `deliberation-service` | 범용 절차·숙의·재판·거버넌스 | New | 없음 |
 | `moderation-service` | 신고, 조사, 제재 결정 | New | 없음 |
-| `asset-service` | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
 | `commerce-service` | 상점, 거래, 경매, 정산 | New | 없음 |
 
 `badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. Q-01(2026-11-30 확정)에 따라 PR #10에서 카탈로그 항목을 제거했으며 `badge_db`는 보존한다([DECISIONS](DECISIONS.md)).
