@@ -49,5 +49,5 @@
 | 공개 범위 판정 데이터 | user-service가 `social.relationship.events`(follow-created·deleted, block-*)로 팔로워 조회 모델을 만든다 | 조회마다 social 동기 호출(결합·지연 전파) |
 | 미확정 값의 자리 | `PolicyKey` 문자열 패턴(`^[A-Z][A-Z0-9_]{1,39}$`)으로 두고, 확정 후 enum으로 좁힌다 | 필드 자체를 두지 않음(확정 후 필드 추가) |
 | 그룹 명의 행위 기록 | `ActorContext{principal, executedBy(USER), authority{groupId, role}}`, principal GROUP이면 authority 필수 | 실행자만 기록 |
-| 관계 이벤트 집계 | 같은 사용자 쌍은 relationshipId·blockId를 재사용해 한 파티션으로 순서 보장 | 매번 새 ID |
+| 관계 이벤트 집계 | 같은 팔로워→대상 쌍은 relationshipId를 재사용해 한 파티션으로 순서 보장. blockId는 차단 하나의 식별자로, 차단 중 재요청은 기존 값을 돌려주고 해제 후 재차단은 새 값을 쓴다(재차단 이벤트는 다른 파티션일 수 있음, social-service PR #1 구현) | 매번 새 ID |
 | 이벤트 type 이름 | `EVENT_CONTRACT_PLAN` §5 후보를 T-0 검증기 규칙(type은 Topic 접두어로 시작)에 맞춰 조정(README 표) | Topic 이름을 바꾼다(ROADMAP 계약 인계점과 충돌) |
