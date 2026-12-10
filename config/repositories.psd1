@@ -21,8 +21,10 @@
         'challenge-service'    = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'notification-service' = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'web-bff'              = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
-        'social-service'       = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
-        'content-service'      = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
+        'social-service'       = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
+        'content-service'      = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
+        'community-service'    = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
+        'asset-service'        = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
         'platform-web'         = @{ Role = 'frontend'; Login = 'ggyaal'; Runner = 'antigravity'; Create = $true }
     }
 }

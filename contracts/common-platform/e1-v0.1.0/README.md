@@ -6,7 +6,7 @@
 - 독립 재검토: Codex Cezar 태스크 `893495cb`가 ai-team PR #11 HEAD `270c46a`를 재검토해 승인했다(2026-12-01 12:24 UTC). 기록은 "차단 3건 해소, 신규 차단 없음, 검증 PASS 292/118·FAIL 0"이다.
 - 병합: PR #11은 2026-12-01 12:36 UTC에 main에 병합됐다(병합 커밋 `30e9f99`).
 - T-A 기준 재검증(ROADMAP Wave 1 승인 조건): platform-common `common-contracts` 1.0.0(origin/main `d59dc34`) 스키마로 다시 실행해 통과했다. T-0 검증기는 PASS 292 / FAIL 0, `tools/check-e1.mjs`는 PASS 118 / FAIL 0이다(ai-team PR #14 재실행, 2026-12-01).
-- 범위 주의: social 그룹 부분은 V4.1 "Group → Community" 확정(`docs/common-platfom/DECISIONS.md` Q-27, D-V41-07, 2026-12-02)에 따라 **superseded 예정**이다. social에는 Group을 구현하지 않고, 그룹 기능은 community 계약(V41-C1)으로 옮긴다. 이 계약 버전의 본문·스키마는 바꾸지 않는다. 승인은 이 계약 버전에 대한 것이다. V4.1 공개 계약 필드(Q-30 확정: 기존 값 유지 + 매핑)와 Q-07 팔로우 확정값(D-V41-11) 반영은 다음 계약 버전에서 한다.
+- 범위 주의: social 그룹 부분은 V4.1 "Group → Community" 확정(`docs/common-platfom/DECISIONS.md` Q-27, D-V41-07, 2026-12-02)에 따라 **superseded 예정**이다. social에는 Group을 구현하지 않고, 그룹 기능은 community 계약(V41-C1)으로 옮긴다. 이 계약 버전의 본문·스키마는 바꾸지 않는다. 승인은 이 계약 버전에 대한 것이다. V4.1 공개 계약 필드(Q-30), Q-07 팔로우·차단·뮤트(D-V41-11·16), Q-09 사용자 등록·관리자 검수 후 공개 및 외부 식별자 저장(D-V41-18)은 후속 계약에 반영한다. Q-08 Community 역할·가입 방식·인원 상한(D-V41-17)은 Community 계약 반영 대상이다. Q-09 외부 API 호출은 하지 않으며, 제공자는 비용 확인 후 결정한다.
 요구: `docs/common-platfom/ROADMAP.md` 4.1·4.2(T-C)·5장 T-C, `DECISIONS.md`의 확정 결정(Q-04 공개 범위, Q-05 닉네임 규칙).
 
 계약 문서만 있다. 서비스 코드와 저장소는 만들지 않았다. 각 서비스 폴더는 저장소가 생기면 그 저장소의 `contracts/`로 옮긴다(D-V3-11).
@@ -34,7 +34,7 @@
 | `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
 | `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
 | `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 예약(Q-07·Q-08·Q-09·D-B12·D-B16), 새 미확정 E1-D01~07 |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 미결(D-B12·D-B16·E1-D01~07, Q-09 외부 API 제공자) |
 | [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
 | [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
