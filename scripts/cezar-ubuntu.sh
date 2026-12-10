@@ -9,6 +9,7 @@ export PATH="$HOME/.local/bin:$PATH"
 if ! command -v cezar >/dev/null || ! command -v node >/dev/null; then
     export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
     if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+        # shellcheck source=/dev/null
         . "$NVM_DIR/nvm.sh" --no-use
         nvm use --silent default
     fi
