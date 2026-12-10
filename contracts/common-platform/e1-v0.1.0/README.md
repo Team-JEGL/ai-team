@@ -34,11 +34,38 @@
 | `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
 | `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
 | `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 미결(D-B12·D-B16·E1-D01~07, Q-09 외부 API 제공자) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 미결(D-B12·D-B16·E1-D01~08, Q-09 외부 API 제공자, Q-37) |
 | [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
 | [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
 | [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 |
+
+## 첫 구현 단위 후속 명문화 (2026-12-11)
+
+content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로우, 병합 `70eaf33`)에서 나온 계약 차이를 반영했다. 병합된 구현과 같은 동작만 적었다. 스키마 형태와 기존 응답 코드는 바꾸지 않았고 설명과 결정 참조만 보탰다.
+
+### Category 정책
+
+| 항목 | 규칙 | 계약 위치 |
+|---|---|---|
+| 상위 오류 | `parentKey`의 카테고리가 없으면 400 `VALIDATION_FAILED`(pointer `/parentKey`, code `NOT_FOUND`), 비활성이면 같은 400에 code `INACTIVE` | content OpenAPI `createCategory`·`updateCategory` |
+| 비활성 상위 | 비활성 상위에는 새로 연결할 수 없다. 이미 연결된 하위는 유지한다. 같은 상위를 다시 지정하는 PATCH와 이름·사용 여부 변경은 허용한다. 판정은 직계 상위만 보며 조상의 비활성은 하위로 전파하지 않는다 | `updateCategory`, `Category.active` |
+| 순환 | 카테고리 상하위 순환도 409 `CONTENT_PARENT_CYCLE`이다(아래 오류 코드 표) | `updateCategory` |
+| 없는 key | 404 `RESOURCE_NOT_FOUND`. 경로 key가 `CategoryKey` 형식에 맞지 않아도 400으로 나누지 않고 같은 404를 반환한다 | `updateCategory` |
+| `names` PATCH | 언어별 추가·교체만 한다. 요청에 없는 언어는 유지한다. 언어 삭제는 지원하지 않는다 | `updateCategory`, `CategoryPatch.names` |
+| 권한 | 관리 API(POST·PATCH)는 사용자 토큰, `content.category:manage`, MFA(`amr`)가 모두 필요하다. 관리자 역할 매핑 D-B16은 **미결**이다 | `createCategory`·`updateCategory` |
+| 목록 | `key` 오름차순. 비활성 카테고리도 포함한다. `parentKey`가 없으면 전체 평면 목록, 있으면 직속 하위만 반환한다 | `listCategories` |
+| 이벤트 | `content.category.*`는 이 버전에 추가하지 않는다. 카테고리 변경은 이벤트를 남기지 않는다. 도입 여부는 E1-D08(미정) | [DECISIONS_PENDING](DECISIONS_PENDING.md#3-e1-계약-작성-중-드러난-새-미확정-항목-e1-d) |
+
+**경로 key 형식 오류를 404로 둔 이유.** 형식에 맞지 않는 key로는 카테고리를 만들 수 없으므로 그 경로의 리소스는 항상 없다. 그래서 "리소스 없음"이 사실과 맞는다. 병합된 content-service 구현이 이미 404를 반환하므로 계약을 구현에 맞추면 소비자가 새로 분기할 일이 없다. 400과 404를 나누면 클라이언트가 같은 "없음" 상황을 두 갈래로 처리해야 하는데, 얻는 정보는 형식 검사 결과뿐이다. 본문 입력(`parentKey` 등)의 형식 오류는 그대로 400 `VALIDATION_FAILED`다.
+
+### Social 관계 규칙
+
+| 항목 | 규칙 | 계약 위치 |
+|---|---|---|
+| 차단에 따른 관계 해제 알림 | 차단 때문에 해제된 관계의 `social.relationship.follow-deleted.v1`(reason `BLOCKED`)로는 어느 쪽 사용자에게도 알림을 보내지 않는다. notification-service 등 소비자는 이 이벤트를 알림 없이 건너뛴다. 근거는 D-V41-16(차단 사실 비통지)이다 | follow-deleted·block-created 스키마 `description`, follow-deleted `x-consumers` |
+| `followApproval` 기본값 | 값은 `PUBLIC`(즉시 팔로우)·`PRIVATE`(요청·승인)이다(D-V41-11). 설정한 적 없는 계정의 기본값은 `PUBLIC`이다(D-V41-23) | social OpenAPI `SocialSettings`, `getMySocialSettings`·`updateMySocialSettings` |
+| 비공개 → 공개 전환 시 대기 요청 | 자동 승인할지 유지할지는 Q-37(미결). 첫 구현은 대기 상태로 두며, 소비자는 이 동작에 의존하지 않는다 | `updateMySocialSettings`(`x-pending-decision: Q-37`) |
 
 ## 이벤트 type 이름 (EVENT_CONTRACT_PLAN §5 후보와의 차이)
 
@@ -64,6 +91,8 @@ T-0 검증기는 type이 Topic 접두어(`<topic>`에서 `.events`를 뺀 값)�
 | social | `SOCIAL_RELATIONSHIP_BLOCKED`, `SOCIAL_GROUP_FULL`, `SOCIAL_GROUP_ALREADY_MEMBER`, `SOCIAL_GROUP_JOIN_NOT_ALLOWED`, `SOCIAL_GROUP_LAST_MANAGER`, `SOCIAL_INVITATION_NOT_PENDING` | 409 |
 | content | `CONTENT_NOT_FOUND` | 404 |
 | content | `CONTENT_CATEGORY_KEY_EXISTS`, `CONTENT_PARENT_CYCLE`, `CONTENT_EXTERNAL_ID_EXISTS`, `CONTENT_REVIEW_NOT_PENDING` | 409 |
+
+`CONTENT_PARENT_CYCLE`은 콘텐츠 상하위(`parentId`)와 카테고리 상하위(`parentKey`) 순환에 모두 쓴다. 존재하지 않는 카테고리 key는 공통 code `RESOURCE_NOT_FOUND`(404)로 응답한다.
 
 ## 이식 시 주의
 

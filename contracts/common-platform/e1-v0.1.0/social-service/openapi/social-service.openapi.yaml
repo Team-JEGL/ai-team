@@ -439,7 +439,7 @@ paths:
             - social.relationship:read
       responses:
         "200":
-          description: 설정. 값의 목록과 기본값은 Q-07 확정 후 정한다
+          description: 설정. 설정한 적 없으면 `followApproval=PUBLIC`(D-V41-23)
           content:
             application/json:
               schema:
@@ -451,9 +451,13 @@ paths:
     patch:
       operationId: updateMySocialSettings
       summary: 내 소셜 설정 변경 (JSON Merge Patch)
-      description: Q-07이 정한 값 목록에 없는 키는 400. 확정 전에는 구현하지 않는다
+      description: |
+        `followApproval`은 `PUBLIC`·`PRIVATE` 중 하나다(D-V41-11). 그 밖의 값은 400.
+        `PRIVATE`에서 `PUBLIC`으로 바꿀 때 이미 대기 중인 팔로우 요청을 자동 승인할지 그대로 둘지는 Q-37(미결)이다.
+        social-service 첫 구현은 기존 요청을 대기 상태로 둔다. 소비자는 이 동작에 의존하지 않는다.
       x-pending-decision:
         - Q-07
+        - Q-37
       security:
         - platformOidc:
             - social.relationship:write
@@ -1506,7 +1510,10 @@ components:
         followApproval:
           allOf:
             - $ref: "#/components/schemas/PolicyKey"
-          description: 팔로우 승인 방식(즉시 팔로우 / 요청·승인 등). 값 목록·기본값은 Q-07
+          description: |
+            팔로우 승인 방식. `PUBLIC`은 즉시 팔로우, `PRIVATE`은 요청·승인이다(D-V41-11).
+            설정한 적 없는 계정의 기본값은 `PUBLIC`이다(D-V41-23). 스키마를 enum으로 좁히는 일은 후속 계약 버전에서 한다.
+            `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 중인 요청의 처리는 Q-37(미결)이다.
           x-pending-decision:
             - Q-07
       additionalProperties: false
