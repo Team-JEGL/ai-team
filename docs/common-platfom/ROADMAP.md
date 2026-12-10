@@ -464,7 +464,7 @@ V4.1 Phase는 **새 Phase 행으로 추가하지 않는다.**
 | Phase 1 기존 Auth/User/Challenge/Reward 안정화, Community/Privacy 계약, Admin 인증/감사/feature flags | E1-01, E1-08, E3-04a(배지), V41-C1, V41-C2, E7-00(역할·roles claim, 결정 후) | E7-00과 감사 계약이 E7에서 Phase 1로 당겨진다 |
 | Phase 2 Community, Social, Content, Activity, Schedule, Notification 기반, 문제은행/인증 | E1-02~E1-05, community(신규), E2-01~E2-04, V41-AC1(문제은행) | Group은 E1-03(social)에서 community로 바뀐다(Q-27 확정 2026-12-02) |
 | Phase 3 Reward 칭호, Asset 원장 이전, 다중 재화, 인벤토리/권한 아이템/귀속/잠금, Commerce 기본 | V41-R1(칭호), E6-01(확장), E6-02, E6-03 | 경제(E6)가 챌린지 확장(E3-01·E3-03)보다 앞선다 |
-| Phase 4 AI Gateway 사용량/예산/큐, AI 유저 생성·테스트, 정보관 | V41-AI1~2를 7.6에서 상세화한다. E5-04의 AI 요약은 공통 Gateway 인터페이스를 사용한다 | 서비스 배치·착수는 ADR 048 변경(Q-33) 결정 후 |
+| Phase 4 AI Gateway 사용량/예산/큐, AI 유저 생성·테스트, 정보관 | V41-AI1~2를 7.0에서 상세화한다. E5-04의 AI 요약은 공통 Gateway 인터페이스를 사용한다 | 서비스 배치·착수는 ADR 048 변경(Q-33) 결정 후 |
 | Phase 5 Adventure 규칙/퀘스트, 임시 채널/아이템 변화 E2E, 이벤트 제작 API | 신규(V41-ADV1~2) | — |
 | Phase 6 Recommendation, 취향/능력 조회, 그룹 챌린지/대결, 모두의 비서 | E4-01~E4-03, E3-01~E3-03 | 그룹 챌린지·대결이 v3보다 늦어진다 |
 | Phase 7 Deliberation/Moderation, 판사/변호사, 경매·시세 | E5-01~E5-03, E7-01~E7-03, E8-01 | — |
