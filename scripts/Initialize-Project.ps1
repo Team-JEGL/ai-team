@@ -76,6 +76,11 @@ try {
         throw "ARCHITECTURE.md 저장소 표에 없습니다: $name"
     }
     if (!$project.Login -or !$catalog.Accounts.ContainsKey($project.Login)) { throw "결정 필요: $name Git 계정" }
+    $visibility = if ($project.ContainsKey('Visibility')) { $project.Visibility } else { 'Private' }
+    if ($visibility -isnot [string] -or $visibility -cnotin @('Public', 'Private')) {
+        throw "카탈로그 Visibility 값은 Public 또는 Private여야 합니다: $name"
+    }
+    $visibilityFlag = "--$($visibility.ToLowerInvariant())"
     $path = if ($name -eq 'ai-team') { $catalog.TeamRoot } else { Join-Path $catalog.ProjectsRoot $name }
     $slug = "$($catalog.Organization)/$name"
     $canonical = "git@github.com:$slug.git"
@@ -125,18 +130,18 @@ try {
             throw "GitHub 저장소 조회 실패: $slug"
         }
         if (!$project.Create -or $existing) { throw "저장소 누락 또는 접근 불가: $slug" }
+        $createArgs = @('repo', 'create', $slug, $visibilityFlag, '--add-readme')
         if ($Apply) {
-            Invoke-TeamGitHub repo create $slug --private --add-readme | Out-Null
-            if ($LASTEXITCODE -ne 0) { throw "비공개 저장소 생성 실패: $slug" }
-            Add-Result $step changed '비공개 저장소 생성' "repo create $slug --private --add-readme"
-        } else {
-            Add-Result $step planned '비공개 저장소 생성' "repo create $slug --private --add-readme"
+            Invoke-TeamGitHub @createArgs | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "저장소 생성 실패: $slug ($visibility)" }
         }
+        $status = if ($Apply) { 'changed' } else { 'planned' }
+        Add-Result $step $status "저장소 생성 ($visibility)" ($createArgs -join ' ')
     } else {
         $repositoryInfo = ($lookup -join [Environment]::NewLine) | ConvertFrom-Json
         if ($repositoryInfo.name -ine $name -or !$repositoryInfo.visibility) { throw '예상과 다른 GitHub 저장소 응답입니다.' }
-        $status = if ($repositoryInfo.visibility -eq 'PRIVATE') { 'ok' } else { 'warning' }
-        Add-Result $step $status "$slug ($($repositoryInfo.visibility))"
+        $status = if ($repositoryInfo.visibility -ceq $visibility.ToUpperInvariant()) { 'ok' } else { 'warning' }
+        Add-Result $step $status "$slug (현재 $($repositoryInfo.visibility), 카탈로그 $visibility)"
     }
 
     $step = 'clone'
