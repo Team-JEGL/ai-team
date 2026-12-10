@@ -542,3 +542,7 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 | V41-ADV1 | adventure-service(신규) | 이벤트·퀘스트 규칙 엔진 | Q-32, V41-A1 | 퀘스트 버전 고정, 분기 동시성, 확률 재추첨 금지 |
 
 신규 저장소(community, adventure, ai-agent)는 Q-02 방식(해당 Phase 착수 때 비공개 생성, 42jeelee)을 따르고 Q-32로 확인받는다. 이번 작업에서는 만들지 않았다. 예외로 community는 2026-12-07 사용자 결정(D-V41-13)에 따라 Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성한다. 아직 만들지 않았다. adventure·ai-agent는 Q-32 미결 그대로다.
+
+### 2026-12-10 후속 요구사항 — 사용자 접속·활동 통계
+
+[접속·활동 통계 및 홈 위젯](USER_PRESENCE_AND_HOME_ACTIVITY.md) 추가. E2-01에 연계한 Presence/Usage 책임·개인정보·계약 설계, BFF/집계 구현, E2-05에 연계한 홈 위젯 설계 및 Figma 승인 후 화면 구현, Project-B B6 공통 계약 연동을 후속 작업 후보로 등록한다. 기존 Phase 번호 및 선행 조건은 변경하지 않는다. 상세 정책 승인·독립 리뷰 후 매니저가 작업을 배정한다.
