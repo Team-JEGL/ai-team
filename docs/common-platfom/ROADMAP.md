@@ -197,7 +197,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 
 ### 4.2 작업 표
 
-ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Phase 작업이다. 저장소가 없는 서비스의 작업은 해당 Phase 착수 때 그 서비스 저장소만 비공개로 생성한 뒤 시작한다(Q-02 확정).
+ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Phase 작업이다. 저장소가 없는 서비스의 작업은 해당 Phase 착수 때 그 서비스 저장소를 공개로 생성하고 Secret scan CI를 필수로 적용한다(Q-02, D-V41-15).
 
 공통 완료 기준(모든 구현 작업):
 - TDD 테스트를 추가한다.
@@ -220,10 +220,10 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | T-G | platform-web | **`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4, Q-31)**. 승인 때 저장소 생성(ggyaal, Q-31 확정 2026-12-02로 Q-03 대체), 앱 골격, 로그인·프로필 화면 (화면 목록·API 요구사항 문서만 사전 작성 허용) | 프론트 시작 사용자 승인 | 승인 범위 내 화면·Vitest·Playwright (Mock 기반 화면 구현도 승인 전 금지) | — | team-jegl-feature |
 | T-H | ai-team | 진행 자동화의 E 단계 추적 | — | `Read-Roadmap`이 01~14와 E0~E9를 함께 읽고 기존 진행 파일 호환 | — | team-jegl-feature |
 | E1-01 | user-service | 타인 프로필 조회, 검색, 공개 범위 | T-C 승인 — **충족**(ai-team #11 HEAD `270c46a`, Codex 독립 재검토 `893495cb` 승인, T-A 1.0.0 기준 검증 PASS, 2026-12-01) | 공개 범위별 노출 테스트(Q-04 확정값: 로그인 사용자 기본 공개, 항목별 3단계, 검색 노출 끄기, 비로그인 차단), 닉네임 규칙(Q-05 확정값) 검증, 기존 `/profiles/me` 회귀 없음 | user OpenAPI 확장 | team-jegl-feature |
-| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07(팔로우 부분 확정 2026-12-02, 차단·뮤트 세부 미확정) | 확정 정책(D-V41-11): 공개 계정 즉시 팔로우, 비공개 계정 요청·승인, 맞팔로우. 차단·뮤트는 #11 계약 구조만 구현하고, 미확정 세부 효과(차단 시 관계 해제 범위, 재팔로우·조회·검색 제한, 차단 사실 노출, 뮤트 범위)는 완료 기준에서 제외하고 Q-07 결정 전까지 정책 값 없이 예약한다 | `social.relationship.events` | team-jegl-complex-feature |
-| E1-03 | community-service(신규, D-V41-07로 social에서 재배정) | CommunitySpace(CREW/TEAM)·Membership·SpaceRole·Invitation. social에는 Group을 구현하지 않는다 | V41-C1 승인, community 저장소 생성(Q-32 community 부분 확정 D-V41-13: 착수 때 공개 생성), Q-08(SpaceRole 기본값) | 역할 권한, 초대와 추천 구분, PrincipalRef `GROUP`·ResourceRef `group` 호환 | `community.space.events`·`community.membership.events`, 멤버십 조회 API (`social.group.events`는 superseded) | team-jegl-feature |
-| E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리 데이터 확장(코드 변경 없이 추가) | `content.catalog.events` | team-jegl-complex-feature |
-| E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 | 검수 상태 전이, 비공개 접근 차단 | — | team-jegl-feature |
+| E1-02 | social-service | 저장소 골격 + Relationship | T-A, T-C 승인, T-D, Q-07 확정(D-V41-11·16) | 팔로우부터 착수(공개 계정 즉시, 비공개 계정 요청·승인, 맞팔로우). 차단은 양방향 관계 해제, 상호 재팔로우·프로필 조회·검색 금지, 상대 통지 없음. 뮤트는 피드에서만 숨김 | `social.relationship.events` | team-jegl-complex-feature |
+| E1-03 | community-service(신규, D-V41-07로 social에서 재배정) | CommunitySpace(CREW/TEAM)·Membership·SpaceRole·Invitation. social에는 Group을 구현하지 않는다 | V41-C1 승인, community 저장소 생성(Q-32 community 부분 확정 D-V41-13: 착수 때 공개 생성), 카탈로그·인프라 준비 완료, Q-08 확정(D-V41-17) | OWNER·ADMIN·MEMBER, 공간별 자유 가입·신청 승인·초대 전용, 설정 가능한 인원 상한, 역할 권한, 초대와 추천 구분, PrincipalRef `GROUP`·ResourceRef `group` 호환 | `community.space.events`·`community.membership.events`, 멤버십 조회 API (`social.group.events`는 superseded) | team-jegl-feature |
+| E1-04 | content-service | 저장소 골격 + Catalog·Category·Tag·Search·External ID | T-A, T-C 승인, T-D | 카테고리부터 착수, 카테고리 데이터 확장(코드 변경 없이 추가), 외부 API 식별자 저장 및 호출 없음(Q-09) | `content.catalog.events` | team-jegl-complex-feature |
+| E1-05 | content-service | 등록·검수, 상하위 관계, 공개 설정 | E1-04, Q-09 초기 정책 확정(D-V41-18) | 사용자 등록 → 관리자 검수 → 공개, 비공개 접근 차단. 외부 API 제공자 선택은 비용 확인 후 별도 결정 | — | team-jegl-feature |
 | E1-06 | web-bff / platform-web | 프로필·팔로우·그룹·콘텐츠 조합 API와 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E1-01·02·03·04 계약 (T-G는 화면 부분에만 선행) | 부분 실패 처리, CSRF, E2E | BFF OpenAPI E1 | team-jegl-feature |
 | E1-07 | auth-service | 외부 계정 연결(Google·Kakao·Discord) | 외부 앱 등록 | 소유권 양쪽 인증, 이메일 자동 병합 금지 | — | team-jegl-complex-feature |
 | E1-08 | auth-service | 일반 MFA 확인, Back-Channel Logout, `registered.v1` | — | D-C19 반영, 세션 폐기 전파 테스트 | `auth.account.registered.v1` | team-jegl-feature |
@@ -235,7 +235,7 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | E3-01 | challenge-service | ParticipationScope·PrincipalRef 참여(V2), 공동 목표 정책, 기여도 | E1-03 | 4개 공동 목표 정책, v1·v2 병행 발행(아래) | `challenge.participation.completed.v2`, commandType `challenge.create`·`challenge.request-change` | team-jegl-complex-feature |
 | E3-02 | challenge-service | Activity 이벤트 진행 입력, 게시 API, 반복형 | E2-01, Q-16 | 활동 재수신 멱등, 도메인 유효성 검증 | — | team-jegl-feature |
 | E3-03 | challenge-service | Competition 모듈, `challenge.competition.events` | E3-01 | 5유형·6측정 방식 판정 테스트 | `challenge.competition.events` | team-jegl-complex-feature |
-| E3-04 | reward-service | Badge·Achievement, `badge.award.events` 발행, `reward.grant.events`(XP·BADGE) | T-B | **badge 봉투 호환 테스트**(EVENT_CONTRACT_PLAN 4.1-4) | `badge.award.granted.v1`, `reward.grant.issued.v1` | team-jegl-feature |
+| E3-04 | reward-service | Badge·Achievement, `badge.award.events` 발행, `reward.grant.events`(XP·BADGE) | T-B | **badge 봉투 호환 테스트**(EVENT_CONTRACT_PLAN 4.1-4), 사용자·배지별 지급 상한과 상한 도달 시 XP·포인트 지급(D-V41-19) | `badge.award.granted.v1`, `reward.grant.issued.v1` | team-jegl-feature |
 | E3-05 | web-bff / platform-web | 챌린지·대결 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E3-01, E3-03 (T-G는 화면 부분에만 선행) | 개인·그룹·전체 참여 화면 | BFF OpenAPI E3 | team-jegl-feature |
 | E4-01 | content-service | 좋아요·평점·순위·컬렉션·관심 | E1-04 | 순위 재정렬 동시성 | `content.preference.events` | team-jegl-feature |
 | E4-02 | social-service | 범용 추천서 (그룹 멤버십은 community API 사용, D-V41-07) | E1-03, T-A | 개인·그룹 4개 조합, 복수 ResourceRef, 그룹 명의 실행자 기록, 수신 정책, 수신만으로 가입·참석 확정 안 됨 | `social.recommendation.events` | team-jegl-complex-feature |
@@ -338,7 +338,7 @@ T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
 - Acceptance Criteria:
   1. T-0의 `tools/validate-contracts.mjs`로 검증해 PASS, FAIL 0이다. 실행 출력을 첨부한다. 최종 검증은 T-A 1.0.0 스키마를 기준으로 한다.
   2. 기존 user API·이벤트에 비호환 변경이 없다.
-  3. 확정된 Q-04(공개 범위)와 Q-05(닉네임 규칙)는 값을 계약에 반영한다. 미확정인 Q-07, Q-08, Q-09는 값을 두지 않고 구조만 예약한 뒤 목록화한다. (작성 당시 기준. 이후 2026-12-02 Q-07 중 팔로우 승인 기준(공개 계정 즉시, 비공개 계정 요청·승인)은 확정됐다(D-V41-11). 차단·뮤트 세부 효과는 여전히 미확정이다. 확정값은 다음 social 계약 버전에서 반영한다.)
+  3. Q-04(공개 범위)·Q-05(닉네임 규칙)는 이 계약에 반영했다. Q-07·Q-08·Q-09는 이 계약 작성 당시 구조만 예약했다. Q-07(팔로우·차단·뮤트)과 Q-09(등록·검수 및 외부 식별자 저장 정책)는 후속 계약에 반영하고, Q-08은 Community 계약에 반영한다. Q-09 제공자 선택은 비용 확인 후 별도로 결정한다(D-V41-11·16~18).
   4. 추천과 초대를 구분하고, 그룹 명의 행위의 실제 실행자 필드를 둔다(v3 §6.3).
   5. 리뷰어가 v3 §6.2~§6.4 항목별 대응표를 확인한다.
 
@@ -349,8 +349,10 @@ T-0 병합 뒤 Wave 0 슬롯이 비는 순서대로 시작한다.
 | 1 | T-D infrastructure 프로비저닝 | Codex / Claude | 계약 불필요 |
 | 2 | T-E user 프로필 이벤트·레벨 조회 모델 | Codex / Claude | T-B 병합 후 |
 | 3 | T-H 진행 자동화 E 단계 지원 | Codex / Claude | ai-team |
-| 4 | E1-01, E1-02, E1-04 | Codex / Claude | T-C 승인(2026-12-01 충족) + social·content 저장소 생성(Q-02 확정) 후 동시 3개 |
+| 4 | E1-02(팔로우), E1-04(카테고리) | Codex / Claude | T-C 승인(2026-12-01 충족) 및 social·content 공개 저장소 생성 후 첫 구현에 병행 착수(D-V41-15·20) |
 | 5 | ~~T-G, E1-06~~ **V4.1 §3에 따라 무효(2026-12-01).** T-G와 E1-06 화면은 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(7.4, Q-31). E1-06의 서버 측 BFF API만 진행할 수 있다 | Codex / Claude (BFF API) | 원래 내용: "Antigravity / Claude, E1과 함께 platform-web 생성(Q-03 확정) 후 백엔드와 병행". 화면과 platform-web 생성은 프론트 시작 사용자 승인 후 |
+
+M2 1단계 착수 순서(D-V41-20)에 따라 Social의 팔로우와 Content의 카테고리를 먼저 구현한다. Community 카탈로그와 인프라 준비는 병행하고 준비 완료 후 Community 구현에 착수한다. Asset은 [개설권 계약](../../contracts/common-platform/asset-opening-v0.1.0/README.md) 리뷰부터 시작한다.
 
 ~~BFF·FE 병행 트랙은 E1-06, E2-05, E3-05, E4-04, E5-05, E6-04, E7-04, E8-04다. 각 작업은 해당 Phase 백엔드 계약이 승인되면 Mock으로 시작한다.~~ **V4.1 §3에 따라 무효(2026-12-01).** 이 작업들의 화면 부분은 백엔드 계약 승인으로 시작하지 않는다. Mock 기반 화면 구현도 프론트 구현이므로 시작하지 않는다. 사용자가 범위와 Figma 프레임을 명시해 승인한 범위만 시작한다(7.4, AGENTS "프론트엔드 승인 상태"). 같은 작업의 서버 측 BFF API·OpenAPI·DTO·계약 테스트는 해당 Phase 백엔드 계약이 승인되면 진행한다. 실서비스 E2E는 백엔드 병합 뒤, 화면 E2E는 프론트 승인 뒤에 한다(v3 §11, §13 규칙 7 중 프론트 부분은 V4.1 §3으로 대체).
 
@@ -456,7 +458,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
 
 | Task | v3 선행 | V4.1 반영 후 |
 |---|---|---|
-| E1-03 그룹 | E1-02, Q-08 | **community-service로 재배정 확정**(Q-27, 2026-12-02). 선행: V41-C1 승인, community 저장소 생성, Q-08(SpaceRole 기본값으로 재정의) |
+| E1-03 그룹 | E1-02, Q-08 | **community-service로 재배정 확정**(Q-27, 2026-12-02). 선행: V41-C1 승인, community 공개 저장소 생성, 카탈로그·인프라 준비 완료. SpaceRole·가입 방식·인원 상한 확정(Q-08, D-V41-17) |
 | E2-02, E3-01, E4-02, E5-01 | E1-03 | community 멤버십 조회 API(위 E1-03 대체 작업) |
 | E6-01 asset | T-A, T-D | + V4.1 §7 구조(다중 재화·잠금·귀속·Entitlement) 설계 PR. 미결 수치·정책은 미정 인터페이스로 격리한다 |
 | E3-04 reward | T-B | E3-04a(배지·`badge.award.events`)와 V41-R1(칭호, 사용자 간 부여 flag OFF)로 나눈다 |
@@ -541,4 +543,4 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 | V41-AI1 | ai-agent-service(신규) | AI Gateway 사용량·예산·kill switch | Q-33, Q-20 **[비용]** | 예산 소진 시 핵심 기능 유지, 샌드박스 실지급 금지 |
 | V41-ADV1 | adventure-service(신규) | 이벤트·퀘스트 규칙 엔진 | Q-32, V41-A1 | 퀘스트 버전 고정, 분기 동시성, 확률 재추첨 금지 |
 
-신규 저장소(community, adventure, ai-agent)는 Q-02 방식(해당 Phase 착수 때 비공개 생성, 42jeelee)을 따르고 Q-32로 확인받는다. 이번 작업에서는 만들지 않았다. 예외로 community는 2026-12-07 사용자 결정(D-V41-13)에 따라 Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성한다. 아직 만들지 않았다. adventure·ai-agent는 Q-32 미결 그대로다.
+신규 저장소는 Q-02(D-V41-15)에 따라 해당 Phase 착수 때 42jeelee 계정으로 공개 생성하고 Secret scan CI를 필수로 적용한다. Community는 Q-32(D-V41-13)에 따라 개발 착수 때 `Team-JEGL/community-service`로 생성한다. adventure·ai-agent의 생성 시점과 이름은 Q-32 미결이다.

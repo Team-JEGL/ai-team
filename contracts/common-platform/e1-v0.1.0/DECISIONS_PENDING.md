@@ -1,6 +1,6 @@
 # 결정 반영·예약 목록 (E1 계약 초안 e1-v0.1.0)
 
-기준: `docs/common-platfom/DECISIONS.md`(2026-11-30), `v0.1.0-draft/DECISIONS_PENDING.md`.
+기준: `docs/common-platfom/DECISIONS.md`(2026-12-10), `v0.1.0-draft/DECISIONS_PENDING.md`.
 `tools/check-e1.mjs`는 계약 파일의 `x-pending-decision`·`x-decision` 값이 모두 아래 표의 첫 열에 있는지 검사한다.
 
 ## 1. 확정 결정 — 값을 계약에 반영함
@@ -10,13 +10,18 @@
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
 | Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
 
-## 2. 미확정 사용자 결정 — 값 없이 구조만 예약함 (ROADMAP T-C AC 3)
+## 2. 정책 확정 — 후속 계약 반영 (2026-12-10)
+
+| ID | 확정 정책 | 계약 반영 |
+|---|---|---|
+| Q-07 | 공개 계정은 즉시 팔로우, 비공개 계정은 요청·승인(D-V41-11). 차단은 양방향 관계 해제, 상호 재팔로우·프로필 조회·검색 금지, 상대 통지 없음. 뮤트는 피드에서만 숨김(D-V41-16) | 이 버전은 `PolicyKey`와 관련 동작을 예약한다. 후속 Social·User 계약과 테스트에 반영한다 |
+| Q-08 | Community SpaceRole은 OWNER·ADMIN·MEMBER. 공간별 자유 가입·신청 승인·초대 전용, 설정 가능한 인원 상한(D-V41-17) | #11 그룹 계약과 대응한다. 후속 반영 위치는 [Community 결정 목록](../community-v0.1.0/DECISIONS_PENDING.md)이다 |
+| Q-09 | 사용자 등록 후 관리자 검수를 거쳐 공개한다. 외부 API 식별자만 저장하며 호출하지 않는다. 제공자 선택은 비용 확인 후 별도 결정한다(D-V41-18) | 후속 Content 계약에 등록·검수·공개 흐름과 식별자 저장 정책을 반영한다 |
+
+### 2.1 미확정 사용자 결정 — 값 없이 구조만 예약함
 
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 시 할 일 |
 |---|---|---|---|
-| Q-07 | 팔로우 정책: 즉시 팔로우/요청·승인 기준, 차단 효과(재팔로우·조회·검색 제한, 차단 사실 노출), 뮤트가 숨기는 범위 | social `SocialSettings.followApproval`(PolicyKey, enum 없음), `followUser`의 ACTIVE/REQUESTED 분기, `blockUser`·`muteUser` 설명, `social.relationship.follow-requested.v1`·`block-created.v1`, user `getPublicProfile`·`searchProfiles`의 차단 관계 처리 | PolicyKey를 enum으로 좁힌다(응답 enum 추가는 하위 호환). 차단 효과를 user·social 계약 테스트로 고정 |
-| Q-08 | 그룹 기본 역할·권한, 가입 방식, 인원 상한 | social `GroupRoleKey`·`Group.joinPolicy`(PolicyKey), `Group.memberLimit`(null 허용), 역할 권한이 필요한 operation 전부(`updateGroup`, `changeGroupMemberRole`, `removeGroupMember`, `createJoinRequest`, `approveJoinRequest`, `createGroupInvitation`, 목록 조회), `ActorContext.authority.role`, `social.group.*` 이벤트의 role·joinPolicy | 역할·가입 방식 enum 확정, operation별 권한 표 추가, `getGroupMembership`에 권한 목록 추가 |
-| Q-09 | 콘텐츠 등록 권한·검수 필요 여부, 외부 API 제공자 **[비용 가능]** | content `registerContent`의 결과 `reviewStatus`(PENDING 또는 APPROVED), `updateContent` 권한·재검수, `ExternalProviderKey`(enum 없음), `ReviewDecision.reasonCode`, `content.catalog.*` 이벤트 | 등록 scope 허용 대상, 검수 상태 전이 추가(반려 후 재신청 등), 제공자 목록. 외부 API 호출은 비용 확인 후 별도 계약 |
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
 | D-B16 | 관리자 권한 매트릭스 | `content.review:manage`, `content.category:manage` admin scope(역할 매핑 없음) | AUTH_INTERFACE §6 표와 함께 확정 |
 
