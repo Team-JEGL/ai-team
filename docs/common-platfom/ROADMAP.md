@@ -379,6 +379,8 @@ flowchart LR
   E501 --> E502[E5-02] --> E503[E5-03 결론·실행]
   E202 & E301 --> E503
   E503 --> E504[E5-04 AI] & E702 & E802[E8-02 거버넌스]
+  AMCG1[AMC-G1 Gateway 계약] --> E504
+  AMCG3[AMC-G3 예산·대사 및 Q-20 승인] -.외부 호출.-> E504
   E601[E6-01 asset] --> E602[E6-02 포인트 이관]:::gate --> E603[E6-03 commerce] --> E801[E8-01 auction]
   E304 --> E602
   E700[E7-00 역할·MFA] --> E701[E7-01 moderation] --> E702[E7-02 trial] & E703[E7-03 집행]
@@ -444,7 +446,7 @@ V4.1 Phase는 **새 Phase 행으로 추가하지 않는다.**
 | Phase 1 기존 Auth/User/Challenge/Reward 안정화, Community/Privacy 계약, Admin 인증/감사/feature flags | E1-01, E1-08, E3-04a(배지), V41-C1, V41-C2, E7-00(역할·roles claim, 결정 후) | E7-00과 감사 계약이 E7에서 Phase 1로 당겨진다 |
 | Phase 2 Community, Social, Content, Activity, Schedule, Notification 기반, 문제은행/인증 | E1-02~E1-05, community(신규), E2-01~E2-04, V41-AC1(문제은행) | Group은 E1-03(social)에서 community로 바뀐다(Q-27 확정 2026-12-02) |
 | Phase 3 Reward 칭호, Asset 원장 이전, 다중 재화, 인벤토리/권한 아이템/귀속/잠금, Commerce 기본 | V41-R1(칭호), E6-01(확장), E6-02, E6-03 | 경제(E6)가 챌린지 확장(E3-01·E3-03)보다 앞선다 |
-| Phase 4 AI Gateway 사용량/예산/큐, AI 유저 생성·테스트, 정보관 | 신규(V41-AI1~2). v3 E5-04의 AI 요약은 Gateway 위로 옮긴다 | ADR 048 변경(Q-33) |
+| Phase 4 AI Gateway 사용량/예산/큐, AI 유저 생성·테스트, 정보관 | V41-AI1~2를 7.6에서 상세화한다. E5-04의 AI 요약은 공통 Gateway 인터페이스를 사용한다 | 서비스 배치·착수는 ADR 048 변경(Q-33) 결정 후 |
 | Phase 5 Adventure 규칙/퀘스트, 임시 채널/아이템 변화 E2E, 이벤트 제작 API | 신규(V41-ADV1~2) | — |
 | Phase 6 Recommendation, 취향/능력 조회, 그룹 챌린지/대결, 모두의 비서 | E4-01~E4-03, E3-01~E3-03 | 그룹 챌린지·대결이 v3보다 늦어진다 |
 | Phase 7 Deliberation/Moderation, 판사/변호사, 경매·시세 | E5-01~E5-03, E7-01~E7-03, E8-01 | — |
@@ -539,6 +541,7 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 | V41-S1 | schedule-service | 개인 중요도 override·투영 고유키 | E2-02 | 공용 일정과 개인 중요도 격리, 반복 회차, 알림 중복(V4.1 §13) |
 | V41-A1 | asset-service | 다중 재화·Entitlement·User/System Lock·귀속 | E6-01 설계 | V4.1 §13 자산 AC 전부 |
 | V41-AI1 | ai-agent-service(신규) | AI Gateway 사용량·예산·kill switch | 7.6 AMC-G1~G3. 배치·착수 Q-33, 신규 저장소 Q-32, 외부 유료 경로 Q-20/Q-36 | 예산 소진 시 핵심 기능 유지, 동시 예약·차단·대사 검증 |
+| V41-AI2 | AI Agent 논리 영역 | AI 유저·공통 Runtime·큐 | 7.6 AMC-A1·U1·U2. 신규 저장소가 필요하면 Q-32 | 승인 후 프로필 연결, 활동 기간·중단·재개, 큐 중복 차단 |
 | V41-ADV1 | adventure-service(신규) | 이벤트·퀘스트 규칙 엔진 | Q-32, V41-A1 | 퀘스트 버전 고정, 분기 동시성, 확률 재추첨 금지 |
 
 신규 저장소(community, adventure, ai-agent)는 Q-02 방식(해당 Phase 착수 때 비공개 생성, 42jeelee)을 따르고 Q-32로 확인받는다. 이번 작업에서는 만들지 않았다. 예외로 community는 2026-12-07 사용자 결정(D-V41-13)에 따라 Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성한다. 아직 만들지 않았다. adventure·ai-agent는 Q-32 미결 그대로다.
@@ -552,10 +555,10 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 | Gateway (AMC-R1/R3) | AMC-G1 공통 API/이벤트 계약, 모의 어댑터 | 공통 API·이벤트 규약 | 모델/사용량/제어 계약의 성공·거절·호환성 예시와 계약 테스트 통과 |
 | Gateway | AMC-G2 카탈로그·자격 증명·라우팅 | AMC-G1 | 키 암호화·마스킹·교체·폐기 및 서버 권한 테스트. 장애/Rate Limit·Fallback의 호환성/데이터 정책/승인 우회 차단 |
 | Gateway | AMC-G3 예산·예약·대사·집계 | AMC-G2 | 동시 상한 경쟁에서 초과 출발 0, 중복 정산 방지, 미확정 청구 대사, 이미지와 기간별 통계·경보 검증 |
-| 거버넌스 (AMC-R5/R6) | AMC-A1 승인·감사·권한 계약 | V41-C2, Q-36 관련 운영 정책은 구현 전에 승인 | 버전/해시 고정, 승인/거절/수정/최종검수, 무권한/교차 범위/승인 철회·로그 민감정보 테스트 |
+| 거버넌스 (AMC-R5/R6) | AMC-A1 승인·감사·권한 계약 | V41-C2, E7-00 역할·MFA 계약, Q-36 관련 운영 정책은 구현 전에 승인 | 버전/해시 고정, 승인/거절/수정/최종검수, 무권한/교차 범위/승인 철회·로그 민감정보 테스트 |
 | Runtime (AMC-R2/R4) | AMC-U1 공통 프로필·AI 설정·수명주기 | AMC-A1, User 계약 | 승인 전 프로비저닝 차단, 중복 생성 방지, 활동 종료와 PAUSE 분리, 승인 롤백 검증 |
 | Runtime | AMC-U2 큐·제어·재개 | AMC-U1, AMC-G1 | 일곱 범위, Kill Switch와 워커 경쟁, 만료·미승인 재개 차단, 장애 재시작 및 핵심 기능 격리 검증 |
-| 보상 (AMC-R5) | AMC-T1 범용 트리거와 지급 연결 | AMC-U2, AMC-A1, 해당 Reward/Asset 계약 및 Adventure가 소유한 이벤트 계약 | 재전달·부분 실패·버전 변경에도 업무/지급 1회, 샌드박스 실지급 0, 대기 보상의 재개·만료·권한 검증 |
+| 보상 (AMC-R5) | AMC-T1 범용 트리거와 지급 연결 | AMC-U2, AMC-A1, E3-04/E3-04a·V41-R1 및 E6-01/E6-02의 지원 지급 계약, Adventure가 소유한 이벤트 계약 | 병행 발행·응답 유실·재전달·부분 실패·버전 변경에도 지급과 성공 감사 각각 1회, 샌드박스 실지급 0, 대기 보상의 재개·승인 만료·권한 검증 |
 | 운영 인수 (AMC-R1~R6) | AMC-O1 서버 Admin API·복구 훈련 | AMC-G3, AMC-T1 | 권한 매트릭스·직접 호출 거부·감사 대사 검증. 큐/DLQ·비밀 저장소·공급자·원장 장애 복구에서 중복·누락 방지 및 일반 유저 경로 확인 |
 | 운영 인수 | AMC-O2 11개 화면 정보 구조 및 승인 후 UI | 정보 구조는 AMC 설계 §3. 구현은 AMC-O1 계약과 V4.1 §3 사용자 승인 프레임 | 메뉴/권한/상태/데이터 요구사항 확인. UI 구현은 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` |
 
