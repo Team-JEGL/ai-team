@@ -244,7 +244,7 @@ ID 규칙: `T-*`는 지금 시작할 수 있는 작업, `E<n>-<nn>`은 해당 Ph
 | E5-01 | deliberation-service | 절차 엔진·템플릿 버전·단계·전이·예약 진행 | E1-03 | 진행 중 절차의 템플릿 버전 고정 | `deliberation.procedure.events` | team-jegl-complex-feature |
 | E5-02 | deliberation-service | 참여자·역할·모집, 문서·제출·버전·접근 권한 | E5-01, Q-21 | 본 진행 전 제출, 원본 보존 | — | team-jegl-complex-feature |
 | E5-03 | deliberation-service | 토론·투표·결론·소수 의견, 실행 요청 | E5-02, **E2-02**(schedule commandType), **E3-01**(challenge commandType) | 등록되지 않은 commandType 거부, 실행 상태 추적 | `deliberation.resolution.events` | team-jegl-complex-feature |
-| E5-04 | deliberation-service | AI 참여·요약, 공통 Gateway 인터페이스 사용 | E5-03, AMC-G1 계약. 외부 호출은 AMC-G3 및 Q-20 승인 | AI 의견 구분, 외부 전송 데이터 범위 테스트 | — | team-jegl-complex-feature |
+| E5-04 | deliberation-service | AI 참여·요약, 공통 Gateway 인터페이스 사용 | E5-03, AMC-G1 계약. 외부 호출은 AMC-G3 및 Q-20 승인 | AI 의견 구분, 외부 전송 범위 검증, AI 중단·제어 저장소 장애 중 일반 숙의 절차 계속 진행 | — | team-jegl-complex-feature |
 | E5-05 | web-bff / platform-web | 숙의 목록·진행·문서 제출·투표 화면 (서버 측 BFF API·OpenAPI는 진행 가능, 화면은 차단) | **화면: 프론트 시작 사용자 승인 — `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3, 7.4)**. BFF API: E5-02, E5-03 계약 (T-G는 화면 부분에만 선행) | 역할별 화면 권한 | BFF OpenAPI E5 | team-jegl-feature |
 | E6-01 | asset-service | 저장소 + Item·Inventory·Wallet·Reservation·Ledger | T-A, T-D | 중복 지급·결제·판매, 복제, 음수 잔액 방지 동시성 테스트 | asset API, `asset.transaction.events` | team-jegl-complex-feature |
 | E6-02 | reward-service / asset-service | 포인트 이관 C0~C6(쓰기 중지 전환) | E6-01, E3-04, MIGRATION_PLAN 3.8 미해결 항목 결정. 운영 실행 시에만 Q-17 | MIGRATION_PLAN 3.6 리허설 전 항목 통과, C4 대사 0건, 3.5-B·C 통과 | 호환 조회·차감 API | team-jegl-complex-feature |
@@ -439,13 +439,13 @@ V4.1 지침 12·13절 원문이다. 제목 수준만 낮췄다. V4.1 Phase 번�
 | 에픽 | 작업 | 선행 | 완료 기준 |
 | --- | --- | --- | --- |
 | Gateway (AMC-R1/R3) | AMC-G1 공통 API/이벤트 계약, 모의 어댑터 | 공통 API·이벤트 규약 | 모델/사용량/제어 계약의 성공·거절·호환성 예시와 계약 테스트 통과 |
-| Gateway | AMC-G2 카탈로그·자격 증명·라우팅 | AMC-G1, AMC-A1 | 키 암호화·마스킹·교체·폐기 및 서버 권한 테스트. 장애/Rate Limit·Fallback의 호환성/데이터 정책/승인 우회 차단 |
+| Gateway | AMC-G2 카탈로그·자격 증명·라우팅 | AMC-G1, AMC-A1, 실제 키 관리 계층은 Q-33 결정 후 | 키 암호화·마스킹·교체·폐기 및 서버 권한 테스트. 장애/Rate Limit·Fallback의 호환성/데이터 정책/승인 우회 차단 |
 | Gateway | AMC-G3 예산·예약·대사·집계 | AMC-G2, AMC-A1 | 동시 상한 경쟁에서 초과 출발 0, 중복 정산 방지, 미확정 청구 대사, 이미지와 기간별 통계·경보 검증 |
-| 거버넌스 (AMC-R5/R6) | AMC-A1 승인·감사·권한 계약 | V41-C2, E7-00 역할·MFA 계약, Q-36 관련 운영 정책은 구현 전에 승인 | 버전/해시 고정, 승인/거절/수정/최종검수, 무권한/교차 범위/자기 승인·검수자 겸임 거부/승인 철회·로그 민감정보 테스트 |
+| 거버넌스 (AMC-R5/R6/R8) | AMC-A1 승인·감사·권한 계약 | V41-C2, E7-00 역할·MFA 계약, Q-36 관련 운영 정책은 구현 전에 승인 | 버전/해시 고정, 승인/거절/수정/최종검수, 무권한/교차 범위/자기 승인·검수자 겸임 거부/승인 철회·로그 민감정보 테스트. V41-C2 공백을 내부 계약으로 보완하고 DB UPDATE/DELETE 권한 거부, 저장소 관리 권한 분리, 조회 허용·거부 감사, 해시 체인의 변경·삭제·재정렬 및 체크포인트까지의 꼬리 절단 탐지 검증 |
 | Runtime (AMC-R2/R4) | AMC-U1 공통 프로필·AI 설정·수명주기 | AMC-A1, User 계약 | 승인 전 프로비저닝 차단, 중복 생성 방지, 활동 종료와 PAUSE 분리, 승인 롤백 검증 |
-| Runtime | AMC-U2 큐·제어·재개 | AMC-U1, AMC-G1 | 일곱 범위, Kill Switch와 워커 경쟁, 해제 자기 승인·이전 세대 승인 재사용 거부, 만료·미승인 재개 차단, 장애 재시작 및 핵심 기능 격리 검증 |
-| 보상 (AMC-R5) | AMC-T1 범용 트리거와 지급 연결 | AMC-U2, AMC-A1, E3-04/E3-04a·V41-R1 및 E6-01/E6-02의 지원 지급 계약, Adventure가 소유한 이벤트 계약 | 병행 발행·응답 유실·재전달·부분 실패·버전 변경에도 지급과 성공 감사 각각 1회, 샌드박스 실지급 0, 대기 보상의 재개·승인 만료·권한 검증 |
-| 운영 인수 (AMC-R1~R6) | AMC-O1 서버 Admin API·복구 훈련 | AMC-G3, AMC-T1 | 권한 매트릭스·직접 호출 거부·감사 대사 검증. 큐/DLQ·비밀 저장소·공급자·원장 장애 복구에서 중복·누락 방지 및 일반 유저 경로 확인 |
+| Runtime | AMC-U2 큐·제어·재개 | AMC-U1, AMC-G1 | 일곱 범위, Kill Switch와 워커 경쟁, 해제 자기 승인·이전 세대 승인 재사용 거부, 만료·미승인 재개 차단, 장애 재시작, AI 제어 저장소 장애 중 일반 유저 경로 검증. 게시물·멘션·이벤트 인젝션이 지시·영속 기억·공개 게시·도구 호출을 바꾸지 못하는 회귀 테스트 |
+| 보상 (AMC-R5) | AMC-T1 범용 트리거와 지급 연결 | AMC-U2, AMC-A1, E3-04/E3-04a·V41-R1 및 E6-01/E6-02의 지원 지급 계약, Adventure가 소유한 이벤트 계약, 공용 일정 연동에는 E2-02·V41-S1 | 병행 발행·응답 유실·재전달·부분 실패·버전 변경에도 지급과 성공 감사 각각 1회, 샌드박스 실지급 0, 대기 보상의 재개·승인 만료·권한 검증. 인젝션·조작된 모델 출력의 무권한 보상 및 수량 변경 거부 회귀 테스트 |
+| 운영 인수 (AMC-R1~R8) | AMC-O1 서버 Admin API·복구 훈련 | AMC-G3, AMC-T1 | 권한 매트릭스·직접 호출 거부·감사 대사 검증. 실제 서비스 역할의 UPDATE/DELETE 거부와 조회 감사, 동시 추가·백업 복구 후 해시 체인 검증 및 변조 경보 확인. 큐/DLQ·비밀 저장소·공급자·원장 장애 복구에서 중복·누락 방지 및 일반 유저 경로 확인 |
 | 운영 인수 | AMC-O2 11개 화면 정보 구조 및 승인 후 UI | 정보 구조는 AMC 설계 §3. 구현은 AMC-O1 계약과 V4.1 §3 사용자 승인 프레임 | 메뉴/권한/상태/데이터 요구사항 확인. UI 구현은 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` |
 
 구현 시 실패 테스트를 먼저 작성하고, 변경된 HEAD의 계약·통합·복구 테스트 증거를 남긴다. 독립 리뷰와 보안 검토에서 관리자 권한, 비밀, 금액/동시성, 중단·재개와 감사의 차단 조건을 검증한다. 승인된 모델/제공자·운영 예산·유료 활성화 결정과 현재 승인된 디자인 프레임을 각각 기록한다.
