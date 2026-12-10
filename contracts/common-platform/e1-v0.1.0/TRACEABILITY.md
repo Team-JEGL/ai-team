@@ -26,7 +26,7 @@
 | 모듈 Invitation | 계약 | `/groups/{id}/invitations`, `/groups/{id}/join-requests`, `/me/invitations`, `social.group.invitation-created.v1` |
 | 모듈 Recommendation Letter | 범위 밖(E4-02), 구분용 예약 | `RecommendationLetterReserved` 스키마만 |
 | 모듈 Social Feed | 범위 밖(E4 이후) | — |
-| 모듈 Privacy | 예약(Q-07) | `SocialSettings.followApproval`; 프로필 공개 범위 자체는 user 소유(Q-04) |
+| 모듈 Privacy | 값·기본값 명시(D-V41-11·D-V41-23), 전환 시 대기 요청 처리는 Q-37 | `SocialSettings.followApproval`(`PUBLIC` 기본, `PRIVATE`); 프로필 공개 범위 자체는 user 소유(Q-04) |
 | 팔로우 및 언팔로우 | 계약 | `followUser`, `unfollowUser`, `follow-created.v1`, `follow-deleted.v1` |
 | 팔로워 및 팔로잉 목록 | 계약(내 목록) / 예약(타인 목록 E1-D03) | `listMyFollowing`, `listMyFollowers` |
 | 맞팔로우 | 계약 | `Follow.mutual`, `RelationshipStatus.mutual`, `follow-created.v1.mutual` |

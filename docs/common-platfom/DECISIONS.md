@@ -101,6 +101,7 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-20 | **Social E1-02 팔로우와 Content E1-04 카테고리를 첫 구현 단위로 착수한다. Community는 카탈로그와 인프라 준비를 병행하고 준비 완료 후 구현한다. Asset은 개설권 계약 리뷰부터 시작한다.** | ROADMAP 5장, M2 1단계 | **확정. 사용자 위임(Engineering Manager), 2026-12-10** |
 | D-V41-21 | **AMC 개발과 테스트는 mock 모델 어댑터로 먼저 진행한다.** 로컬 모델은 필요할 때 검토한다. 외부 제공자 후보 비교와 선정은 별도로 사용자 승인을 받는다. | [AMC §4](AI_MANAGEMENT_CENTER.md#4-미결사용자-승인-필요), Q-20·Q-36 | **1단계 확정. 사용자 결정 2026-12-10(“mock으로 먼저 검토”).** 실제 모델·제공자 선정은 미결이다. |
 | D-V41-22 | **AMC 감사 무결성은 DB append-only, 권한 분리, 해시 체인으로 보장한다.** | [AMC 감사 로그 무결성](AI_MANAGEMENT_CENTER.md#감사-로그-무결성), PR #50 독립 보안 리뷰 `f456c98b` 후속 지시 | **확정. Engineering Manager 결정 2026-12-10.** 보존기간 만료 시 삭제·익명화와의 정합성은 [AMC-A1 열린 질문](AI_MANAGEMENT_CENTER.md#amc-a1-열린-질문)으로 남긴다. |
+| D-V41-23 | **소셜 설정 `followApproval`의 기본값은 `PUBLIC`(즉시 팔로우)이다.** 값은 `PUBLIC`·`PRIVATE`(요청·승인)이며 설정한 적 없는 계정은 `PUBLIC`으로 본다. `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 요청의 처리는 Q-37(미결)이다 | D-V41-11(공개 계정은 즉시 팔로우), Q-07, social-service PR #1 구현이 이미 `PUBLIC`을 기본값으로 사용. [E1 계약 Social 관계 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#social-관계-규칙) | **확정. 사용자 위임(Engineering Manager), 2026-12-11** |
 
 ## V4.1 충돌 목록
 
@@ -201,6 +202,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-34 | V4.1-P2 (프론트 승인 전) | ADR 037 변경: Admin 프론트를 별도 앱으로(C-08) | V4.1 방향(별도 Admin 앱, Admin API는 BFF 내부 모듈) | Admin Console 계획 |
 | Q-35 | **확정 2026-12-02** | V4.1 Phase(0~8)를 ROADMAP Phase 행으로 추가할지 | **확정(D-V41-12):** 추가하지 않는다. E0~E9와 진행 자동화는 그대로 두고, V4.1 순서는 대응표와 Task 선행 관계로 반영한다(ROADMAP 7.1) | 없음 |
 | Q-36 | V4.1-P1~P2 | V4.1 §14 미결 상세 정책 전체(채널 직속 팀·상위 가입, 공개 기본값·외부 공유, 보존기간, Discord 동기화, 중요도 단계·알림 시간·상속 순서, 재화 발행권·교환·만료·정산, 개설권 소모·거래·양도, 귀속·잠금 예외, 보상량·희귀도·확률, 능력·퀴즈 평가 기준, 취향 축·가중치, 콘텐츠 라이선스, AI 모델·비용·빈도, 관리자 승인 범위) | 각 항목을 해당 V4.1 Phase 착수 전에 결정한다. 그 전에는 `x-pending-decision`과 feature flag로 격리한다. 추천 기본값을 운영 확정 정책으로 쓰지 않는다(V4.1 §14). AMC 개발·테스트는 mock 우선으로 확정했다(D-V41-21). 실제 모델·제공자, 유료 외부 API 활성화는 미결이며 운영 예산 금액·키 관리 계층은 Q-33과 연계한다. D-B13 관련 감사 보존기간 만료 시 삭제·익명화와 append-only·해시 체인의 정합성은 [AMC-A1 계약의 열린 질문](AI_MANAGEMENT_CENTER.md#amc-a1-열린-질문)이다. 숙의 적용은 Q-20, 승인 범위·감사 보존 및 미결 출처는 [AMC §4](AI_MANAGEMENT_CENTER.md#4-미결사용자-승인-필요) 참조 | 각 Phase, AMC-G2·G3·A1·O1 |
+| Q-37 | P1 (E1-02 후속) | 팔로우 승인 방식을 `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 중인 팔로우 요청의 처리 | 선택지: **자동 승인**(대기 요청을 모두 ACTIVE로 바꾸고 `follow-created.v1` 발행) / **유지**(요청을 대기 상태로 두고 기존 승인·거절 흐름을 그대로 씀). social-service 첫 구현은 "유지"로 동작하지만 확정 정책이 아니다. 근거: social-service PR #1 "후속 결정 필요", D-V41-23 | E1-02 social 설정, [E1 계약 Q-37](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md#21-미확정-사용자-결정--값-없이-구조만-예약함) |
 
 **V4.1로 바뀐 기존 항목**
 
@@ -270,6 +272,7 @@ Approval Status:
 | 2026-12-09 | ADR 049 추가: 웹·데스크톱 동등 원칙(Project-B PB-D-01). 아키텍처 원칙 변경이므로 수동 승인 대상으로 표시 | 사용자 결정 2026-12-09 |
 | 2026-12-10 | M2 1단계 결정 D-V41-15~20 추가. Q-02 변경, Q-07·Q-08 확정, Q-09 초기 정책 확정 및 제공자 보류, 배지 지급 상한과 착수 순서 기록 | 사용자 결정 및 Engineering Manager 해석, 2026-12-10 |
 | 2026-12-10 | AMC mock 우선 결정(D-V41-21)과 감사 무결성 결정(D-V41-22)을 기록했다. 운영 예산은 보류하고 유료 외부 호출은 0으로 유지한다. | 사용자 결정 및 PR #50 리뷰 후속 |
+| 2026-12-11 | E1 첫 구현 단위 후속: D-V41-23(`followApproval` 기본값 `PUBLIC`) 추가, Q-37(비공개→공개 전환 시 대기 요청 처리) 등록. E1 계약에 Category 상위 오류·순환·없는 key(형식 오류 포함 404)·`names` 병합·MFA·목록 규칙과 reason `BLOCKED` 관계 해제 이벤트의 알림 금지(D-V41-16)를 명시했다. 카테고리 이벤트는 E1-D08(미정)으로만 기록했다 | content-service PR #1, social-service PR #1, Engineering Manager 위임 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
