@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["poc-core", "src-tauri"]
+
+[profile.release]
+# 번들 크기 비교용: Tauri 권장 최소화 설정
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
