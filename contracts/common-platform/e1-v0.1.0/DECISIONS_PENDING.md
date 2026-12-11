@@ -10,6 +10,7 @@
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
 | Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
 | Q-37 | 사용자가 2026-12-11에 유지로 결정했다(D-V41-24). `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태로 유지되며 계정 주인이 직접 승인하거나 거절한다 | social OpenAPI의 `updateMySocialSettings`와 `SocialSettings.followApproval` 설명 |
+| E1-D09 | **확정. 2026-12-11 사용자 승인.** 순번이 없던 상태 변경 12종에 `data.version` 필수인 v2를 추가한다. 독립 발생 사실 1종(`social.group.created.v1`)은 상태 갱신에 사용하지 않는 조건으로 CloudEvent `id` 중복 제거만 적용한다(D-V41-25) | [일반 소비자 규칙](README.md#이벤트-일반-규칙), [content 3종](content-service/events/README.md), [social 9종과 독립 사실 1종](social-service/events/README.md) |
 
 ## 2. 정책 확정 — 후속 계약 반영 (2026-12-10)
 
@@ -24,11 +25,11 @@
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 시 할 일 |
 |---|---|---|---|
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
-| D-B16 | 관리자 권한 매트릭스 | `content.review:manage`, `content.category:manage` admin scope(역할 매핑 없음). Category 관리 API는 사용자 토큰 + scope + MFA를 요구한다(2026-12-11 명시). 역할 매핑은 **미결** | AUTH_INTERFACE §6 표와 함께 확정 |
+| D-B16 | 관리자 권한 매트릭스 **부분 확정(2026-12-11, 사용자 결정)** | `content.review:manage`, `content.category:manage` 발급 조건은 확정됐다. `ADMIN` 역할, 이번 인증의 MFA, DB의 `administrator` 재조회 결과 `true`를 모두 충족해야 하며, 하나라도 충족하지 않으면 해당 scope를 제외한다. 미결 scope는 `challenge:manage`, `badge:manage`, `community.space:admin`이다. | 남은 scope의 역할 매핑은 AUTH_INTERFACE §6 표와 함께 확정 |
 
 ## 3. E1 계약 작성 중 드러난 새 미확정 항목 (E1-D)
 
-확정 전에는 아래 "확정 전 동작"을 계약에 둔다. E1-D09의 선택지와 추천안은 표 아래에 적었다.
+확정 전에는 아래 "확정 전 동작"을 계약에 둔다.
 
 | ID | 항목 | 왜 필요한가 | 확정 전 동작 (계약) |
 |---|---|---|---|
@@ -40,15 +41,6 @@
 | E1-D06 | Q-05 "한글"의 범위 | 완성형 음절만인지, 자모 단독도 허용하는지 | 완성형(가-힣)만 허용으로 해석. 확인 필요 |
 | E1-D07 | 그룹 공개 여부와 그룹 검색(발견) | 비멤버가 그룹을 보고 가입 신청하려면 그룹을 찾을 수 있어야 한다 | 그룹 조회는 멤버만, 검색 경로 없음 |
 | E1-D08 | 카테고리 이벤트(`content.category.*`) 도입 여부 | 카테고리 추가·변경을 다른 서비스가 알아야 하는지 아직 소비자가 없다. infrastructure draft topic에도 item 4종만 있다(content-service PR #1 "계약 대비 차이" 1) | 카테고리 변경은 이벤트를 남기지 않는다. 도입하려면 별도 계약 PR로 type·스키마·topic을 추가한다 |
-| E1-D09 | D-V41-25 대상 이벤트의 version 또는 순번 | 14개 중 13개에 `version`이나 순번 필드가 없다. content의 `item-registered`, `item-approved`, `item-rejected`와 social 관계 이벤트 5개, social 그룹 이벤트 5개가 해당한다 | 결정 전까지 해당 13개 이벤트의 소비자를 구현하지 않는다 |
-
-### E1-D09 선택지
-
-- **A (추천안).** 소비자 구현 전에 대상 13개 이벤트의 다음 스키마 버전에 `version` 또는 `sequence` 필드를 추가한다.
-- **B (기각).** CloudEvent `id` 중복 제거만 하는 임시 규칙을 둔다. 워커 정지나 브로커 장애가 발생하면 늦은 중복의 도착 시간에 상한이 없어, 유한한 Inbox `id` 보존 기간을 정해도 중복 처리를 막을 수 없다.
-
-참고로 현재 설정은 리스 120초, 전송 한도 85초, `max.block.ms` 5초, `delivery.timeout.ms` 10초다. 정상 경로의 최대값은 약 220초이며 워커 정지나 브로커 장애 시에는 상한이 없다.
-
 ## 4. 이 초안의 기술 선택 (리뷰에서 승인·변경)
 
 | 선택 | 내용 | 대안 |

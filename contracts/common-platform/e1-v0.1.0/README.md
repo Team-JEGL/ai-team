@@ -34,7 +34,7 @@
 | `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
 | `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
 | `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 확정(Q-37), 미결(D-B12·D-B16·E1-D01~08, Q-09 외부 API 제공자) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 확정(Q-37), 부분 확정(D-B16), 미결(D-B12·E1-D01~08, Q-09 외부 API 제공자) |
 | [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
 | [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
@@ -53,7 +53,7 @@ content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로
 | 순환 | 카테고리 상하위 순환도 409 `CONTENT_PARENT_CYCLE`이다(아래 오류 코드 표) | `updateCategory` |
 | 없는 key | 404 `RESOURCE_NOT_FOUND`. 경로 key가 `CategoryKey` 형식에 맞지 않아도 400으로 나누지 않고 같은 404를 반환한다 | `updateCategory` |
 | `names` PATCH | 언어별 추가·교체만 한다. 요청에 없는 언어는 유지한다. 언어 삭제는 지원하지 않는다 | `updateCategory`, `CategoryPatch.names` |
-| 권한 | 관리 API(POST·PATCH)는 사용자 토큰, `content.category:manage`, MFA(`amr`)가 모두 필요하다. 관리자 역할 매핑 D-B16은 **미결**이다 | `createCategory`·`updateCategory` |
+| 권한 | 관리 API(POST·PATCH)는 사용자 토큰, `content.category:manage`, MFA(`amr`)가 모두 필요하다. D-B16 부분 확정(2026-12-11)에 따라 auth-service는 `ADMIN` 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 `administrator` 값을 재조회한 결과가 `true`일 때만 이 scope를 발급한다. 하나라도 충족하지 않으면 이 scope를 제외한 토큰을 발급한다. | `createCategory`·`updateCategory` |
 | 목록 | `key` 오름차순. 비활성 카테고리도 포함한다. `parentKey`가 없으면 전체 평면 목록, 있으면 직속 하위만 반환한다 | `listCategories` |
 | 이벤트 | `content.category.*`는 이 버전에 추가하지 않는다. 카테고리 변경은 이벤트를 남기지 않는다. 도입 여부는 E1-D08(미정) | [DECISIONS_PENDING](DECISIONS_PENDING.md#3-e1-계약-작성-중-드러난-새-미확정-항목-e1-d) |
 
@@ -73,9 +73,14 @@ content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로
 
 - 전달 수준은 **at-least-once**이며, 같은 파티션 키 안에서 각 이벤트의 **최초 발행 순서**를 보장한다.
 - 리스가 다른 워커로 넘어간 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행된 이벤트가 같은 CloudEvent `id`로 다시 도착할 수 있다. 이 중복은 이후 이벤트보다 늦게 도착할 수 있다.
-- 모든 소비자는 CloudEvent `id`로 중복을 제거하고, 이벤트를 적용하기 전에 엔터티별 `version` 또는 이에 준하는 순번의 단조 증가를 검증해야 한다.
-- `version`이나 순번 필드가 없는 13개 이벤트는 현재 이 의무를 지킬 수 없으므로, [E1-D09](DECISIONS_PENDING.md#e1-d09-선택지)가 결정되기 전까지 해당 이벤트의 소비자를 구현하지 않는다.
+- 모든 소비자는 CloudEvent `id`로 중복을 걸러낸다. 상태 변경 이벤트는 엔터티에 마지막으로 적용한 `version`(또는 기존 계약에서 정한 순번) 이하의 값을 폐기한다. 더 큰 값만 적용하고 상태·마지막 적용 버전·Inbox를 원자적으로 기록한 뒤 오프셋을 확정한다. 삭제 이후에도 마지막 버전을 보존한다. 저장된 버전이 없으면 0으로 간주하며 첫 수신 버전이 1이면 일반 규칙대로 적용한다. 첫 수신 버전이 1보다 크면 선행 이벤트 누락 여부를 확인한다. 이벤트만으로 조회 상태를 구성할 수 있으면 적용하고, 선행 상태가 필요하면 적용을 보류하고 권위 원본에서 상태와 버전을 대사한다. 선행 상태가 필요한 부분 변경에서 누락이 의심되면 적용을 보류하고 권위 원본과 대사한다.
+- 독립 발생 사실 이벤트는 상태 갱신에 사용하지 않는 조건으로 `id` 중복 제거만 적용한다. 대상은 `social.group.created.v1` 1종이다. 조회 모델은 해당 기록이 없을 때만 한 번 삽입할 수 있고, 기존 기록을 덮어쓸 수 없다. 재전송·재생에 걸쳐 중복 키를 유지하며 기록 또는 외부 효과에 같은 멱등 키를 사용한다.
+- [E1-D09](DECISIONS_PENDING.md#1-확정-결정--값을-계약에-반영함)의 상태 변경 12종(content 3종, social 9종)은 v2에서 `data.version`을 필수로 값 1 이상의 정수로 보낸다. 생산자는 상태 변경, 엔터티별 버전 증가 및 outbox 삽입을 같은 트랜잭션에서 저장한다. 생산자는 삭제 또는 종료 후에도 엔터티별 마지막 버전을 보존한다. 같은 키(예: `relationshipId`, 구성원의 `groupId` + `userId`)로 재생성하면 버전을 1로 초기화하지 않고 보존한 버전에서 이어서 증가시킨다. 재전송은 기존 `id`와 버전을 유지한다. 순번 없는 v1은 타임스탬프나 Kafka 오프셋에서 버전을 추정해 상태에 적용하지 않는다.
 - Kafka 트랜잭션 fencing은 도입하지 않는다.
+
+### v1에서 v2로 전환하는 방안 (제안)
+
+소비자의 v2 지원 및 권위 원본의 상태·버전 기준점 준비를 먼저 끝낸 뒤 생산자를 전환한다. 모든 소비자를 같은 시점에 전환할 수 있으면 v2 단독 발행을 검토한다. 기존 v1 소비자를 유지해야 하면 제한된 이행 기간에 같은 변경에서 두 버전을 발행하는 방안을 검토한다. 이 기간에는 두 표현을 같은 조회 모델이나 부수 효과에 함께 적용하지 않도록 소비 경로를 분리한다. 전환 시점과 병행 발행 여부는 서비스 구현에서 결정한다.
 
 ## 이벤트 type 이름 (EVENT_CONTRACT_PLAN §5 후보와의 차이)
 
@@ -85,7 +90,7 @@ T-0 검증기는 type이 Topic 접두어(`<topic>`에서 `.events`를 뺀 값)�
 |---|---|---|
 | `user.profile.events` | `user.profile.created.v1`, `user.profile.updated.v1` | 같음 |
 | `social.relationship.events` | `social.follow.created.v1`, `social.follow.deleted.v1`, `social.follow.requested.v1`, `social.block.created.v1` | `social.relationship.follow-created.v1`, `…follow-deleted.v1`, `…follow-requested.v1`, `…block-created.v1`, **추가** `…block-deleted.v1`(user 공개 범위 조회 모델이 차단 해제를 알아야 함) |
-| `social.group.events` | `social.group.created.v1`, `…member-joined.v1`, `…member-left.v1`, `…role-changed.v1` | 같음 + **추가** `social.group.invitation-created.v1`(그룹 명의 초대의 실제 실행자 기록). Topic 전체 superseded 예정(D-V41-07, community.* 로 이전) |
+| `social.group.events` | `social.group.created.v1`, `…member-joined.v1`, `…member-left.v1`, `…role-changed.v1` | 같음 + **추가** `social.group.invitation-created.v1`(그룹 명의 초대의 실제 실행자 기록), `social.group.invitation-created.v2`(`invitationId`별 버전 추가). Topic 전체 superseded 예정(D-V41-07, community.* 로 이전) |
 | `content.catalog.events` | `content.item.registered.v1`, `content.item.approved.v1`, `content.item.updated.v1` | `content.catalog.item-registered.v1`, `…item-approved.v1`, `…item-updated.v1` + **추가** `…item-rejected.v1`(검수 상태 전이) |
 
 `EVENT_CONTRACT_PLAN.md` §5 표의 갱신은 이 계약 승인 후 별도 문서 PR로 한다.

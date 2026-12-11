@@ -1,9 +1,9 @@
 # OAuth2 scope · audience 카탈로그 — community 계약 초안(community-v0.1.0)용.
 # 원본: contracts/common-platform/e1-v0.1.0/auth-service/scopes.yaml(그 원본은 v0.1.0-draft). 원본 항목은 값 그대로 두고(tools/check-community.mjs 가 검사),
 # community-service 에 필요한 audience·scope 만 "# --- V41-C1 추가" 아래에 덧붙였다. e1 의 social.group:* · social.membership:read 는 superseded 예정이지만 파일 보존 원칙에 따라 그대로 둔다.
-# auth-service 가 실제 등록할 때까지는 제안이다. admin scope 의 역할 매핑은 D-B16 미확정.
+# auth-service 가 실제 등록할 때까지는 제안이다. 콘텐츠 관리자 scope 두 개의 발급 조건은 아래에 명시하며, 나머지 admin scope 의 역할 매핑은 D-B16 미확정.
 # kind: oidc = OIDC 표준 / user = 사용자 위임(Authorization Code + PKCE, web-bff가 보유) /
-#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임(역할·권한 매핑 미확정 D-B16)
+#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임
 version: community-0.1.0-draft
 audiences:
   - auth-service
@@ -63,8 +63,8 @@ scopes:
   # --- E1 추가 (content-service)
   - { name: 'content.catalog:read', kind: user, audience: content-service, description: 콘텐츠·카테고리·태그 조회·검색 }
   - { name: 'content.catalog:write', kind: user, audience: content-service, description: 콘텐츠 등록·수정. 등록 권한 범위 미확정(Q-09) }
-  - { name: 'content.review:manage', kind: admin, audience: content-service, description: 콘텐츠 검수 결정. 검수 정책 Q-09, 역할 매핑 D-B16 미확정 }
-  - { name: 'content.category:manage', kind: admin, audience: content-service, description: 카테고리 추가·수정(데이터로 확장). 역할 매핑 D-B16 미확정 }
+  - { name: 'content.review:manage', kind: admin, audience: content-service, description: 콘텐츠 검수 결정. 검수 정책 Q-09. 2026-12-11 사용자 결정(D-B16)으로 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 하나라도 충족하지 않으면 이 scope를 빼고 토큰을 발급한다. }
+  - { name: 'content.category:manage', kind: admin, audience: content-service, description: 카테고리 추가·수정(데이터로 확장). 2026-12-11 사용자 결정(D-B16)으로 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 하나라도 충족하지 않으면 이 scope를 빼고 토큰을 발급한다. }
   # --- V41-C1 추가 (community-service)
   - { name: 'community.space:read', kind: user, audience: community-service, description: '내 공간·멤버십·역할·정책·받은 초대·개설 요청 조회. 공간별 접근 검증(멤버십·행동별 권한)은 서비스가 따로 한다' }
   - { name: 'community.space:write', kind: user, audience: community-service, description: '공간 개설 요청·수정·상태 변경, 가입 신청, 초대 발송·수락·거절, 멤버·역할·정책 관리. 실제 허용은 SpaceRole 권한(Q-08)' }
