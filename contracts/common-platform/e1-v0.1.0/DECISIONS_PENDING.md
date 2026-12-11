@@ -9,6 +9,7 @@
 |---|---|---|
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
 | Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
+| Q-37 | 사용자가 2026-12-11에 유지로 결정했다(D-V41-24). `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태로 유지되며 계정 주인이 직접 승인하거나 거절한다 | social OpenAPI의 `updateMySocialSettings`와 `SocialSettings.followApproval` 설명 |
 
 ## 2. 정책 확정 — 후속 계약 반영 (2026-12-10)
 
@@ -24,7 +25,6 @@
 |---|---|---|---|
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
 | D-B16 | 관리자 권한 매트릭스 | `content.review:manage`, `content.category:manage` admin scope(역할 매핑 없음). Category 관리 API는 사용자 토큰 + scope + MFA를 요구한다(2026-12-11 명시). 역할 매핑은 **미결** | AUTH_INTERFACE §6 표와 함께 확정 |
-| Q-37 | `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 중인 팔로우 요청의 처리. 선택지는 "자동 승인"과 "유지" | social `updateMySocialSettings`의 `x-pending-decision`. 첫 구현(social-service PR #1)은 요청을 대기 상태로 유지한다 | 결정 후 settings PATCH 설명과 자동 승인 시 `follow-created.v1` 발행 여부를 계약에 반영 |
 
 ## 3. E1 계약 작성 중 드러난 새 미확정 항목 (E1-D)
 
