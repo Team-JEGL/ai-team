@@ -98,9 +98,9 @@ UI 숨김으로 권한을 대신하지 않는다(SECURITY). 2~7 중 하나라도
 - web-bff 사용자 토큰은 `kind: user` scope 묶음을, 각 서비스는 자기 `kind: service` scope만 받는다(최소 권한). 서비스별 Client ID·자격 증명 분리(SECURITY).
 - `kind: admin` scope(`challenge:manage`, `badge:manage`)는 **존재만 예약**한다. 어떤 역할이 받는지는 §6과 함께 결정한다.
 
-## 6. 권한 매트릭스 — **미확정 (D-B16)**
+## 6. 권한 매트릭스 (D-B16)
 
-SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매트릭스 미확정". 이 초안은 값을 채우지 않는다.
+SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매트릭스 미확정". 콘텐츠 관리자 scope 두 개의 발급 조건은 2026-12-11 사용자 결정으로 확정했다. 나머지 권한 매핑은 미확정이다.
 
 | 권한(작업) | USER | MODERATOR | ADMIN | SUPER_ADMIN |
 |---|---|---|---|---|
@@ -113,8 +113,12 @@ SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매�
 | 계정 상태 변경(비활성화 등) | | | | |
 | 역할 부여·회수 | | | | |
 | 감사 기록 조회 | | | | |
+| 콘텐츠 검수 결정 (`content.review:manage`) | — | — | 조건부 발급(아래 참조) | — |
+| 카테고리 추가·수정 (`content.category:manage`) | — | — | 조건부 발급(아래 참조) | — |
 
-확정 시: (a) 표 채움 → (b) `scopes.yaml`의 admin scope와 역할 매핑 → (c) 각 OpenAPI의 `x-pending-decision: [D-B16]` 제거.
+두 콘텐츠 관리자 scope는 `ADMIN` 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 `administrator` 값을 재조회한 결과가 `true`일 때만 발급한다. 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다.
+
+나머지 권한 매핑 확정 시: (a) 표 채움 → (b) `scopes.yaml`의 admin scope와 역할 매핑 → (c) 각 OpenAPI의 `x-pending-decision: [D-B16]` 제거.
 관리자 MFA 필수(SECURITY)는 권한 매트릭스와 무관하게 이미 확정된 규칙이므로 §4.2-7에 반영했다.
 
 ## 7. 서비스 간 인증
