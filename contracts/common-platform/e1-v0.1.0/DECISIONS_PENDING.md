@@ -9,6 +9,7 @@
 |---|---|---|
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
 | Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
+| Q-37 | 사용자가 2026-12-11에 유지로 결정했다(D-V41-24). `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태로 유지되며 계정 주인이 직접 승인하거나 거절한다 | social OpenAPI의 `updateMySocialSettings`와 `SocialSettings.followApproval` 설명 |
 
 ## 2. 정책 확정 — 후속 계약 반영 (2026-12-10)
 
@@ -24,7 +25,6 @@
 |---|---|---|---|
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
 | D-B16 | 관리자 권한 매트릭스 | `content.review:manage`, `content.category:manage` admin scope(역할 매핑 없음). Category 관리 API는 사용자 토큰 + scope + MFA를 요구한다(2026-12-11 명시). 역할 매핑은 **미결** | AUTH_INTERFACE §6 표와 함께 확정 |
-| Q-37 | `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 중인 팔로우 요청의 처리. 선택지는 "자동 승인"과 "유지" | social `updateMySocialSettings`의 `x-pending-decision`. 첫 구현(social-service PR #1)은 요청을 대기 상태로 유지한다 | 결정 후 settings PATCH 설명과 자동 승인 시 `follow-created.v1` 발행 여부를 계약에 반영 |
 
 ## 3. E1 계약 작성 중 드러난 새 미확정 항목 (E1-D)
 
@@ -49,5 +49,5 @@
 | 공개 범위 판정 데이터 | user-service가 `social.relationship.events`(follow-created·deleted, block-*)로 팔로워 조회 모델을 만든다 | 조회마다 social 동기 호출(결합·지연 전파) |
 | 미확정 값의 자리 | `PolicyKey` 문자열 패턴(`^[A-Z][A-Z0-9_]{1,39}$`)으로 두고, 확정 후 enum으로 좁힌다 | 필드 자체를 두지 않음(확정 후 필드 추가) |
 | 그룹 명의 행위 기록 | `ActorContext{principal, executedBy(USER), authority{groupId, role}}`, principal GROUP이면 authority 필수 | 실행자만 기록 |
-| 관계 이벤트 집계 | 같은 팔로워→대상 쌍은 relationshipId를 재사용해 한 파티션으로 순서 보장. blockId는 차단 하나의 식별자로, 차단 중 재요청은 기존 값을 돌려주고 해제 후 재차단은 새 값을 쓴다(재차단 이벤트는 다른 파티션일 수 있음, social-service PR #1 구현) | 매번 새 ID |
+| 관계 이벤트 집계 | 같은 팔로워→대상 쌍은 relationshipId를 재사용해 같은 파티션 키 안에서 최초 발행 순서를 보장한다. 같은 CloudEvent `id`의 중복은 늦게 도착할 수 있다(D-V41-25). blockId는 차단 하나의 식별자로, 차단 중 재요청은 기존 값을 돌려주고 해제 후 재차단은 새 값을 쓴다(재차단 이벤트는 다른 파티션일 수 있음, social-service PR #1 구현) | 매번 새 ID |
 | 이벤트 type 이름 | `EVENT_CONTRACT_PLAN` §5 후보를 T-0 검증기 규칙(type은 Topic 접두어로 시작)에 맞춰 조정(README 표) | Topic 이름을 바꾼다(ROADMAP 계약 인계점과 충돌) |
