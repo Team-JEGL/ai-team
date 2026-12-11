@@ -44,7 +44,7 @@
 | content-service #1 | 12-10 10:57 | `ae7a92d` | 골격, 계층형 Category |
 | content-service #2 | 12-11 03:16 | `73325f2` | Catalog 등록·조회·수정, outbox 선행 |
 
-같은 기간에 ai-team #49, infrastructure #16·#18·#19, challenge #4, reward #7, web-bff #4도 병합됐다.
+같은 기간에 ai-team #49, infrastructure #16·#18·#19, challenge #4, reward #7, web-bff #4도 병합됐다. KST 12-10에는 challenge-service #3(`8e5011c`), web-bff #3(`1acc4bf`), auth-service #14(`f982a45`)도 병합됐다.
 
 ## 2. 열린 PR
 
@@ -52,7 +52,9 @@
 | --- | --- | --- | --- | --- |
 | ai-team #46 | draft | `eea97a0` | SUCCESS 1 | Project-B PoC. **병합 금지** |
 | ai-team #48 | draft | `90a8136` | SUCCESS 1 | 사용자 presence·사용량 분석·홈 위젯 요구사항 |
-| content-service #3 | open | — | 미확인 | 검수 대기열·승인/거절 API. 독립 리뷰 `59a2ff9c` 대기 |
+| ai-team #56 | draft | `5008dc2` | 미확인 | E1-D09 분류. 사용자 결정 대기 |
+| auth-service #17 | draft | `bc41ff2` | 미확인 | social·content scope. Codex 보안 리뷰 중 |
+| content-service #3 | draft | `4eb0a61` | Secret scan SUCCESS, Build/test/quality IN_PROGRESS | 검수 대기열·승인/거절 API. Claude 독립 리뷰 `59a2ff9c` |
 | infrastructure #9~#12 | open | `33f76f7`·`e1350ed`·`00d782f`·`4ad2de9` | 각 SUCCESS 4 | Dependabot: seaweedfs 4.56, redis 8.12.0, **postgres 19.0(major)**, mailpit 1.34.1 |
 | auth-service #10~#12 | open | `761a49b`·`4315c2a`·`c8cfc2f` | #10 **FAILURE 1**, #11·#12 SUCCESS 2 | Dependabot: plugin.spring 2.5.0, gradle-wrapper 9.9.3, jvm 2.5.0 |
 
@@ -107,6 +109,8 @@
 
 **cezar costUsd 해석**: costUsd는 Claude Code가 낸 `total_cost_usd`(API 단가로 환산한 추정치)를 단계마다 더한 값이다. 구독 인증에서는 실제 청구액이 아니다. 같은 세션을 재개하면 이 값이 누적되므로 cezar 합계가 커질 수 있다(예: infrastructure `7560d1bb` 147.54 = 단계별 누적값 10개의 합, 마지막 값 22.82).
 
+`7560d1bb` 판정: Estimated API Cost: $147.54 (재개 누적 합산 의심, 세션 기준 약 $22.8), Actual Charge: Unknown, Credit Usage: Unknown, Subscription Usage: Claude Pro / ChatGPT Plus.
+
 인수인계 체크리스트와 확인 명령은 [manager-handover.md](../manager-handover.md) 2·3절을 따른다. 이번 교대에서 따로 볼 것:
 
 - `2f511594`(auth scope/audience)는 진행 중이다. 같은 범위를 중복 배정하지 않는다.
@@ -116,6 +120,6 @@
 ## 7. 미확인
 
 - Docker 컨테이너 상태, 외부 공개 엔드포인트
-- content-service #3 CI 결과
-- Claude 계정에서 추가 사용(overage)이나 크레딧 사용을 켰는지 여부(로컬에 근거 없음)
+- content-service #3(draft, `4eb0a61`) Build/test/quality 결과(조회 시 IN_PROGRESS, Secret scan SUCCESS). Claude 독립 리뷰 `59a2ff9c` 결과
+- `7560d1bb` 비용: Estimated API Cost: $147.54 (재개 누적 합산 의심, 세션 기준 약 $22.8), Actual Charge: Unknown, Credit Usage: Unknown, Subscription Usage: Claude Pro / ChatGPT Plus. Claude 계정의 추가 사용(overage)·크레딧 설정은 로컬에 근거 없음
 - 로컬 브랜치·worktree 정리 대상
