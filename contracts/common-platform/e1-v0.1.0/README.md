@@ -34,7 +34,7 @@
 | `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
 | `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
 | `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 확정(Q-37), 미결(D-B12·D-B16·E1-D01~08, Q-09 외부 API 제공자) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 확정(Q-37), 부분 확정(D-B16), 미결(D-B12·E1-D01~08, Q-09 외부 API 제공자) |
 | [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
 | [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
@@ -53,7 +53,7 @@ content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로
 | 순환 | 카테고리 상하위 순환도 409 `CONTENT_PARENT_CYCLE`이다(아래 오류 코드 표) | `updateCategory` |
 | 없는 key | 404 `RESOURCE_NOT_FOUND`. 경로 key가 `CategoryKey` 형식에 맞지 않아도 400으로 나누지 않고 같은 404를 반환한다 | `updateCategory` |
 | `names` PATCH | 언어별 추가·교체만 한다. 요청에 없는 언어는 유지한다. 언어 삭제는 지원하지 않는다 | `updateCategory`, `CategoryPatch.names` |
-| 권한 | 관리 API(POST·PATCH)는 사용자 토큰, `content.category:manage`, MFA(`amr`)가 모두 필요하다. 관리자 역할 매핑 D-B16은 **미결**이다 | `createCategory`·`updateCategory` |
+| 권한 | 관리 API(POST·PATCH)는 사용자 토큰, `content.category:manage`, MFA(`amr`)가 모두 필요하다. D-B16 부분 확정(2026-12-11)에 따라 auth-service는 `ADMIN` 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 `administrator` 값을 재조회한 결과가 `true`일 때만 이 scope를 발급한다. 하나라도 충족하지 않으면 이 scope를 제외한 토큰을 발급한다. | `createCategory`·`updateCategory` |
 | 목록 | `key` 오름차순. 비활성 카테고리도 포함한다. `parentKey`가 없으면 전체 평면 목록, 있으면 직속 하위만 반환한다 | `listCategories` |
 | 이벤트 | `content.category.*`는 이 버전에 추가하지 않는다. 카테고리 변경은 이벤트를 남기지 않는다. 도입 여부는 E1-D08(미정) | [DECISIONS_PENDING](DECISIONS_PENDING.md#3-e1-계약-작성-중-드러난-새-미확정-항목-e1-d) |
 
