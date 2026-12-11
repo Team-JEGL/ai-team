@@ -13,6 +13,7 @@
 //   E. scopes.yaml: v0.1.0-draft 항목 보존
 //   F. x-pending-decision 참조 ID 가 DECISIONS_PENDING.md 표에 정의됨, Q-07·Q-08·Q-09 가 실제로 쓰임
 //   G. 확정값 반영: Q-04 Visibility 3단계, Q-05 닉네임 규칙 표본 검사
+//   H. E1-D09 v2 대상, v1 대비 계약 차이 및 version 예시
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -175,6 +176,51 @@ const okNick = (s) => { const n = [...s].length; return n >= nick.minLength && n
 const samples = { '가나': true, 'ab': true, 'abc_123': true, '등산러_2026': true, ['a'.repeat(20)]: true, 'a': false, ['a'.repeat(21)]: false, 'ab-c': false, 'ab c': false, 'ㄱㄴ': false, '漢字': false };
 for (const [s, want] of Object.entries(samples)) check(okNick(s) === want, `G Q-05 닉네임 ${JSON.stringify(s)} → ${want ? '허용' : '거부'}`);
 check(!/409[^\n]*중복/.test(JSON.stringify(eUser.paths['/api/v1/profiles/me'].patch.responses['409'])), 'G Q-05 닉네임 중복 허용(중복 409 없음)');
+
+// ---------- H. E1-D09 ----------
+const stateEventTypes = [
+  'content.catalog.item-registered', 'content.catalog.item-approved', 'content.catalog.item-rejected',
+  'social.relationship.follow-requested', 'social.relationship.follow-created', 'social.relationship.follow-deleted',
+  'social.relationship.block-created', 'social.relationship.block-deleted',
+  'social.group.member-joined', 'social.group.member-left', 'social.group.role-changed',
+].map((name) => `${name}.v2`).sort();
+const v2Files = eventSchemas.filter((file) => file.endsWith('.v2.schema.json'));
+const v2Types = v2Files.map((file) => readJson(file).properties.type.const).sort();
+check(deepEqual(v2Types, stateEventTypes), 'H E1-D09 상태 변경 v2 11종만 정의됨');
+
+for (const file of v2Files) {
+  const v2 = readJson(file);
+  const type = v2.properties.type.const;
+  const v1 = readJson(file.replace(/\.v2\.schema\.json$/, '.v1.schema.json'));
+  const data = v2.$defs.data;
+  check(data.required.filter((key) => key === 'version').length === 1 &&
+    deepEqual(omit(data.properties.version ?? {}, ['description']), { type: 'integer', minimum: 1 }),
+    `H ${type} version 필수, 1 이상의 정수`);
+
+  const expected = structuredClone(v1);
+  expected.$id = v1.$id.replace(/\.v1$/, '.v2');
+  expected.properties.type.const = v1.properties.type.const.replace(/\.v1$/, '.v2');
+  expected.properties.dataschema.const = expected.$id;
+  const versioned = structuredClone(v2);
+  versioned.$defs.data.required = data.required.filter((key) => key !== 'version');
+  delete versioned.$defs.data.properties.version;
+  check(deepEqual(omit(versioned, ['title', 'description']), omit(expected, ['title', 'description'])),
+    `H ${type} version과 계약 식별자 외 v1 제약 유지`);
+
+  const examples = path.join(path.dirname(file), '..', 'examples', type);
+  const valid = readJson(path.join(examples, 'valid-basic.json'));
+  const missing = structuredClone(valid);
+  delete missing.data.version;
+  const zero = structuredClone(valid);
+  zero.data.version = 0;
+  const fractional = structuredClone(valid);
+  fractional.data.version = 1.5;
+  check(Number.isInteger(valid.data.version) && valid.data.version >= 1 &&
+    deepEqual(readJson(path.join(examples, 'invalid-missing-version.json')), missing) &&
+    deepEqual(readJson(path.join(examples, 'invalid-zero-version.json')), zero) &&
+    deepEqual(readJson(path.join(examples, 'invalid-fractional-version.json')), fractional),
+    `H ${type} 예시는 version 누락·0·소수만 변형`);
+}
 
 console.log(`\n합계: PASS ${pass} / FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

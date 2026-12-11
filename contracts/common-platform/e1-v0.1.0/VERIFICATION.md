@@ -85,6 +85,18 @@ node tools/check-e1.mjs . --draft ../v0.1.0-draft --platform-common <T-A schemas
 | `bash .github/contract-ci/verify.sh` | E1 공식 진입점 2/2 및 나머지 패키지 공식 진입점 모두 통과 |
 | 변경 범위 | 문서 4개. 스키마, 예시, 검증 스크립트 및 D-V41-25 결정 원문 변경 없음 |
 
+## 6. E1-D09 v2 계약 검증 (2026-12-11 사용자 승인)
+
+- 상태 변경 v2 11종(content 3, social 8)은 기존 봉투·topic·파티션 키와 payload 제약을 유지하며 필수 양의 정수 `data.version`을 추가한다. 독립 발생 사실 2종은 v1 계약을 사용한다.
+- T-0 검증기가 v2의 정상 예시 11건을 허용하고 version 누락·0·소수 예시 33건을 거부한다. `tools/check-e1.mjs`의 H 절은 v2 대상 목록, v1 대비 스키마 차이, 각 무효 예시가 정상 예시에서 version만 바꾸었는지를 확인한다.
+- 서비스 main 판정은 위 스냅샷을 기준으로 한다. 발행자 전환과 병행 발행 여부는 [전환 제안](README.md#v1에서-v2로-전환하는-방안-제안)으로 기록했다.
+
+| 검사 | 결과 |
+|---|---|
+| `npm test` | 43개 통과, 실패 0 |
+| `bash .github/contract-ci/verify.sh` | T-0 E1 PASS 402 / FAIL 0, E1 보조 검사 PASS 174 / FAIL 0, 모든 계약 패키지 통과 |
+| v1 스키마·예시 파일 비교 | 이전 PR HEAD와 바이트 동일 |
+
 ## 미검증 (해야 할 것)
 
 | 항목 | 이유 / 권장 |

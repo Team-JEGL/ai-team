@@ -103,7 +103,8 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-22 | **AMC 감사 무결성은 DB append-only, 권한 분리, 해시 체인으로 보장한다.** | [AMC 감사 로그 무결성](AI_MANAGEMENT_CENTER.md#감사-로그-무결성), PR #50 독립 보안 리뷰 `f456c98b` 후속 지시 | **확정. Engineering Manager 결정 2026-12-10.** 보존기간 만료 시 삭제·익명화와의 정합성은 [AMC-A1 열린 질문](AI_MANAGEMENT_CENTER.md#amc-a1-열린-질문)으로 남긴다. |
 | D-V41-23 | **소셜 설정 `followApproval`의 기본값은 `PUBLIC`(즉시 팔로우)이다.** 값은 `PUBLIC`·`PRIVATE`(요청·승인)이며 설정한 적 없는 계정은 `PUBLIC`으로 본다. `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 요청의 처리는 D-V41-24를 따른다 | D-V41-11(공개 계정은 즉시 팔로우), Q-07, social-service PR #1 구현이 이미 `PUBLIC`을 기본값으로 사용. [E1 계약 Social 관계 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#social-관계-규칙) | **확정. 사용자 위임(Engineering Manager), 2026-12-11** |
 | D-V41-24 | **팔로우 승인 방식을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태를 유지한다.** 계정 주인이 요청을 직접 승인하거나 거절한다 | Q-37 사용자 답변 “유지”, social-service PR #1의 현행 동작 | **확정. 사용자 결정 2026-12-11** |
-| D-V41-25 | **E1 social·content outbox는 at-least-once로 전달하며 같은 파티션 키 안에서 최초 발행 순서를 보장한다.** 리스 인계 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행한 이벤트가 같은 CloudEvent `id`로 재도착할 수 있다. 모든 소비자는 `id`로 중복을 제거하고 엔터티 version(또는 이에 준하는 순번)의 단조 증가를 검증한다. Kafka 트랜잭션 fencing은 도입하지 않는다 | content-service PR #2 리뷰, social-service relay에도 동일한 경계. [E1 이벤트 일반 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#이벤트-일반-규칙) | **확정. Engineering Manager 결정 2026-12-11** |
+| D-V41-25 | **E1 social·content outbox는 at-least-once로 전달하며 같은 파티션 키 안에서 최초 발행 순서를 보장한다.** 리스 인계 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행한 이벤트가 같은 CloudEvent `id`로 재도착할 수 있다. 모든 소비자는 `id`로 중복을 제거한다. 상태 변경 소비자는 엔터티별 마지막 적용 version(또는 이에 준하는 순번) 이하의 이벤트를 폐기한다. **독립 발생 사실 이벤트는 상태 갱신에 사용하지 않는 조건으로 id 중복 제거만 적용**한다. Kafka 트랜잭션 fencing은 도입하지 않는다 | content-service PR #2 리뷰, social-service relay에도 동일한 경계. [E1 이벤트 일반 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#이벤트-일반-규칙) | **확정. Engineering Manager 전달 보장 결정 및 사용자 예외 승인, 2026-12-11** |
+| E1-D09 | **순번 미부여 상태 변경 11종(content 3·social 8)은 필수 `data.version`을 갖는 v2를 추가한다.** 그룹 생성·초대 발송은 D-V41-25의 독립 발생 사실 예외를 적용한다. | [E1 확정 결정](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md#1-확정-결정--값을-계약에-반영함) | **확정. 사용자 승인 2026-12-11** |
 
 ## V4.1 충돌 목록
 
@@ -276,6 +277,7 @@ Approval Status:
 | 2026-12-10 | AMC mock 우선 결정(D-V41-21)과 감사 무결성 결정(D-V41-22)을 기록했다. 운영 예산은 보류하고 유료 외부 호출은 0으로 유지한다. | 사용자 결정 및 PR #50 리뷰 후속 |
 | 2026-12-11 | E1 첫 구현 단위 후속: D-V41-23(`followApproval` 기본값 `PUBLIC`) 추가, Q-37(비공개→공개 전환 시 대기 요청 처리) 등록. E1 계약에 Category 상위 오류·순환·없는 key(형식 오류 포함 404)·`names` 병합·MFA·목록 규칙과 reason `BLOCKED` 관계 해제 이벤트의 알림 금지(D-V41-16)를 명시했다. 카테고리 이벤트는 E1-D08(미정)으로만 기록했다 | content-service PR #1, social-service PR #1, Engineering Manager 위임 |
 | 2026-12-11 | Q-37 대기 요청 유지(D-V41-24)와 E1 social·content outbox 전달 보장 및 소비자 의무(D-V41-25)를 확정했다 | 사용자 결정(Q-37), Engineering Manager 결정(content-service PR #2 리뷰) |
+| 2026-12-11 | E1-D09의 v2 순번 계약과 D-V41-25의 독립 발생 사실 예외를 확정했다 | 사용자 승인 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
