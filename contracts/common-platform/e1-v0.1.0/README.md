@@ -73,7 +73,8 @@ content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로
 
 - 전달 수준은 **at-least-once**이며, 같은 파티션 키 안에서 각 이벤트의 **최초 발행 순서**를 보장한다.
 - 리스가 다른 워커로 넘어간 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행된 이벤트가 같은 CloudEvent `id`로 다시 도착할 수 있다. 이 중복은 이후 이벤트보다 늦게 도착할 수 있다.
-- 모든 소비자는 CloudEvent `id`로 중복을 제거한다. `version` 필드가 있는 이벤트는 적용 전에 엔터티별 `version`의 단조 증가를 검증한다. `version` 필드가 없는 이벤트는 [E1-D09](DECISIONS_PENDING.md#e1-d09-선택지)가 결정될 때까지 `id` 중복 제거로 충분하다.
+- 모든 소비자는 CloudEvent `id`로 중복을 제거하고, 이벤트를 적용하기 전에 엔터티별 `version` 또는 이에 준하는 순번의 단조 증가를 검증해야 한다.
+- `version`이나 순번 필드가 없는 13개 이벤트는 현재 이 의무를 지킬 수 없으므로, [E1-D09](DECISIONS_PENDING.md#e1-d09-선택지)가 결정되기 전까지 해당 이벤트의 소비자를 구현하지 않는다.
 - Kafka 트랜잭션 fencing은 도입하지 않는다.
 
 ## 이벤트 type 이름 (EVENT_CONTRACT_PLAN §5 후보와의 차이)
