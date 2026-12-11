@@ -34,7 +34,7 @@
 | `platform-common/examples/` | 봉투 1.0.0이 E1 이벤트를 거부함 / 1.1.0 제안이 받아들임을 보이는 예시 |
 | `auth-service/scopes.yaml` | v0.1.0-draft scope 카탈로그 + E1 audience·scope(제안) |
 | `tools/check-e1.mjs` | T-0 검증기가 보지 않는 보조 검사(T-A 일치, user 호환, scope 보존, 결정 참조, Q-04·Q-05 값) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 미결(D-B12·D-B16·E1-D01~08, Q-09 외부 API 제공자, Q-37) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영(Q-04·Q-05), 후속 계약 반영(Q-07·Q-08·Q-09), 확정(Q-37), 미결(D-B12·D-B16·E1-D01~08, Q-09 외부 API 제공자) |
 | [COMPATIBILITY](COMPATIBILITY.md) | 기존 user API·이벤트 호환성, created.v1 재정의와 버전 처리 |
 | [TRACEABILITY](TRACEABILITY.md) | v3 §6.2~§6.4 항목별 대응표 |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 봉투 source·type 허용 범위 확장 요청(platform-common 미수정) |
@@ -65,7 +65,16 @@ content-service PR #1(Category, 병합 `ae7a92d`)과 social-service PR #1(팔로
 |---|---|---|
 | 차단에 따른 관계 해제 알림 | 차단 때문에 해제된 관계의 `social.relationship.follow-deleted.v1`(reason `BLOCKED`)로는 어느 쪽 사용자에게도 알림을 보내지 않는다. notification-service 등 소비자는 이 이벤트를 알림 없이 건너뛴다. 근거는 D-V41-16(차단 사실 비통지)이다 | follow-deleted·block-created 스키마 `description`, follow-deleted `x-consumers` |
 | `followApproval` 기본값 | 값은 `PUBLIC`(즉시 팔로우)·`PRIVATE`(요청·승인)이다(D-V41-11). 설정한 적 없는 계정의 기본값은 `PUBLIC`이다(D-V41-23) | social OpenAPI `SocialSettings`, `getMySocialSettings`·`updateMySocialSettings` |
-| 비공개 → 공개 전환 시 대기 요청 | 자동 승인할지 유지할지는 Q-37(미결). 첫 구현은 대기 상태로 두며, 소비자는 이 동작에 의존하지 않는다 | `updateMySocialSettings`(`x-pending-decision: Q-37`) |
+| 비공개 → 공개 전환 시 대기 요청 | 기존 요청은 대기 상태를 유지한다. 계정 주인이 직접 승인하거나 거절한다(Q-37, D-V41-24) | `updateMySocialSettings` |
+
+## 이벤트 일반 규칙
+
+[platform-common 1.1.0 공통 이벤트 봉투](platform-common/schemas/cloudevent-envelope-1.1.0-proposed.schema.json)를 참조하는 E1 social·content outbox의 전달 규칙은 [D-V41-25](../../../docs/common-platfom/DECISIONS.md#v41-결정-2026-12-01)를 따른다.
+
+- 전달 수준은 **at-least-once**이며, 같은 파티션 키 안에서 각 이벤트의 **최초 발행 순서**를 보장한다.
+- 리스가 다른 워커로 넘어간 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행된 이벤트가 같은 CloudEvent `id`로 다시 도착할 수 있다. 이 중복은 이후 이벤트보다 늦게 도착할 수 있다.
+- 모든 소비자는 CloudEvent `id`로 중복을 제거하고, 이벤트를 적용하기 전에 엔터티별 version(또는 이에 준하는 순번)이 마지막으로 적용한 값보다 큰지 검증해야 한다.
+- Kafka 트랜잭션 fencing은 도입하지 않는다.
 
 ## 이벤트 type 이름 (EVENT_CONTRACT_PLAN §5 후보와의 차이)
 
