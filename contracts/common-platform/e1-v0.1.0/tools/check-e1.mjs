@@ -182,11 +182,12 @@ const stateEventTypes = [
   'content.catalog.item-registered', 'content.catalog.item-approved', 'content.catalog.item-rejected',
   'social.relationship.follow-requested', 'social.relationship.follow-created', 'social.relationship.follow-deleted',
   'social.relationship.block-created', 'social.relationship.block-deleted',
+  'social.group.invitation-created',
   'social.group.member-joined', 'social.group.member-left', 'social.group.role-changed',
 ].map((name) => `${name}.v2`).sort();
 const v2Files = eventSchemas.filter((file) => file.endsWith('.v2.schema.json'));
 const v2Types = v2Files.map((file) => readJson(file).properties.type.const).sort();
-check(deepEqual(v2Types, stateEventTypes), 'H E1-D09 상태 변경 v2 11종만 정의됨');
+check(deepEqual(v2Types, stateEventTypes), 'H E1-D09 상태 변경 v2 12종만 정의됨');
 
 for (const file of v2Files) {
   const v2 = readJson(file);

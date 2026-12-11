@@ -10,7 +10,7 @@
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
 | Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
 | Q-37 | 사용자가 2026-12-11에 유지로 결정했다(D-V41-24). `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태로 유지되며 계정 주인이 직접 승인하거나 거절한다 | social OpenAPI의 `updateMySocialSettings`와 `SocialSettings.followApproval` 설명 |
-| E1-D09 | **확정. 2026-12-11 사용자 승인.** 순번이 없던 상태 변경 11종에 `data.version` 필수인 v2를 추가한다. 독립 발생 사실 2종은 상태 갱신에 사용하지 않는 조건으로 CloudEvent `id` 중복 제거만 적용한다(D-V41-25) | [일반 소비자 규칙](README.md#이벤트-일반-규칙), [content 3종](content-service/events/README.md), [social 8종과 독립 사실 2종](social-service/events/README.md) |
+| E1-D09 | **확정. 2026-12-11 사용자 승인.** 순번이 없던 상태 변경 12종에 `data.version` 필수인 v2를 추가한다. 독립 발생 사실 1종(`social.group.created.v1`)은 상태 갱신에 사용하지 않는 조건으로 CloudEvent `id` 중복 제거만 적용한다(D-V41-25) | [일반 소비자 규칙](README.md#이벤트-일반-규칙), [content 3종](content-service/events/README.md), [social 9종과 독립 사실 1종](social-service/events/README.md) |
 
 ## 2. 정책 확정 — 후속 계약 반영 (2026-12-10)
 
