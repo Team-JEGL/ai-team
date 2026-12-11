@@ -25,7 +25,7 @@
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 시 할 일 |
 |---|---|---|---|
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
-| D-B16 | 관리자 권한 매트릭스 | `content.review:manage`, `content.category:manage` admin scope(역할 매핑 없음). Category 관리 API는 사용자 토큰 + scope + MFA를 요구한다(2026-12-11 명시). 역할 매핑은 **미결** | AUTH_INTERFACE §6 표와 함께 확정 |
+| D-B16 | 관리자 권한 매트릭스 **부분 확정(2026-12-11, 사용자 결정)** | `content.review:manage`, `content.category:manage` 발급 조건은 확정됐다. `ADMIN` 역할, 이번 인증의 MFA, DB의 `administrator` 재조회 결과 `true`를 모두 충족해야 하며, 하나라도 충족하지 않으면 해당 scope를 제외한다. 미결 scope는 `challenge:manage`, `badge:manage`, `community.space:admin`이다. | 남은 scope의 역할 매핑은 AUTH_INTERFACE §6 표와 함께 확정 |
 
 ## 3. E1 계약 작성 중 드러난 새 미확정 항목 (E1-D)
 

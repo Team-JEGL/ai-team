@@ -63,7 +63,7 @@
 | `jti` | MUST | MUST | 토큰 고유 ID. 향후 폐기 목록·재사용 탐지 대비 |
 | `client_id` | MUST | MUST | 토큰을 받은 클라이언트 |
 | `scope` | MUST | MUST | 공백 구분 문자열(RFC 9068/8693). §5 카탈로그 값만 |
-| `roles` | MUST | 금지 | 배열. `USER`, `MODERATOR`, `ADMIN`, `SUPER_ADMIN`(SECURITY 초기 역할). 세부 권한은 §6(미확정) |
+| `roles` | MUST | 금지 | 배열. `USER`, `MODERATOR`, `ADMIN`, `SUPER_ADMIN`(SECURITY 초기 역할). 세부 권한은 §6 |
 | `auth_time` | MUST | 금지 | 사용자 인증 시각 |
 | `amr` | MUST | 금지 | RFC 8176 값. MFA 완료 시 `mfa` 포함(TOTP는 `otp`도 포함). 관리자 작업 MFA 판정 근거 |
 | `acr` | MAY | 금지 | 사용 시 값 목록 D-C22 |
@@ -115,6 +115,7 @@ SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매�
 | 감사 기록 조회 | | | | |
 | 콘텐츠 검수 결정 (`content.review:manage`) | — | — | 조건부 발급(아래 참조) | — |
 | 카테고리 추가·수정 (`content.category:manage`) | — | — | 조건부 발급(아래 참조) | — |
+| 콘텐츠 관리자 scope 발급 제한(Engineering Manager 결정) | — | — | 위 발급 조건 적용 | `ADMIN` 역할 없이 `SUPER_ADMIN`만 있으면 두 scope 모두 미발급 |
 
 두 콘텐츠 관리자 scope는 `ADMIN` 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 `administrator` 값을 재조회한 결과가 `true`일 때만 발급한다. 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다.
 

@@ -105,6 +105,7 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-24 | **팔로우 승인 방식을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태를 유지한다.** 계정 주인이 요청을 직접 승인하거나 거절한다 | Q-37 사용자 답변 “유지”, social-service PR #1의 현행 동작 | **확정. 사용자 결정 2026-12-11** |
 | D-V41-25 | **E1 social·content outbox는 at-least-once로 전달하며 같은 파티션 키 안에서 최초 발행 순서를 보장한다.** 리스 인계 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행한 이벤트가 같은 CloudEvent `id`로 재도착할 수 있다. 모든 소비자는 `id`로 중복을 제거한다. 상태 변경 소비자는 엔터티별 마지막 적용 version(또는 이에 준하는 순번) 이하의 이벤트를 폐기한다. **독립 발생 사실 예외는 `social.group.created.v1` 1종에 적용**한다. 소비자는 `id`로 중복을 제거하며 조회 모델의 그룹 기록이 없을 때만 한 번 삽입할 수 있다. 기존 기록 덮어쓰기는 금지한다. Kafka 트랜잭션 fencing은 도입하지 않는다 | content-service PR #2 리뷰, social-service relay에도 동일한 경계. [E1 이벤트 일반 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#이벤트-일반-규칙) | **확정. Engineering Manager 전달 보장 결정 및 사용자 예외 승인, 2026-12-11** |
 | E1-D09 | **순번 미부여 상태 변경 12종(content 3·social 9)은 필수 `data.version`을 갖는 v2를 추가한다.** 초대 생성에는 `invitationId`별 버전을 적용한다. 그룹 생성 1종은 D-V41-25의 독립 발생 사실 예외를 적용한다. | [E1 확정 결정](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md#1-확정-결정--값을-계약에-반영함) | **확정. 사용자 승인 2026-12-11** |
+| D-B16 | **콘텐츠 관리자 scope `content.review:manage`, `content.category:manage`는 `ADMIN` 역할, 이번 인증의 MFA, DB `administrator` 재조회 결과 `true`를 모두 충족할 때만 발급한다.** 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다. `challenge:manage`, `badge:manage`, `community.space:admin` 역할 매핑은 미결이다. | auth-service #18, [AUTH_INTERFACE §6](../../contracts/common-platform/v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스-d-b16) | **부분 확정. 사용자 결정, 2026-12-11** |
 
 ## V4.1 충돌 목록
 
@@ -278,6 +279,7 @@ Approval Status:
 | 2026-12-11 | E1 첫 구현 단위 후속: D-V41-23(`followApproval` 기본값 `PUBLIC`) 추가, Q-37(비공개→공개 전환 시 대기 요청 처리) 등록. E1 계약에 Category 상위 오류·순환·없는 key(형식 오류 포함 404)·`names` 병합·MFA·목록 규칙과 reason `BLOCKED` 관계 해제 이벤트의 알림 금지(D-V41-16)를 명시했다. 카테고리 이벤트는 E1-D08(미정)으로만 기록했다 | content-service PR #1, social-service PR #1, Engineering Manager 위임 |
 | 2026-12-11 | Q-37 대기 요청 유지(D-V41-24)와 E1 social·content outbox 전달 보장 및 소비자 의무(D-V41-25)를 확정했다 | 사용자 결정(Q-37), Engineering Manager 결정(content-service PR #2 리뷰) |
 | 2026-12-11 | E1-D09의 v2 순번 계약과 D-V41-25의 독립 발생 사실 예외를 확정했다 | 사용자 승인 |
+| 2026-12-11 | D-B16 부분 확정. 콘텐츠 관리자 scope 2종의 발급 조건을 확정했다 | 사용자 결정(auth-service #18) |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
