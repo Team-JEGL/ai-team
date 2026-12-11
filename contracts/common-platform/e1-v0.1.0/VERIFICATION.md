@@ -69,7 +69,7 @@ node tools/check-e1.mjs . --draft ../v0.1.0-draft --platform-common <T-A schemas
 | 검사 | 결과 |
 |---|---|
 | T-0 검증기 | PASS 292 / FAIL 0 (변화 없음. 설명·`x-pending-decision`만 바뀌었다) |
-| `tools/check-e1.mjs` | PASS 119 / FAIL 0. F 묶음에 `Q-37 정의됨` 1건이 늘었다(결정 ID 14종) |
+| `tools/check-e1.mjs` | PASS 118 / FAIL 0 |
 | 패키지별 공식 진입점 | e1-v0.1.0 2/2, 나머지 패키지도 모두 통과 |
 
 ## 미검증 (해야 할 것)
