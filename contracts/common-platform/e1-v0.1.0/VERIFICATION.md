@@ -72,6 +72,19 @@ node tools/check-e1.mjs . --draft ../v0.1.0-draft --platform-common <T-A schemas
 | `tools/check-e1.mjs` | PASS 118 / FAIL 0 |
 | 패키지별 공식 진입점 | e1-v0.1.0 2/2, 나머지 패키지도 모두 통과 |
 
+## 5. E1-D09 이벤트 분류와 main 대조
+
+원격 `refs/heads/main`과 같은 커밋에서 생산 경로, Kafka 리스너, outbox, DB 마이그레이션 및 실패 처리 코드를 대조했다. 결과는 [content 이벤트 표](content-service/events/README.md#e1-d09-분류-및-main-구현-상태)와 [social 이벤트 표](social-service/events/README.md#e1-d09-분류-및-main-구현-상태)에 있다.
+
+- **content-service main `73325f2b1c050ccf430d9bd61a480ff72dfe6dff`.** 등록·수정이 outbox에 기록된다. 승인·반려는 스키마와 이벤트 빌더가 있으며, 빌더를 호출해 outbox에 기록하는 생산 경로는 없다. main에 대상 consumer, Inbox, DLT 및 소비자 재처리 경로가 없다. 발행 relay는 실패 시 백오프 후 다시 전송하고, 완료 기록에 실패하면 리스 만료 후 재전송한다. [ContentService.kt](https://github.com/Team-JEGL/content-service/blob/73325f2b1c050ccf430d9bd61a480ff72dfe6dff/src/main/kotlin/com/github/teamjegl/content/catalog/application/ContentService.kt#L123), [CatalogEvents.kt](https://github.com/Team-JEGL/content-service/blob/73325f2b1c050ccf430d9bd61a480ff72dfe6dff/src/main/kotlin/com/github/teamjegl/content/catalog/application/CatalogEvents.kt#L19), [OutboxAdapters.kt](https://github.com/Team-JEGL/content-service/blob/73325f2b1c050ccf430d9bd61a480ff72dfe6dff/src/main/kotlin/com/github/teamjegl/content/shared/event/OutboxAdapters.kt#L86)
+- **social-service main `7471c22d8c949e58968ee57136e56397234cf741`.** 팔로우·차단 5종은 관계 outbox로 발행하며 그룹 5종은 발행 경로가 없다. Kafka 리스너는 `user.profile.events`를 구독한다. 대상 관계·그룹 이벤트에는 Inbox, DLT 및 소비자 재처리 경로가 없다. 관계 outbox relay는 발행 실패 시 다음 발행 시각을 갱신하고 만료된 리스를 회수한다. [RelationshipService.kt](https://github.com/Team-JEGL/social-service/blob/7471c22d8c949e58968ee57136e56397234cf741/src/main/kotlin/com/github/teamjegl/social/relationship/RelationshipService.kt#L89), [RelationshipOutboxRelay.kt](https://github.com/Team-JEGL/social-service/blob/7471c22d8c949e58968ee57136e56397234cf741/src/main/kotlin/com/github/teamjegl/social/event/RelationshipOutboxRelay.kt#L77), [ProfileConsumer.kt](https://github.com/Team-JEGL/social-service/blob/7471c22d8c949e58968ee57136e56397234cf741/src/main/kotlin/com/github/teamjegl/social/profile/ProfileConsumer.kt#L39)
+
+| 검사 | 결과 |
+|---|---|
+| `npm test` | 43개 통과, 실패 0 |
+| `bash .github/contract-ci/verify.sh` | E1 공식 진입점 2/2 및 나머지 패키지 공식 진입점 모두 통과 |
+| 변경 범위 | 문서 4개. 스키마, 예시, 검증 스크립트 및 D-V41-25 결정 원문 변경 없음 |
+
 ## 미검증 (해야 할 것)
 
 | 항목 | 이유 / 권장 |
