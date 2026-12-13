@@ -12,6 +12,13 @@
   - Antigravity(agy 1.5.26): `agy usage --json`의 `remaining_fraction`과 `reset_time`으로 모델 그룹별 주간 잔여량을 실시간 조회한다. `~/.gemini/antigravity-cli` 로컬 상태 파일에는 할당량 기록이 없다.
   - Claude Code(2.1.337): 사용률은 미확인이다. `~/.claude/projects` 대화 로그는 한도 거부 시점의 `rate_limit_info`(유형, 초기화 시각)만 남기므로, 초기화 전 거부 기록이 있으면 소진으로, 그 외에는 미확인으로 표시한다. statusline 입력은 설정되어 있지 않고 설정 변경은 전역 변경 승인 대상이다. `/usage`는 대화형 명령이며 OAuth 토큰을 직접 사용하는 조회는 하지 않는다.
 
+## 에이전트 배정과 사용량 균형
+
+- Claude Code, Codex, AGY(Cezar runner `antigravity`)를 상시 배정하는 핵심 에이전트로 운영한다. AGY에도 서비스 설계·구현, 백엔드 개발과 버그 수정·리팩토링, 테스트 작성·실행, 독립 리뷰, 보안·데이터 정합성 검증, API·Kafka 계약 검증, Project-B 기술 검증과 PoC를 맡긴다.
+- 공통 운영 정책의 역할별 순위를 출발점으로 삼고, 작업별로 5시간·주간 잔여량과 초기화 예정 시각, 모델의 작업 적합성과 실제 작업 품질, 현재 작업과 대기열, 과거 성공률과 재시도 횟수를 함께 고려한다. AGY는 Gemini 그룹과 Claude 그룹을 각각 확인한다. 기존 `/usage` 수집 결과와 Cezar 실행 기록을 활용하고, 확인할 수 없는 사용량과 초기화 시각은 미확인으로 기록한다.
+- 한도에 도달하기 전에 적합한 에이전트로 작업을 분산한다. 매니저의 조율·의사결정·품질 관리·인수인계에 필요한 사용량을 확보한다. 필요한 개발 작업의 대기 시간을 줄이는 것이 목적이며 사용량 소진 자체를 목표로 삼지 않는다.
+- 독립 작업은 범위를 나눠 병렬로 배정한다. 독립 리뷰는 변경을 작성한 runner와 다른 runner에 배정한다. MN56의 무거운 빌드, Testcontainers, E2E 동시 실행 제한과 Test Guard를 준수한다. 기존 승인·보안·추가 과금 금지 정책을 적용한다.
+
 ## 워크플로 선택과 검증
 
 | 워크플로 (`team-jegl-` 접두사) | 용도 | 게시 전 필수 검증 |
@@ -38,9 +45,9 @@
 ## Cezar v0.20.0 배정과 재개
 
 - Graph agent에 지정한 `runner`가 작업 생성의 `--runner`보다 우선한다. 노드에 runner가 없으면 작업 runner를, 작업 runner도 없다면 프로젝트 기본 runner를 사용한다. 설치 구현의 `dist/workflows/run.js`에서 `taskBackend`와 `step.runner ?? taskBackend`를 확인했다.
-- 설계·리뷰에는 Claude, QA와 DevOps 구현·수정에는 Codex를 배정한다. 백엔드와 프론트엔드가 함께 사용하는 워크플로에서는 프로젝트 역할에 맞춰 작업을 만들 때 백엔드 `--runner codex`, 프론트엔드 `--runner antigravity`를 선택한다. 이 선택을 구현과 수정 노드가 상속한다. Claude를 구현에 사용하면 지정된 Claude 리뷰와 겹칠 수 있으므로 가능하면 다른 runner를 선택하거나 별도 독립 리뷰를 배정하고 실제 리뷰 결과를 확인한다.
+- Graph의 고정 runner와 역할별 기본값을 확인하고 [에이전트 배정과 사용량 균형](#에이전트-배정과-사용량-균형)에 따라 작업을 배정한다. 작업 runner를 상속하는 구현·수정 노드는 작업 생성 시 선택한 runner를 사용한다. 고정 리뷰 노드가 작성 runner와 같으면 다른 runner에 독립 리뷰를 배정하고 실제 리뷰 결과를 확인한다.
 - `antigravity`는 설치된 runner 목록에 있고 `dist/core/runner-factory.js`에 실행 분기가 있다. 노드 스키마의 runner 목록 허용과 실제 계정의 가용성을 구분한다. `run.js`의 `RESUMABLE_BACKENDS`에는 Antigravity가 없으므로 당시 세션의 재개를 전제로 배정하지 않는다.
-- 사용량 소진 시 기존 브랜치, worktree, 커밋, 인계를 보존하고 가용한 다음 순위 runner와 승인된 계정을 선택한다. 설치 v0.20.0의 `fallbackFailure`는 Graph Workflow를 자동 runner 전환에서 제외하고, 구형 단계형 워크플로에서도 마지막 단계 등의 조건을 적용한다. 대체 에이전트가 필요한 Graph 노드는 인계와 변경사항을 확인하고 수동으로 배정한다. 지원되는 초기화 후 재개는 runner 간 자동 전환과 별개다. 매니저 자동 전환은 미확인이다. 가용 대안이 없으면 중단하고 보고한다.
+- 사용량 한도로 인계할 때는 기존 브랜치, worktree, 커밋, 인계 기록을 보존한다. 원래 작업을 중지하고 동일 변경의 병행 실행이나 초기화 후 자동 재개가 일어나지 않도록 중지 상태를 확인한 뒤, 가용하고 작업에 적합한 runner와 승인된 계정을 선택한다. 설치 v0.20.0의 `fallbackFailure`는 Graph Workflow를 자동 runner 전환에서 제외하고, 구형 단계형 워크플로에서도 마지막 단계 등의 조건을 적용한다. 대체 에이전트가 필요한 Graph 노드는 인계와 변경사항을 확인하고 수동으로 배정한다. 지원되는 초기화 후 재개는 runner 간 자동 전환과 별개다. 매니저 자동 전환은 미확인이다. 가용 대안이 없으면 중단하고 보고한다.
 - `gate.human`은 `timeoutMs`를 설정할 때만 `timeout` 포트가 생긴다(`dist/workflows/graph.js`). complex-feature와 devops 설계 gate는 기존처럼 승인 또는 거절을 기다린다. 승인 범위는 설계와 실행 범위이며 운영 배포는 별도 승인이 필요하다.
 - `github.draft-pr`는 `dist/workflows/run.js`에서 `createDraftPr`를 호출하며 `dist/server/forge/github.js`에서 `gh`를 직접 실행한다. Team-JEGL의 worktree 작성자 기반 계정 선택 래퍼를 경유하지 않으므로, 팀 워크플로의 게시에는 래퍼를 사용하는 agent 노드를 둔다. agent 지시는 운영 통제 수단이며 권한을 강제하는 보안 경계로 간주하지 않는다.
 
