@@ -54,7 +54,7 @@
 | D-C22 | `acr` 사용 | 사용 안 함(MFA는 `amr`) | 단계별 `acr` 값 정의 |
 | D-C23 | BFF 세션 쿠키 SameSite | `Lax` + CSRF 토큰 | `Strict`(외부 링크 진입 UX 저하) |
 | D-C24 | 프로필 조회 모델 범위 | user-service는 레벨·누적 XP·배지 수·완료 수 요약만, 목록은 소유 서비스 API를 BFF가 조합 | user-service가 목록까지 복제 |
-| D-C25 | 시스템 이벤트 기반 챌린지 진행 입력 | 다음 초안에서 입력 이벤트 목록 정의(현재 미포함) | — |
+| D-C25 | 시스템 이벤트 기반 챌린지 진행 입력 | [Activity 계약 제안의 SYSTEM_EVENT 입력 목록](../activity-v0.1.0-draft/README.md#challenge-system_event-입력) (E3-02) | — |
 | D-C26 | UUID 대문자 입력 | 거부(400) | 정규화 후 수용 |
 | D-C27 | BFF CSRF 방식 | 세션에 묶인 동기화 토큰(`GET /session` 본문 → `X-CSRF-Token`) + Origin/Sec-Fetch-Site 확인 | Double-submit 쿠키 / SameSite=Strict 단독 |
 | D-C28 | 조합 응답(`GET /me`) 부분 실패 | 필드 null + `degraded[]`, 계정 실패만 503 | 하나라도 실패하면 전체 503 |
