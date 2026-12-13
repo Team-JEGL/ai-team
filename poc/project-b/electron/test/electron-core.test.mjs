@@ -91,19 +91,29 @@ test('G-1 SSE: main-process subscriber receives notification', async () => {
   c.close();
 });
 
-test('G-4: launch dummy, detect exit code; detect by marker while running', async () => {
-  // Windows는 PowerShell·CIM 조회 기동이 1초를 넘을 수 있어 더미를 4초 동안 띄운다.
-  const p = launch(process.execPath, [DUMMY, '4', '3']);
-  let queryPid;
-  const seen = await listByMarker('poc-dummy-app', process.platform, { onQueryPid: (pid) => { queryPid = pid; } });
-  assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
-  // 조회용 프로세스(Windows: powershell.exe — 명령줄에 marker가 들어 있다)가 결과에 섞이면 안 된다.
-  assert.ok(Number.isInteger(queryPid), 'query process pid not reported');
-  assert.ok(!seen.includes(queryPid), `query process pid ${queryPid} leaked into ${seen}`);
+test('G-4: launch dummy and detect its exit code', async () => {
+  const p = launch(process.execPath, [DUMMY, '0', '3']);
   const r = await p.exited;
   assert.equal(r.code, 3);
+});
+
+test('G-4: detect by marker while running, excluding the query process', async () => {
+  // Windows 러너에서는 PowerShell·CIM 조회가 4초를 넘기도 하므로, 조회가 끝날 때까지 살아 있도록
+  // 더미를 길게(60초) 띄우고 확인 뒤 직접 끝낸다.
+  const p = launch(process.execPath, [DUMMY, '60', '0']);
+  try {
+    let queryPid;
+    const seen = await listByMarker('poc-dummy-app', process.platform, { onQueryPid: (pid) => { queryPid = pid; } });
+    assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
+    // 조회용 프로세스(Windows: powershell.exe — 명령줄에 marker가 들어 있다)가 결과에 섞이면 안 된다.
+    assert.ok(Number.isInteger(queryPid), 'query process pid not reported');
+    assert.ok(!seen.includes(queryPid), `query process pid ${queryPid} leaked into ${seen}`);
+  } finally {
+    p.child.kill();
+  }
+  await p.exited;
   const after = await listByMarker('poc-dummy-app');
-  assert.ok(!after.includes(p.pid));
+  assert.ok(!after.includes(p.pid), `pid ${p.pid} still listed after exit`);
 });
 
 test('G-4: Windows 조회 스크립트는 자기 자신(powershell.exe, $PID)을 결과에서 뺀다', () => {
