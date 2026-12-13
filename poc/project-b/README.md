@@ -165,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File measure\measure.ps1 report -OutDir $out
 
 ```bash
 npm --prefix electron test                 # 20건: PKCE·SSE·프로세스 + G-5 발신자 검증, M-2 메타데이터, 피드·로컬 HTTPS
-node --test measure/test/                  # 4건: 결과 묶기(G-5 판정, 체크리스트, 중앙값)
+node --test measure/test/report.test.mjs             # 4건: 결과 묶기(G-5 판정, 체크리스트, 중앙값)
 (cd tauri && cargo test -p poc-core)       # 6건(node 필요)
 (cd tauri && cargo check -p poc-tauri)     # Linux는 1.2의 dev 패키지 필요
 STACKS=electron RUNS=1 SETTLE=1 SAMPLE_SECS=2 ELECTRON_BIN=$PWD/measure/test/fake-app.sh ./measure/measure.sh run   # 스크립트 흐름 점검(가짜 앱)

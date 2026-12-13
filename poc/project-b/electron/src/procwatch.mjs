@@ -19,8 +19,15 @@ export function launch(command, args, { onExit, onOutput = () => {}, env } = {})
   return { pid: child.pid, child, exited };
 }
 
-/** 명령줄에 marker가 들어 있는 프로세스 pid 목록. 운영체제 도구만 쓴다. */
-export function listByMarker(marker, platform = process.platform) {
+/** 명령줄에 marker가 들어 있는 프로세스 pid 목록. 운영체제 도구만 쓴다.
+ *  Windows: 조회용 powershell.exe 자신의 명령줄에도 marker가 들어가므로 $PID로 제외한다. */
+/** Windows 조회 스크립트. 조회하는 powershell.exe 자신($PID)은 결과에서 뺀다. */
+export function windowsMarkerQuery(marker) {
+  return `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${marker.replace(/'/g, "''")}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`;
+}
+
+/** onQueryPid(pid): 목록 조회에 쓴 OS 도구 프로세스(powershell.exe / ps)의 pid를 알린다(테스트용). */
+export function listByMarker(marker, platform = process.platform, { onQueryPid } = {}) {
   return new Promise((resolve) => {
     const done = (err, stdout) => {
       if (err) return resolve([]);
@@ -32,10 +39,11 @@ export function listByMarker(marker, platform = process.platform) {
       resolve(pids);
     };
     if (platform === 'win32') {
-      const ps = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${marker.replace(/'/g, "''")}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`;
-      execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 10_000 }, done);
+      const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', windowsMarkerQuery(marker)], { windowsHide: true, timeout: 10_000 }, done);
+      onQueryPid?.(child.pid);
     } else {
-      execFile('ps', ['-axo', 'pid=,command='], { timeout: 10_000 }, done);
+      const child = execFile('ps', ['-axo', 'pid=,command='], { timeout: 10_000 }, done);
+      onQueryPid?.(child.pid);
     }
   });
 }

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createMockServer, CLIENT_ID } from '../../mock-server/server.mjs';
 import { loginWithPkce, refresh, createPkcePair } from '../src/oidc.mjs';
 import { connectSse, createSseParser } from '../src/sse.mjs';
-import { launch, listByMarker } from '../src/procwatch.mjs';
+import { launch, listByMarker, windowsMarkerQuery } from '../src/procwatch.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DUMMY = path.resolve(here, '../../dummy/poc-dummy-app.mjs');
@@ -91,12 +91,34 @@ test('G-1 SSE: main-process subscriber receives notification', async () => {
   c.close();
 });
 
-test('G-4: launch dummy, detect exit code; detect by marker while running', async () => {
-  const p = launch(process.execPath, [DUMMY, '1', '3']);
-  const seen = await listByMarker('poc-dummy-app');
-  assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
+test('G-4: launch dummy and detect its exit code', async () => {
+  const p = launch(process.execPath, [DUMMY, '0', '3']);
   const r = await p.exited;
   assert.equal(r.code, 3);
+});
+
+test('G-4: detect by marker while running, excluding the query process', async () => {
+  // Windows 러너에서는 PowerShell·CIM 조회가 4초를 넘기도 하므로, 조회가 끝날 때까지 살아 있도록
+  // 더미를 길게(60초) 띄우고 확인 뒤 직접 끝낸다.
+  const p = launch(process.execPath, [DUMMY, '60', '0']);
+  try {
+    let queryPid;
+    const seen = await listByMarker('poc-dummy-app', process.platform, { onQueryPid: (pid) => { queryPid = pid; } });
+    assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
+    // 조회용 프로세스(Windows: powershell.exe — 명령줄에 marker가 들어 있다)가 결과에 섞이면 안 된다.
+    assert.ok(Number.isInteger(queryPid), 'query process pid not reported');
+    assert.ok(!seen.includes(queryPid), `query process pid ${queryPid} leaked into ${seen}`);
+  } finally {
+    p.child.kill();
+  }
+  await p.exited;
   const after = await listByMarker('poc-dummy-app');
-  assert.ok(!after.includes(p.pid));
+  assert.ok(!after.includes(p.pid), `pid ${p.pid} still listed after exit`);
+});
+
+test('G-4: Windows 조회 스크립트는 자기 자신(powershell.exe, $PID)을 결과에서 뺀다', () => {
+  const q = windowsMarkerQuery("poc-dummy-app");
+  assert.match(q, /\$_\.ProcessId -ne \$PID -and /);
+  assert.match(q, /-like '\*poc-dummy-app\*'/);
+  assert.match(windowsMarkerQuery("it's"), /-like '\*it''s\*'/);
 });
