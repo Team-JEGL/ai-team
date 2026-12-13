@@ -177,14 +177,14 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | community-service | 커뮤니티 공간, 멤버십, 가입, 초대 | New | 없음 |
 | asset-service | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
+| activity-service | 활동 기록과 인증 | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
-**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 6개는 v3 §5로 확정된 서비스다. Q-02(2026-12-10 변경)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소의 공개 생성을 카탈로그에 명시한다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
+**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 5개는 v3 §5로 확정된 서비스다. Q-02(2026-12-10 변경)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소의 공개 생성을 카탈로그에 명시한다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
 
 | 계획 서비스 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
 | `recommendation-service` | 시스템 추천 | New | 없음 |
-| `activity-service` | 활동 기록과 인증 | New | 없음 |
 | `schedule-service` | 통합 일정과 참석 | New | 없음 |
 | `deliberation-service` | 범용 절차·숙의·재판·거버넌스 | New | 없음 |
 | `moderation-service` | 신고, 조사, 제재 결정 | New | 없음 |
