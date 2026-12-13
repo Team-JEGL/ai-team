@@ -73,7 +73,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           npm --prefix poc/project-b/electron test
-          node --test poc/project-b/measure/test/
+          node --test poc/project-b/measure/test/report.test.mjs
           Push-Location poc/project-b/tauri
           try {
             cargo test -p poc-core
