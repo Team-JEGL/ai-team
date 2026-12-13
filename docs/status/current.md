@@ -88,7 +88,8 @@
 | P0 | Social·Content 통합: auth scope/audience, web-bff 라우팅, user 연동, 실제 Kafka 검증, 차단·뮤트 반영, E2E 확장 | scope/audience 진행 중(`2f511594`). 차단·뮤트는 E1-D09 의존 |
 | P0 | 이벤트 정합성: E1-D09 분류, Inbox/DLT 검증 | E1-D09 사용자 결정 |
 | P0 | 품질 검증: content 최종 리뷰 증거, MN56 janitor 최종 검증, E2E 회귀 | content #3 리뷰 `59a2ff9c` |
-| P1 | Content: 검수 → 태그·검색 → 외부 ID → 감상·인증 → 좋아요·후기 → 추천 | 검수는 content #3 |
+| P1 | Content: 검수 → 태그·검색 → 외부 ID → 좋아요·후기 → 추천 | 검수는 content #3 |
+| P1 | Activity(E2-01): 감상 기록·인증 | 1차 인증은 `SELF_REPORTED` |
 | P1 | Community 구현 | DB 준비는 infrastructure #19 |
 | P1 | Asset 핵심 무결성 | [E6-01 설계](../common-platfom/E6-01_ASSET_DESIGN.md) |
 | P1 | challenge 자동 진행과 보상 연동 | — |
