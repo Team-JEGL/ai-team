@@ -106,6 +106,8 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-25 | **E1 social·content outbox는 at-least-once로 전달하며 같은 파티션 키 안에서 최초 발행 순서를 보장한다.** 리스 인계 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행한 이벤트가 같은 CloudEvent `id`로 재도착할 수 있다. 모든 소비자는 `id`로 중복을 제거한다. 상태 변경 소비자는 엔터티별 마지막 적용 version(또는 이에 준하는 순번) 이하의 이벤트를 폐기한다. **독립 발생 사실 예외는 `social.group.created.v1` 1종에 적용**한다. 소비자는 `id`로 중복을 제거하며 조회 모델의 그룹 기록이 없을 때만 한 번 삽입할 수 있다. 기존 기록 덮어쓰기는 금지한다. Kafka 트랜잭션 fencing은 도입하지 않는다 | content-service PR #2 리뷰, social-service relay에도 동일한 경계. [E1 이벤트 일반 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#이벤트-일반-규칙) | **확정. Engineering Manager 전달 보장 결정 및 사용자 예외 승인, 2026-12-11** |
 | E1-D09 | **순번 미부여 상태 변경 12종(content 3·social 9)은 필수 `data.version`을 갖는 v2를 추가한다.** 초대 생성에는 `invitationId`별 버전을 적용한다. 그룹 생성 1종은 D-V41-25의 독립 발생 사실 예외를 적용한다. | [E1 확정 결정](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md#1-확정-결정--값을-계약에-반영함) | **확정. 사용자 승인 2026-12-11** |
 | D-B16 | **콘텐츠 관리자 scope `content.review:manage`, `content.category:manage`는 `ADMIN` 역할, 이번 인증의 MFA, DB `administrator` 재조회 결과 `true`를 모두 충족할 때만 발급한다.** 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다. `challenge:manage`, `badge:manage`, `community.space:admin` 역할 매핑은 미결이다. | auth-service #18, [AUTH_INTERFACE §6](../../contracts/common-platform/v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스-d-b16) | **부분 확정. 사용자 결정, 2026-12-11** |
+| D-V41-26 | **감상 기록과 인증은 `activity-service`(E2-01)가 소유한다.** DB는 `activity_db`이며 토픽은 `activity.record.events`다. `content-service`는 콘텐츠 메타데이터만 소유한다. `challenge-service`(E3-02)는 activity 이벤트를 소비해 챌린지 진행을 자동으로 기록한다 | E2-01, E3-02 | **확정. 사용자 결정 2026-12-13** |
+| D-V41-27 | **활동 인증은 상태와 수준을 별개 축으로 관리한다.** 상태는 `SELF_REPORTED`, `PENDING`, `VERIFIED`, `NOT_VERIFIED`, `REVIEW_REQUIRED`, `INVALIDATED`다. 수준은 `SELF_REPORTED`, `EVIDENCE_ATTACHED`, `PEER_CONFIRMED`, `EXTERNAL_VERIFIED`다. 최소 수준은 각 소비 도메인이 정한다. 1차 구현은 두 축에서 `SELF_REPORTED`만 지원한다 | Q-10, V4.1 §9, E2-01 | **확정. 사용자 결정 2026-12-13** |
 
 ## V4.1 충돌 목록
 
@@ -179,7 +181,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-07 | **확정. 사용자 위임(Engineering Manager), 2026-12-10** | 팔로우·차단·뮤트 정책 | 공개 계정 즉시 팔로우, 비공개 계정 요청·승인(D-V41-11). 차단은 관계를 양방향으로 해제하고, 서로 다시 팔로우하거나 상대 프로필을 조회·검색할 수 없게 한다(재팔로우·조회·검색 금지는 Engineering Manager 해석). 차단 사실은 상대에게 통지하지 않는다. 뮤트는 피드에서 숨기는 데만 적용한다(D-V41-16) | — |
 | Q-08 | **확정. 사용자 위임(Engineering Manager), 2026-12-10** | Community 기본 역할과 가입 방식 | Community의 SpaceRole은 OWNER·ADMIN·MEMBER다. 가입 방식은 공간별로 자유 가입·신청 후 승인·초대 전용 중 선택하고, 인원 상한은 설정값으로 둔다. #11 그룹 계약과 대응한다(D-V41-17) | — |
 | Q-09 | **등록·검수 및 초기 외부 연동 확정. 사용자 위임(Engineering Manager), 2026-12-10** | 콘텐츠 등록·검수 및 외부 API 제공자 **[비용 가능]** | 사용자가 콘텐츠를 등록하고 관리자가 검수한 뒤 공개한다. 외부 API 식별자만 저장하며 외부 API를 호출하지 않는다. 제공자 선택은 비용 확인 후 별도로 결정한다(D-V41-18) | 제공자 선정은 향후 외부 연동에만 적용 |
-| Q-10 | P1 | 활동 인증 수준 체계 | SELF_REPORTED, EVIDENCE_ATTACHED, PEER_CONFIRMED, EXTERNAL_VERIFIED 4단계. 소비 도메인이 최소 수준을 정함 | E2-01 |
+| Q-10 | **확정. 사용자 결정 2026-12-13** | 활동 인증 상태·수준 체계 | 상태 6종과 수준 4종을 별개 축으로 관리한다. 최소 수준은 소비 도메인이 정하며, 1차 구현은 `SELF_REPORTED`만 지원한다(D-V41-27) | E2-01 |
 | Q-11 | P1 | 계정 이용 제한·정지 집행 | 정지하면 세션 즉시 폐기 + 신규 토큰 발급 차단. 이미 발급된 JWT는 15분 만료(즉시 폐기는 기술 검증 미완) | E7-03, T-F |
 | Q-12 | P1 | 보상 회수 정책 (D-B10)과 "음수 정정 제외"의 관계 | 음수 정정은 계속 쓰지 않음. 회수는 별도 REVOKE 원장 유형으로 하고 근거(제재·판결 ID) 필수. 포인트는 asset 동결 후 운영자 승인 차감. XP 회수 여부는 따로 결정 | E3-04 회수, E7 |
 | Q-13 | P1 | 제재를 승인하는 운영 역할(MODERATOR 등)에 MFA 필수 적용 | 제재·자산 조치 권한이 있는 모든 운영 역할에 관리자 MFA 정책을 그대로 적용 | E7-00 |
@@ -214,7 +216,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 |---|---|
 | Q-07 | V4.1 Social 책임(팔로우·관계)과 같다. 팔로우 부분은 2026-12-02 확정(D-V41-11). 차단·뮤트는 2026-12-10 확정(D-V41-16) |
 | Q-08 | 대상이 social Group에서 community SpaceRole(CREW/TEAM)로 바뀐다(Q-27 확정 2026-12-02). SpaceRole·공간별 가입 방식·인원 상한은 2026-12-10 확정(D-V41-17) |
-| Q-10 | V4.1 §9 인증 상태 6종(SELF_REPORTED/PENDING/VERIFIED/NOT_VERIFIED/REVIEW_REQUIRED/INVALIDATED)과 Q-10의 인증 수준 4단계를 별개 축으로 둘지 정한다. 권장: 상태는 V4.1 값, 수준(증거 종류)은 Q-10 값으로 병행 |
+| Q-10 | V4.1 §9 인증 상태 6종과 Q-10 인증 수준 4종을 별개 축으로 병행하기로 확정했다(D-V41-27, 2026-12-13). |
 | Q-13 | 적용 대상을 V4.1 §10 운영 역할(운영자·유저·콘텐츠·AI·이벤트·경제·신고·감사)로 넓혀 정한다. 기존 관리자 MFA 필수 정책은 낮추지 않는다 |
 | Q-14 | V4.1 "탈퇴 반영" AC(C-06c)를 포함한다. 결정 전에는 계정 탈퇴 반영 AC를 "보류"로 표시한다 |
 | Q-15 | V4.1 §4가 Social 책임에 게시글·댓글을 명시했다. 권장안을 "게시글·댓글 포함(공간 공개 정책 적용), 실시간 채팅·DM은 계속 제외(ADR 047)"로 갱신한다. 일반 게시판 형태의 세부 범위는 결정 대상 |
@@ -280,6 +282,7 @@ Approval Status:
 | 2026-12-11 | Q-37 대기 요청 유지(D-V41-24)와 E1 social·content outbox 전달 보장 및 소비자 의무(D-V41-25)를 확정했다 | 사용자 결정(Q-37), Engineering Manager 결정(content-service PR #2 리뷰) |
 | 2026-12-11 | E1-D09의 v2 순번 계약과 D-V41-25의 독립 발생 사실 예외를 확정했다 | 사용자 승인 |
 | 2026-12-11 | D-B16 부분 확정. 콘텐츠 관리자 scope 2종의 발급 조건을 확정했다 | 사용자 결정(auth-service #18) |
+| 2026-12-13 | 감상 기록·인증 소유권과 챌린지 자동 진행(D-V41-26), Q-10 인증 상태·수준 및 1차 범위(D-V41-27)를 확정했다 | 사용자 결정 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
