@@ -1,0 +1,270 @@
+name: Project-B Windows PoC packages
+
+on:
+  pull_request:
+    branches: [cez/b8ea2f14]
+    paths:
+      - 'poc/project-b/**'
+      - '.github/workflows/project-b-windows-poc.yml'
+  push:
+    branches: [cez/b8ea2f14]
+    paths:
+      - 'poc/project-b/**'
+      - '.github/workflows/project-b-windows-poc.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-poc:
+    name: Build unsigned Windows x64 PoC packages
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc
+
+      - name: Print toolchain versions
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node -v
+          npm -v
+          rustc -V
+          cargo -V
+
+      - name: Build shared UI
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix poc/project-b/ui ci --include=dev --no-audit --no-fund
+          npm --prefix poc/project-b/ui run build
+
+      - name: Install Electron dependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix poc/project-b/electron ci --include=dev --no-audit --no-fund
+          if (-not (Test-Path 'poc/project-b/electron/node_modules/electron/path.txt' -PathType Leaf)) {
+            node poc/project-b/electron/node_modules/electron/install.js
+          }
+
+      - name: Run Windows non-GUI sanity tests
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix poc/project-b/electron test
+          node --test poc/project-b/measure/test/
+          Push-Location poc/project-b/tauri
+          try {
+            cargo test -p poc-core
+          } finally {
+            Pop-Location
+          }
+
+      - name: Package Electron portable ZIP
+        id: electron-package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix poc/project-b/electron run package
+
+          $unpackedDir = Resolve-Path 'poc/project-b/electron/out/poc-electron-win32-x64'
+          $electronExe = Join-Path $unpackedDir.Path 'poc-electron.exe'
+          if (-not (Test-Path $electronExe -PathType Leaf)) {
+            throw "Expected Electron executable not found: $electronExe"
+          }
+
+          $unpackedBytes = [int64]((Get-ChildItem -Path $unpackedDir.Path -Recurse -File | Measure-Object -Property Length -Sum).Sum)
+          $unpackedMiB = [math]::Round($unpackedBytes / 1048576.0, 2)
+          Write-Host "Electron unpacked folder: $unpackedBytes bytes ($($unpackedMiB.ToString('F2', [System.Globalization.CultureInfo]::InvariantCulture)) MiB)"
+
+          $artifactDir = 'dist-artifacts/electron'
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
+          $zipPath = Join-Path (Resolve-Path $artifactDir).Path 'poc-electron-0.1.0-win32-x64-portable.zip'
+          Remove-Item -Force $zipPath -ErrorAction SilentlyContinue
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $unpackedDir.Path,
+            $zipPath,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $true
+          )
+
+          "unpacked_bytes=$unpackedBytes" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8NoBOM -Append
+
+      - name: Install Tauri CLI dependencies
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm --prefix poc/project-b/tauri ci --include=dev --no-audit --no-fund
+
+      - name: Build Tauri 2 NSIS installer
+        id: tauri-build
+        working-directory: poc/project-b/tauri
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npx --no-install tauri build --bundles nsis
+
+          $nsisDir = Resolve-Path 'target/release/bundle/nsis'
+          $nsisFiles = @(Get-ChildItem -Path $nsisDir.Path -Filter '*-setup.exe' -File)
+          if ($nsisFiles.Count -ne 1) {
+            throw "Expected exactly one *-setup.exe in $($nsisDir.Path), found $($nsisFiles.Count)"
+          }
+
+          $tauriExePath = Resolve-Path 'target/release/poc-tauri.exe'
+          $tauriBinaryBytes = [int64](Get-Item -Path $tauriExePath.Path).Length
+          $tauriBinaryMiB = [math]::Round($tauriBinaryBytes / 1048576.0, 2)
+          Write-Host "Tauri release binary: $tauriBinaryBytes bytes ($($tauriBinaryMiB.ToString('F2', [System.Globalization.CultureInfo]::InvariantCulture)) MiB)"
+
+          $artifactDir = Join-Path $env:GITHUB_WORKSPACE 'dist-artifacts/tauri'
+          New-Item -ItemType Directory -Force -Path $artifactDir | Out-Null
+          Copy-Item -Path $nsisFiles[0].FullName -Destination (Join-Path $artifactDir $nsisFiles[0].Name) -Force
+
+          "installer_filename=$($nsisFiles[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8NoBOM -Append
+          "binary_bytes=$tauriBinaryBytes" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8NoBOM -Append
+
+      - name: Compute SHA-256, build summary, and step summary
+        env:
+          ELECTRON_UNPACKED_BYTES: ${{ steps.electron-package.outputs.unpacked_bytes }}
+          TAURI_INSTALLER_FILENAME: ${{ steps.tauri-build.outputs.installer_filename }}
+          TAURI_BINARY_BYTES: ${{ steps.tauri-build.outputs.binary_bytes }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          $inv = [System.Globalization.CultureInfo]::InvariantCulture
+
+          $tauriFile = Get-Item -Path (Join-Path 'dist-artifacts/tauri' $env:TAURI_INSTALLER_FILENAME)
+          $tauriBytes = [int64]$tauriFile.Length
+          $tauriMiB = [math]::Round($tauriBytes / 1048576.0, 2)
+          $tauriSha256 = (Get-FileHash -Path $tauriFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $tauriBinaryBytes = [int64]$env:TAURI_BINARY_BYTES
+          $tauriBinaryMiB = [math]::Round($tauriBinaryBytes / 1048576.0, 2)
+
+          $electronFile = Get-Item -Path 'dist-artifacts/electron/poc-electron-0.1.0-win32-x64-portable.zip'
+          $electronBytes = [int64]$electronFile.Length
+          $electronMiB = [math]::Round($electronBytes / 1048576.0, 2)
+          $electronSha256 = (Get-FileHash -Path $electronFile.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $electronUnpackedBytes = [int64]$env:ELECTRON_UNPACKED_BYTES
+          $electronUnpackedMiB = [math]::Round($electronUnpackedBytes / 1048576.0, 2)
+
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Resolve-Path 'dist-artifacts/tauri').Path 'SHA256SUMS.txt'),
+            "$tauriSha256  $($tauriFile.Name)`n",
+            $utf8NoBom
+          )
+          [System.IO.File]::WriteAllText(
+            (Join-Path (Resolve-Path 'dist-artifacts/electron').Path 'SHA256SUMS.txt'),
+            "$electronSha256  $($electronFile.Name)`n",
+            $utf8NoBom
+          )
+
+          $summary = [ordered]@{
+            built_at_utc   = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+            repository     = $env:GITHUB_REPOSITORY
+            workflow       = $env:GITHUB_WORKFLOW
+            run_id         = $env:GITHUB_RUN_ID
+            run_url        = "$($env:GITHUB_SERVER_URL)/$($env:GITHUB_REPOSITORY)/actions/runs/$($env:GITHUB_RUN_ID)"
+            ref            = $env:GITHUB_REF
+            sha            = $env:GITHUB_SHA
+            runner_os      = $env:RUNNER_OS
+            runner_arch    = $env:RUNNER_ARCH
+            signed         = $false
+            retention_days = 7
+            artifacts      = [ordered]@{
+              tauri = [ordered]@{
+                artifact_name   = 'project-b-tauri-windows-x64-nsis'
+                filename        = $tauriFile.Name
+                bytes           = $tauriBytes
+                mib             = $tauriMiB
+                binary_filename = 'poc-tauri.exe'
+                binary_bytes    = $tauriBinaryBytes
+                binary_mib      = $tauriBinaryMiB
+                sha256          = $tauriSha256
+              }
+              electron = [ordered]@{
+                artifact_name  = 'project-b-electron-windows-x64-portable'
+                filename       = $electronFile.Name
+                bytes          = $electronBytes
+                mib            = $electronMiB
+                unpacked_dir   = 'poc-electron-win32-x64'
+                unpacked_bytes = $electronUnpackedBytes
+                unpacked_mib   = $electronUnpackedMiB
+                sha256         = $electronSha256
+              }
+            }
+          }
+
+          $summaryJson = ($summary | ConvertTo-Json -Depth 6) + "`n"
+          $summaryPath = Join-Path (Resolve-Path 'dist-artifacts').Path 'build-summary.json'
+          [System.IO.File]::WriteAllText($summaryPath, $summaryJson, $utf8NoBom)
+          Write-Host $summaryJson
+
+          $tauriRow = '| `project-b-tauri-windows-x64-nsis` | `{0}` | {1} | {2} | {3} bytes ({4} MiB, `poc-tauri.exe`) | `{5}` |' -f @(
+            $tauriFile.Name,
+            $tauriBytes,
+            $tauriMiB.ToString('F2', $inv),
+            $tauriBinaryBytes,
+            $tauriBinaryMiB.ToString('F2', $inv),
+            $tauriSha256
+          )
+          $electronRow = '| `project-b-electron-windows-x64-portable` | `{0}` | {1} | {2} | {3} bytes ({4} MiB, `poc-electron-win32-x64/`) | `{5}` |' -f @(
+            $electronFile.Name,
+            $electronBytes,
+            $electronMiB.ToString('F2', $inv),
+            $electronUnpackedBytes,
+            $electronUnpackedMiB.ToString('F2', $inv),
+            $electronSha256
+          )
+
+          $md = @(
+            '## Project-B Unsigned Windows x64 PoC Packages'
+            ''
+            '- **Unsigned PoC only**: Not code-signed (Windows SmartScreen warning expected). Not published to GitHub Releases.'
+            '- **Artifact retention**: 7 days'
+            ''
+            '| Artifact | Filename | Bytes | MiB | Unpacked / Binary | SHA-256 |'
+            '| --- | --- | ---: | ---: | ---: | --- |'
+            $tauriRow
+            $electronRow
+            ''
+          ) -join "`n"
+
+          [System.IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, $md, $utf8NoBom)
+
+      - name: Upload Tauri NSIS installer artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: project-b-tauri-windows-x64-nsis
+          path: dist-artifacts/tauri
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload Electron portable ZIP artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: project-b-electron-windows-x64-portable
+          path: dist-artifacts/electron
+          retention-days: 7
+          if-no-files-found: error
