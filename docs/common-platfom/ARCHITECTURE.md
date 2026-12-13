@@ -177,6 +177,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
 | community-service | 커뮤니티 공간, 멤버십, 가입, 초대 | New | 없음 |
 | asset-service | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
+| ai-agent-service | Agent와 AI Gateway를 별도 모듈과 실행 진입점으로 운영 (D-V41-26) | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
 **v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 6개는 v3 §5로 확정된 서비스다. Q-02(2026-12-10 변경)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소의 공개 생성을 카탈로그에 명시한다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.

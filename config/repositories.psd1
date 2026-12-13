@@ -23,6 +23,7 @@
         'web-bff'              = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true }
         'social-service'       = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
         'content-service'      = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
+        'ai-agent-service'     = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
         'community-service'    = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
         'asset-service'        = @{ Role = 'backend'; Login = '42jeelee'; Runner = 'codex'; Create = $true; Visibility = 'Public' }
         'platform-web'         = @{ Role = 'frontend'; Login = 'ggyaal'; Runner = 'antigravity'; Create = $true }
