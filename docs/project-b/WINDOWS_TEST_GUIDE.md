@@ -1,6 +1,6 @@
 # Project-B Windows 테스트 패키지 설치·측정 가이드 (Tauri 2 · Electron)
 
-- 상태: **Windows 테스트 패키지 안내서 작성 완료, Windows 데스크톱 직접 설치·실행 측정 대기 (`미검증`)**
+- 상태: **Windows CI 빌드 성공(run 49107081648, 2026-12-13). Windows 데스크톱 설치·실행·측정은 대기 중(`미검증`)**
 - 작성일: 2026-12-13
 - 지시 출처: 2026-12-11 지침 및 2026-12-13 사용자 재지시
 - 기준 브랜치: `Team-JEGL/ai-team` PR #46 (`cez/b8ea2f14`, **PoC 브랜치 — 병합 금지**)
@@ -37,16 +37,21 @@
 ### 2.1 최신 CI 산출물 정보
 
 <!-- CI_ARTIFACT_TABLE_START -->
-> **CI 실행 대기 중**: PR #46 브랜치에서 `.github/workflows/project-b-windows-poc.yml` 실행이 끝나면 아래 표에 실제 GitHub Actions Run URL, artifact 다운로드 링크, 정확한 바이트·MiB 크기, SHA-256 해시가 채워진다.
+> **CI 빌드 성공 (2026-12-13)**: 아래 값은 GitHub Actions `windows-latest`가 실제로 빌드한 결과다. 이 실행에서 확인한 것은 **빌드, 비-GUI 단위 테스트, 해시 산출까지**다. Windows 데스크톱에서 설치하고 실행하는 것은 **미검증**이다(7절).
 
-- 워크플로 실행(Run URL): `(CI 실행 후 기입)`
-- 산출물 만료 예정(7일 보존): `(CI 실행 후 기입)`
+- 워크플로 실행(Run URL): <https://github.com/Team-JEGL/ai-team/actions/runs/49107081648> (run `49107081648`, 이벤트 `pull_request` — draft PR #61, 커밋 `9ebb7c66cbd130790f351b35df7fe2fc91692c5b`, 결과 `success`)
+- 산출물 만료 예정(7일 보존): **2026-12-20 12:09 UTC** (2026-12-20 21:09 KST)
+- 러너·도구: `windows-latest`(무료 표준 러너), Node 24, Rust stable 1.100.1(`x86_64-pc-windows-msvc`), 코드 서명 없음
+- CI 단위 테스트: Electron `npm test` 20/20, `measure/test/report.test.mjs` 4/4, `cargo test -p poc-core` 6/6 통과
 - 비용 라벨: `Actual Charge: $0` (PUBLIC 저장소 `windows-latest`)
+- 검증: 내려받은 artifact를 Linux에서 `sha256sum`으로 다시 계산했고 아래 값과 일치했다.
 
 | 스택 | 패키지 형식 | Artifact 이름 | 파일명 | 파일 크기 (B / MiB) | 비압축/바이너리 크기 | SHA-256 | 다운로드 링크 |
 |---|---|---|---|---:|---:|---|---|
-| Tauri 2 (0.1.0) | NSIS 설치 파일 (무서명) | `project-b-tauri-windows-x64-nsis` | `poc-tauri_0.1.0_x64-setup.exe` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` |
-| Electron (0.1.0) | Portable ZIP (무서명) | `project-b-electron-windows-x64-portable` | `poc-electron-0.1.0-win32-x64-portable.zip` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` | `(CI 실행 후 기입)` |
+| Tauri 2 (0.1.0) | NSIS 설치 파일 (무서명) | `project-b-tauri-windows-x64-nsis` | `poc-tauri_0.1.0_x64-setup.exe` | 2,163,447 B / 2.06 MiB | `poc-tauri.exe` 5,563,904 B / 5.31 MiB | `fe71c245b35bd657dbfb9ce44706e07689bb24b0bc3ff4ada55eab469f75efb4` | [artifact 16673157667](https://github.com/Team-JEGL/ai-team/actions/runs/49107081648/artifacts/16673157667) |
+| Electron (0.1.0) | Portable ZIP (무서명) | `project-b-electron-windows-x64-portable` | `poc-electron-0.1.0-win32-x64-portable.zip` | 162,858,375 B / 155.31 MiB | `poc-electron-win32-x64\` 375,273,194 B / 357.89 MiB | `2f36c213b9c60bc095e7f024961d486d58f61778fc233847b0592aff38be446d` | [artifact 16673157675](https://github.com/Team-JEGL/ai-team/actions/runs/49107081648/artifacts/16673157675) |
+
+> 다운로드 링크는 GitHub에 로그인해야 열린다. 링크가 내려주는 artifact zip(Tauri 약 2.0 MiB, Electron 약 155 MiB)은 위 파일과 `SHA256SUMS.txt`를 한 번 더 감싼 것이다(2.2절). 위 SHA-256은 **안쪽 파일**의 해시다.
 <!-- CI_ARTIFACT_TABLE_END -->
 
 ### 2.2 GitHub Actions Artifact 다운로드 방법
@@ -168,12 +173,12 @@ foreach ($f in $files) {
 
 ### 4.0 측정 스크립트 준비 (저장소 체크아웃)
 
-다운로드한 패키지를 `measure.ps1`으로 자동 측정하려면 PR #46 브랜치의 `poc/project-b/` 스크립트가 필요하다(로컬 빌드나 `npm install`은 필요 없다).
+다운로드한 패키지를 `measure.ps1`으로 자동 측정하려면 패키지를 빌드한 브랜치(`cez/edf0c5c1`, draft PR #61)의 `poc/project-b/` 스크립트가 필요하다(로컬 빌드나 `npm install`은 필요 없다).
 
 ```powershell
 git clone https://github.com/Team-JEGL/ai-team.git
 cd ai-team
-git checkout cez/b8ea2f14
+git checkout cez/edf0c5c1   # 이 패키지를 빌드한 브랜치 (draft PR #61, PR #46 기반)
 cd poc\project-b
 ```
 
@@ -500,7 +505,8 @@ powershell -ExecutionPolicy Bypass -File measure\measure.ps1 report -OutDir $out
 | 선행 검증 (MN56 Linux, `POC_RESULTS.md`) | Tauri 코어 테스트 | `cargo test -p poc-core` (6/6) | 검증 완료 (Linux) |
 | 선행 검증 (MN56 Linux, `POC_RESULTS.md`) | 교차 타입 검사 | `cargo check -p poc-tauri --target x86_64-pc-windows-msvc` (경고 0, 링크 없음) | 정적 검사만 완료 |
 | 선행 검증 (MN56 Linux, `POC_RESULTS.md`) | `measure.ps1` 구문 | PowerShell 7.7.1 구문 분석 오류 0 (**실행은 미검증**) | 구문만 확인 |
-| Windows CI (`.github/workflows/project-b-windows-poc.yml`) | `windows-latest` 빌드 + 비-GUI 테스트 | Tauri NSIS·Electron Portable ZIP 패키징, SHA-256 생성, `electron test` / `measure/test` / `cargo test -p poc-core` | **CI 실행 후 2.1절 갱신** (빌드·단위 테스트 범위 한정) |
+| Windows CI (`.github/workflows/project-b-windows-poc.yml`, [run 49107081648](https://github.com/Team-JEGL/ai-team/actions/runs/49107081648)) | `windows-latest` 빌드 + 비-GUI 테스트 | Tauri NSIS·Electron Portable ZIP 패키징, SHA-256 생성, Electron `npm test` 20/20 / `measure/test` 4/4 / `cargo test -p poc-core` 6/6 | **빌드 성공 (2026-12-13)** — 빌드와 단위 테스트까지만 확인. GUI 실행 아님 |
+| Windows CI에서 찾아 고친 점 | `node --test <디렉터리>` 인자, G-4 `listByMarker` | Windows Node 24에서 디렉터리 인자가 `MODULE_NOT_FOUND`로 실패해 테스트 파일을 직접 지정했다(run 49081740599). G-4 조회용 `powershell.exe`가 자기 명령줄의 marker에 걸려 가짜 pid가 잡히던 문제는 `$PID`를 제외해 고쳤다(run 49081909776). | 수정 후 CI 통과 |
 
 ### 7.2 미검증 항목 (Windows 데스크톱 직접 설치·실행 필요)
 
