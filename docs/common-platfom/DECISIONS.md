@@ -104,6 +104,10 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-23 | **소셜 설정 `followApproval`의 기본값은 `PUBLIC`(즉시 팔로우)이다.** 값은 `PUBLIC`·`PRIVATE`(요청·승인)이며 설정한 적 없는 계정은 `PUBLIC`으로 본다. `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 요청의 처리는 D-V41-24를 따른다 | D-V41-11(공개 계정은 즉시 팔로우), Q-07, social-service PR #1 구현이 이미 `PUBLIC`을 기본값으로 사용. [E1 계약 Social 관계 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#social-관계-규칙) | **확정. 사용자 위임(Engineering Manager), 2026-12-11** |
 | D-V41-24 | **팔로우 승인 방식을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태를 유지한다.** 계정 주인이 요청을 직접 승인하거나 거절한다 | Q-37 사용자 답변 “유지”, social-service PR #1의 현행 동작 | **확정. 사용자 결정 2026-12-11** |
 | D-V41-25 | **E1 social·content outbox는 at-least-once로 전달하며 같은 파티션 키 안에서 최초 발행 순서를 보장한다.** 리스 인계 뒤 이전 워커의 Kafka 전송이 늦게 완료되면 이미 발행한 이벤트가 같은 CloudEvent `id`로 재도착할 수 있다. 모든 소비자는 `id`로 중복을 제거한다. 상태 변경 소비자는 엔터티별 마지막 적용 version(또는 이에 준하는 순번) 이하의 이벤트를 폐기한다. **독립 발생 사실 예외는 `social.group.created.v1` 1종에 적용**한다. 소비자는 `id`로 중복을 제거하며 조회 모델의 그룹 기록이 없을 때만 한 번 삽입할 수 있다. 기존 기록 덮어쓰기는 금지한다. Kafka 트랜잭션 fencing은 도입하지 않는다 | content-service PR #2 리뷰, social-service relay에도 동일한 경계. [E1 이벤트 일반 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#이벤트-일반-규칙) | **확정. Engineering Manager 전달 보장 결정 및 사용자 예외 승인, 2026-12-11** |
+| D-V41-26 | **Agent와 Gateway는 단일 `ai-agent-service` 저장소에 두고, 모듈과 실행 진입점을 각각 분리한다. 이번에는 저장소를 생성하지 않는다.** | PR #59, Q-32 | **확정. 사용자 결정 2026-12-13** |
+| D-V41-27 | **`auth-service`가 최소 권한 서비스 토큰을 발급한다. 호출 대상별로 `audience`와 `scope`를 제한하고, 발급·폐기 승인 권한은 관리자에게만 부여한다.** | PR #59, Q-36 | **확정. 사용자 결정 2026-12-13** |
+| D-V41-28 | **초기 동시 실행 한도는 에이전트당 1이며 분당 호출 한도는 낮게 둔다. 두 한도는 설정으로 관리한다. 허용 행동은 읽기·게시·댓글·팔로우로 제한한다. 감사 로그는 90일 보존하며 Kill Switch는 관리자만 조작할 수 있다.** | PR #59, Q-36 | **확정. 사용자 결정 2026-12-13** |
+| D-V41-29 | **비용 0의 모의 보상은 테스트 전용이며, 격리된 E2E 가상 원장에만 기록한다. 실제 Reward 잔액을 변경하거나 Asset을 발행하지 않는다. 실제 지급 정책은 별도 결정한다.** | PR #59, Q-36 | **확정. 사용자 결정 2026-12-13** |
 | E1-D09 | **순번 미부여 상태 변경 12종(content 3·social 9)은 필수 `data.version`을 갖는 v2를 추가한다.** 초대 생성에는 `invitationId`별 버전을 적용한다. 그룹 생성 1종은 D-V41-25의 독립 발생 사실 예외를 적용한다. | [E1 확정 결정](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md#1-확정-결정--값을-계약에-반영함) | **확정. 사용자 승인 2026-12-11** |
 | D-B16 | **콘텐츠 관리자 scope `content.review:manage`, `content.category:manage`는 `ADMIN` 역할, 이번 인증의 MFA, DB `administrator` 재조회 결과 `true`를 모두 충족할 때만 발급한다.** 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다. `challenge:manage`, `badge:manage`, `community.space:admin` 역할 매핑은 미결이다. | auth-service #18, [AUTH_INTERFACE §6](../../contracts/common-platform/v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스-d-b16) | **부분 확정. 사용자 결정, 2026-12-11** |
 
@@ -201,11 +205,11 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-29 | **확정 2026-12-02** (세부는 봉투 1.2.0) | envelope 매핑과 actorRef 위치, 봉투 `source` 허용 목록 방식, `adventure.events` 이름(C-04) | **확정(D-V41-10): CloudEvents 유지 + 매핑(EVENT_CONTRACT_PLAN 8.1).** 아래 세부는 권장안이며 봉투 1.2.0 계약 리뷰에서 정한다: actorRef는 `data.actor`(PrincipalRef + actorKind). 허용 목록 대신 패턴 + 서비스 목록 대조 테스트. `adventure.events`는 D-V3-06과 같은 예외로 기록 | 봉투 1.2.0, V41-C1 이벤트, 신규 생산자 |
 | Q-30 | **확정 2026-12-02** | 공개 모델 매핑(C-06a): Q-04 값과 V4.1 visibility·audience·policyVersion | **확정(D-V41-09):** 기존 값(Q-04) 유지. PUBLIC → PUBLIC+GLOBAL, FOLLOWERS → RESTRICTED+FOLLOWERS, PRIVATE → PRIVATE(SELF). 공통 필드는 선택 필드로 추가 | V41-C1 승인, E1-05, 공개 백필(MIGRATION_PLAN 6장) |
 | Q-31 | **확정 2026-12-02** | Q-03(E1과 함께 platform-web 생성)과 V4.1 프론트 게이트(C-06b) | **확정(D-V41-08):** 게이트 우선. 저장소는 프론트 시작 사용자 승인 때 생성한다. 승인 전 생성 금지 | T-G(프론트 승인까지 차단 유지) |
-| Q-32 | V4.1-P1 (**community 부분 확정 2026-12-07**) | 신규 논리 서비스 community·adventure·ai-agent의 저장소 생성 시점과 이름 | **community 확정(D-V41-13):** Community 개발 착수 때 `Team-JEGL/community-service`를 공개 저장소로 생성한다. **adventure·ai-agent는 미결**이다. 생성 시점과 이름이 미결이며 공개 범위와 필수 CI는 Q-02(D-V41-15)를 따른다 | V41-CM1(community), V41-ADV1, V41-AI1 |
-| Q-33 | V4.1-P1 (Phase 4 전) | ADR 048 변경: AI Gateway·AI Agent를 V4.1 Phase 4에 둠(C-07). 월 예산 **[비용]** | V4.1 순서로 갱신. 현재 운영 예산은 보류하고 유료 외부 호출은 0으로 유지한다. 실제 예산 금액은 실측 후 사용자 승인을 받는다 | V41-AI1, E5-04 |
+| Q-32 | V4.1-P1 (**community·AI 부분 확정**) | 신규 논리 서비스 community·adventure·ai-agent의 저장소 생성 시점과 이름 | **community 확정(D-V41-13):** Community 개발 착수 때 `Team-JEGL/community-service`를 공개 저장소로 생성한다. **AI 확정(D-V41-26, 2026-12-13):** 단일 `ai-agent-service` 저장소에 Agent와 Gateway의 모듈과 실행 진입점을 각각 두며, 이번에는 생성하지 않는다. **adventure의 생성 시점과 이름은 미결**이다. 신규 저장소의 공개 범위와 필수 CI는 Q-02(D-V41-15)를 따른다 | V41-CM1(community), V41-ADV1, V41-AI1 |
+| Q-33 | V4.1-P1 (Phase 4 전) | ADR 048 변경: AI Gateway·AI Agent를 V4.1 Phase 4에 둠(C-07). 월 예산 **[비용]** | V4.1 순서로 갱신. Phase 4의 1차 구현은 Mock Provider만 사용한다(D-V41-21, PR #59). 실제 모델·제공자 선정 및 유료 호출 활성화는 미결이다. 현재 운영 예산은 보류하고 유료 외부 호출은 0으로 유지한다. 실제 예산 금액은 실측 후 사용자 승인을 받는다 | V41-AI1, E5-04 |
 | Q-34 | V4.1-P2 (프론트 승인 전) | ADR 037 변경: Admin 프론트를 별도 앱으로(C-08) | V4.1 방향(별도 Admin 앱, Admin API는 BFF 내부 모듈) | Admin Console 계획 |
 | Q-35 | **확정 2026-12-02** | V4.1 Phase(0~8)를 ROADMAP Phase 행으로 추가할지 | **확정(D-V41-12):** 추가하지 않는다. E0~E9와 진행 자동화는 그대로 두고, V4.1 순서는 대응표와 Task 선행 관계로 반영한다(ROADMAP 7.1) | 없음 |
-| Q-36 | V4.1-P1~P2 | V4.1 §14 미결 상세 정책 전체(채널 직속 팀·상위 가입, 공개 기본값·외부 공유, 보존기간, Discord 동기화, 중요도 단계·알림 시간·상속 순서, 재화 발행권·교환·만료·정산, 개설권 소모·거래·양도, 귀속·잠금 예외, 보상량·희귀도·확률, 능력·퀴즈 평가 기준, 취향 축·가중치, 콘텐츠 라이선스, AI 모델·비용·빈도, 관리자 승인 범위) | 각 항목을 해당 V4.1 Phase 착수 전에 결정한다. 그 전에는 `x-pending-decision`과 feature flag로 격리한다. 추천 기본값을 운영 확정 정책으로 쓰지 않는다(V4.1 §14). AMC 개발·테스트는 mock 우선으로 확정했다(D-V41-21). 실제 모델·제공자, 유료 외부 API 활성화는 미결이며 운영 예산 금액·키 관리 계층은 Q-33과 연계한다. D-B13 관련 감사 보존기간 만료 시 삭제·익명화와 append-only·해시 체인의 정합성은 [AMC-A1 계약의 열린 질문](AI_MANAGEMENT_CENTER.md#amc-a1-열린-질문)이다. 숙의 적용은 Q-20, 승인 범위·감사 보존 및 미결 출처는 [AMC §4](AI_MANAGEMENT_CENTER.md#4-미결사용자-승인-필요) 참조 | 각 Phase, AMC-G2·G3·A1·O1 |
+| Q-36 | V4.1-P1~P2 (**AI 1차 정책 부분 확정**) | V4.1 §14 미결 상세 정책(채널 직속 팀·상위 가입, 공개 기본값·외부 공유, 보존기간, Discord 동기화, 중요도 단계·알림 시간·상속 순서, 재화 발행권·교환·만료·정산, 개설권 소모·거래·양도, 귀속·잠금 예외, 보상량·희귀도·확률, 능력·퀴즈 평가 기준, 취향 축·가중치, 콘텐츠 라이선스, 실제 AI 모델·비용, AI 1차 승인 범위 밖의 호출·행동 및 관리자 승인 정책) | 각 항목을 해당 V4.1 Phase 착수 전에 결정한다. 그 전에는 `x-pending-decision`과 feature flag로 격리한다. 추천 기본값을 운영 확정 정책으로 쓰지 않는다(V4.1 §14). AMC 개발·테스트는 Mock Provider만 사용한다(D-V41-21). AI 1차 서비스 토큰, 운영 제어, 격리된 E2E 모의 보상은 D-V41-27~29에 확정했다. 실제 지급은 별도 결정한다. 실제 모델·제공자, 유료 외부 API 활성화는 미결이며 운영 예산 금액·키 관리 계층은 Q-33과 연계한다. D-B13 관련 감사 보존기간 만료 시 삭제·익명화와 append-only·해시 체인의 정합성은 [AMC-A1 계약의 열린 질문](AI_MANAGEMENT_CENTER.md#amc-a1-열린-질문)이다. 숙의 적용은 Q-20, 승인 범위·감사 보존 및 미결 출처는 [AMC §4](AI_MANAGEMENT_CENTER.md#4-미결사용자-승인-필요) 참조 | 각 Phase, AMC-G2·G3·A1·O1 |
 | Q-37 | **확정 2026-12-11** | 팔로우 승인 방식을 `PRIVATE`에서 `PUBLIC`으로 바꿀 때 대기 중인 팔로우 요청의 처리 | **유지(D-V41-24).** 계정 주인이 직접 승인하거나 거절한다 | E1-02, [Social 관계 규칙](../../contracts/common-platform/e1-v0.1.0/README.md#social-관계-규칙) |
 
 **V4.1로 바뀐 기존 항목**
@@ -233,7 +237,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | 5 | Q-07 팔로우 정책 | E1-02 social Relationship의 정책 차단이다 | 팔로우 2026-12-02, 차단·뮤트 2026-12-10 확정(D-V41-11·16) |
 | 6 | Q-35 로드맵 번호 처리 | 권장안대로면 추가 작업이 없다 | 확정 2026-12-02(추가하지 않음) |
 | 7 | Q-28 배포 방식 | D2 배포 전까지. OPS-01a 실측 결과를 보고 정한다 | 대기 |
-| 8 | Q-32, Q-33, Q-34, Q-36 | 해당 Phase 착수 전 | Q-32 community 부분 확정 2026-12-07(D-V41-13). 나머지는 대기 |
+| 8 | Q-32, Q-33, Q-34, Q-36 | 해당 Phase 착수 전 | Q-32 community·AI 저장소 범위 확정(D-V41-13·26). Q-36 AI 1차 정책 부분 확정(D-V41-27~29). Q-33 운영 예산 보류 및 유료 외부 호출 0 유지. 나머지는 대기 |
 
 기존 "미확정 비즈니스 정책"(아래)과 계약 초안의 D-B01~D-B16도 계속 유효하다. 위 표와 겹치는 항목은 Q 번호를 따른다.
 
@@ -280,6 +284,7 @@ Approval Status:
 | 2026-12-11 | Q-37 대기 요청 유지(D-V41-24)와 E1 social·content outbox 전달 보장 및 소비자 의무(D-V41-25)를 확정했다 | 사용자 결정(Q-37), Engineering Manager 결정(content-service PR #2 리뷰) |
 | 2026-12-11 | E1-D09의 v2 순번 계약과 D-V41-25의 독립 발생 사실 예외를 확정했다 | 사용자 승인 |
 | 2026-12-11 | D-B16 부분 확정. 콘텐츠 관리자 scope 2종의 발급 조건을 확정했다 | 사용자 결정(auth-service #18) |
+| 2026-12-13 | D-V41-26~29를 추가하고 Q-32·Q-33·Q-36을 갱신했다. AI 1차 저장소 구조, 서비스 토큰, 운영 제어, 테스트 전용 모의 보상을 기록했다 | PR #59 사용자 승인 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
