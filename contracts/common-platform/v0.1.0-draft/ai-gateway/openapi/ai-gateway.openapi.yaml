@@ -20,9 +20,9 @@ paths:
         승인된 작업의 입력을 받아 한 건의 mock 추론을 동기 실행한다.
         작업 및 기능 참조의 권한과 실행 허가를 서버에서 확인하고 제공자 호출 전에 쿼터를 적용한다.
         유효한 요청의 모델·출력·사용량·비용은 결정적이다. 같은 멱등키의 재전송 규칙과
-        SAS 인가 승인 조건은 ai-gateway/README.md에 정의한다.
+        SAS 서비스 토큰 정책은 ai-gateway/README.md에 정의한다.
       x-pending-decision:
-        - SAS access token 종류, Gateway audience·scope 및 호출자 권한 정책
+        - SAS 서비스 토큰의 Gateway audience·scope 값 및 호출자 등록
       security:
         - platformOidc: []
       parameters:

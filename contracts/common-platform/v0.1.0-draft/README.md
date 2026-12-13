@@ -17,7 +17,7 @@
 | `badge-service/` | badge-service | `openapi/`, `events/`(award.granted) |
 | `notification-service/` | notification-service | `openapi/`(알림·SSE·이메일 발송), `events/`(delivery.sent) |
 | `web-bff/` | web-bff | [BFF_INTERFACE](web-bff/BFF_INTERFACE.md), [OpenAPI 3.1](web-bff/openapi/web-bff.openapi.yaml), 서버 측 OAuth 토큰 관리·세션 쿠키·CSRF·하위 API 조합 |
-| `ai-gateway/` | Q-32·Q-33 결정 대기 | [Mock 추론 내부 계약](ai-gateway/README.md), [OpenAPI 3.1](ai-gateway/openapi/ai-gateway.openapi.yaml) |
+| `ai-gateway/` | ai-agent-service의 Gateway 모듈(D-V41-26) | [Mock 추론 내부 계약](ai-gateway/README.md), [OpenAPI 3.1](ai-gateway/openapi/ai-gateway.openapi.yaml) |
 | `tools/` | platform-common (계약 CI) | `validate-contracts.mjs` 검증 스크립트 |
 | 루트 문서 | ai-team 또는 platform-common `docs/` | [DEPENDENCY_MAP](DEPENDENCY_MAP.md), [DECISIONS_PENDING](DECISIONS_PENDING.md), [VERIFICATION](VERIFICATION.md) |
 
