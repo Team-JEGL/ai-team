@@ -19,7 +19,8 @@ export function launch(command, args, { onExit, onOutput = () => {}, env } = {})
   return { pid: child.pid, child, exited };
 }
 
-/** 명령줄에 marker가 들어 있는 프로세스 pid 목록. 운영체제 도구만 쓴다. */
+/** 명령줄에 marker가 들어 있는 프로세스 pid 목록. 운영체제 도구만 쓴다.
+ *  Windows: 조회용 powershell.exe 자신의 명령줄에도 marker가 들어가므로 $PID로 제외한다. */
 export function listByMarker(marker, platform = process.platform) {
   return new Promise((resolve) => {
     const done = (err, stdout) => {
@@ -32,7 +33,7 @@ export function listByMarker(marker, platform = process.platform) {
       resolve(pids);
     };
     if (platform === 'win32') {
-      const ps = `Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${marker.replace(/'/g, "''")}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`;
+      const ps = `Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -like '*${marker.replace(/'/g, "''")}*' } | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }`;
       execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 10_000 }, done);
     } else {
       execFile('ps', ['-axo', 'pid=,command='], { timeout: 10_000 }, done);

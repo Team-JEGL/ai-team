@@ -92,7 +92,8 @@ test('G-1 SSE: main-process subscriber receives notification', async () => {
 });
 
 test('G-4: launch dummy, detect exit code; detect by marker while running', async () => {
-  const p = launch(process.execPath, [DUMMY, '1', '3']);
+  // Windows는 PowerShell·CIM 조회 기동이 1초를 넘을 수 있어 더미를 4초 동안 띄운다.
+  const p = launch(process.execPath, [DUMMY, '4', '3']);
   const seen = await listByMarker('poc-dummy-app');
   assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
   const r = await p.exited;
