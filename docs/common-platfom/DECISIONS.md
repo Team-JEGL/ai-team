@@ -114,6 +114,22 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-31 | **활동 인증은 상태와 수준을 별개 축으로 관리한다.** 상태는 `SELF_REPORTED`, `PENDING`, `VERIFIED`, `NOT_VERIFIED`, `REVIEW_REQUIRED`, `INVALIDATED`다. 수준은 `SELF_REPORTED`, `EVIDENCE_ATTACHED`, `PEER_CONFIRMED`, `EXTERNAL_VERIFIED`다. 최소 수준은 각 소비 도메인이 정한다. 1차는 두 축에서 `SELF_REPORTED`만 생성하며, 다른 enum 값은 계약에 유지한다 | Q-10, V4.1 §9, E2-01 | **확정. 사용자 결정 2026-12-13** |
 | D-V41-32 | **E2-01 1차 감상 기록 정책을 확정한다.** 1차는 증빙 없이 `SELF_REPORTED`만 생성한다. 회차별 기록을 허용하고 같은 날 중복을 차단한다. 같은 사용자·콘텐츠·날짜 조합을 멱등키로 사용해 기록을 한 건만 생성하고, 같은 키로 다시 요청하면 기존 기록을 반환한다. 날짜가 다르면 새 회차 기록을 생성한다. 기본 공개 범위는 `PRIVATE`이며 사용자는 `FOLLOWERS` 또는 `PUBLIC`을 선택할 수 있다. 조회에는 social 차단 관계를 반영한다. 대상 콘텐츠의 `APPROVED` 여부는 content 이벤트를 구독해 유지하는 로컬 조회 모델로 판정한다. | E2-01, D-V41-30, D-V41-31, D-V41-09 | **확정. 사용자 결정 2026-12-13** |
 
+## 디자인 개편 정책 결정 (2026-12-14)
+
+이 기록의 승인 범위는 정책 결정이다. 제품 프론트엔드 착수는 [기존 승인 게이트](AGENTS.md#프론트엔드-승인-상태-v41-3-기록)를 따른다.
+
+| ID | 결정 | 근거 | 영향 서비스 | 결정일 |
+|---|---|---|---|---|
+| D-V41-33 | Hero, 위젯 테마, 장식, 발광, 일러스트는 대표 배지가 단독으로 담당한다. 칭호는 닉네임 아래의 글자 스타일(`text_style_key`)만 지정하며, 칭호의 `theme_key`와 `ornament_key`는 nullable로 예약한다. | [PR #66 §6.3 U-01](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 배지와 칭호의 스타일 충돌을 방지한다. | `reward-service`, `user-service`, 향후 Web·Project-B | 2026-12-14, 사용자 승인 |
+| D-V41-34 | 정규화한 `profile_badge_slot` 스키마를 사용하고 상한은 1슬롯으로 고정한다. `slot_index=0`, `badgeSlotCount=1`, `primarySlotIndex=0`으로 두며 같은 배지는 중복 장착할 수 없다. 추가 슬롯 수·해금 조건·비용은 Q-26/Q-36 확정 시 `asset-service` Entitlement와 연계한다. | [PR #66 §6.3 U-02](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 장착 모델을 미결인 경제 정책과 분리한다. | `user-service`, `web-bff`, 후속 `asset-service` | 2026-12-14, 사용자 승인 |
+| D-V41-35 | 글로벌 프로필을 상속하고 `CHANNEL` 단위로 `display_name`, `avatar`, `bio`의 선택적 override를 허용한다. `INHERIT`(상속)와 `CLEAR`(명시적 비움)를 구분한다. 배지·칭호의 채널별 장착은 동일한 `scope` 키로 확장할 수 있게 두고 feature flag로 제어한다. `CREW`와 `TEAM`은 C1-P01까지 제외한다. 채널 닉네임에는 Q-05 규칙을 재사용하고 30일 변경 쿨다운은 채널별로 적용한다. | [PR #66 §6.3 U-03](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 글로벌 기본값을 유지하면서 채널별 표현과 접근 범위를 지원한다. | `user-service`, `community-service`, `web-bff` | 2026-12-14, 사용자 승인 |
+| D-V41-36 | 장착은 지급 인스턴스의 `awardId`를 참조한다. 회수·만료·비활성 시 자동 장착 해제하고 Default 테마로 전환한다. 비공개 배지는 타인의 카드에서 배지와 테마 모두 Default로 표시하고, 본인 Home에서는 보유권 기준으로 테마를 유지한다. `ProfileFieldVisibility.representativeBadge`를 추가하고 기본값은 로그인 사용자 한정 `PUBLIC`으로 두며 `FOLLOWERS`와 `PRIVATE`을 선택할 수 있다(D-B12 해소). `badge.award.revoked.v1`은 Q-12 확정 시 승격한다. | [PR #66 §6.3 U-04](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 지급 단위별 권리를 확인하고 테마를 통한 비공개 배지 노출을 막는다. | `reward-service`, `user-service` | 2026-12-14, 사용자 승인 |
+| D-V41-37 | 배지 테마는 본인 Home 위젯과 해당 프로필 카드 영역에만 적용한다. 앱 Shell·채널·탐색은 Default를 유지한다. `appearanceMode`(`LIGHT`·`DARK`·`SYSTEM`)는 `user-service` preferences에 서버 저장한다. 위젯 공개 설정은 서버에, 본인 배치·숨김은 클라이언트 로컬에 저장한다. 수동 테마 override는 만들지 않는다. | [PR #66 §6.3 U-05](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 카드의 테마 적용을 해당 영역에 한정하고 모드 설정을 기기 간 동기화한다. | `user-service`, 향후 Web·Project-B | 2026-12-14, 사용자 승인 |
+| D-V41-38 | E2-01 활동 기록 건수를 먼저 제공하고 `PB-D-05/06`과 PR #48 승인 후 Presence를 통합한다. 목표 달성률의 분모는 기간 내 종료된 목표(완료+미달성)이며 진행 중 건수는 따로 표기한다. 활동 분야 레이더는 승인된 콘텐츠의 상위 카테고리별 건수를 0~100으로 상대 정규화하고 원시 건수도 함께 표시한다. 취향 6축은 별도로 유지한다. 반복 챌린지는 `Asia/Seoul` 00:00에 초기화한다(Q-16). | [PR #66 §6.3 U-06](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 활동 건수와 접속 시간의 산정 기준을 구분하고 진행 중 목표가 달성률에 섞이지 않도록 한다. | `activity-service`, `challenge-service`, `community-service`, `web-bff` | 2026-12-14, 사용자 승인 |
+| D-V41-39 | `theme_key` 논리 키로 최신 CDS 토큰을 추적한다. `appearance_version`은 캐시 무효화에만 사용하고 폐기된 키는 `default`로 전환한다. 정적 버전 매니페스트로 관리하며 DB 테이블을 만들지 않는다. | [PR #66 §6.3 U-07](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 접근성·대비·다크모드 개선을 일관되게 반영한다. | `reward-service`, `user-service`, `web-bff`, CDS | 2026-12-14, 사용자 승인 |
+| D-V41-40 | D-V41-21/29를 유지한다. P1~P2는 Mock과 0원 E2E 가상 원장만 사용한다. 시각 자산은 프로필 이미지 정책(5MB, magic-byte 검증)을 따르며 관리자가 등록한 투명 PNG/WebP와 정제된 벡터만 허용한다. 사용자 임의 SVG와 외부 URL은 금지한다. 유료 모델·예산·실보상은 별도 승인 대상으로 남긴다. | [PR #66 §6.3 U-08](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 비용과 실제 재화에 영향을 주지 않는 범위에서 검증하고 시각 자산의 입력 경계를 제한한다. | `ai-agent-service`, `reward-service`, `asset-service`, 향후 `adventure-service` | 2026-12-14, 사용자 승인 |
+| D-V41-41 | ADR 047을 유지한다. 헤더와 우편함의 ‘쪽지·추천서’ 진입점은 `social-service` 범용 추천서(E4-02)로 연결한다. 일반 DM은 범위에서 제외한다. | [PR #66 §6.3 U-09](https://github.com/Team-JEGL/ai-team/blob/dfcdd7008167795ba49ec7fd69baf680c6c4b78c/docs/common-platfom/DESIGN_HANDOFF_GAP_2026-12.md#63-미확정-정책-상세-사용자-의사결정discord-질문용). 기존 메시징 범위와 추천서 계약을 유지한다. | `social-service`, `notification-service` | 2026-12-14, 사용자 승인 |
+
 ## V4.1 충돌 목록
 
 상세 근거와 선택지는 [ARCHITECTURE_GAP_ANALYSIS 11장](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 임의로 확정하지 않는다.
@@ -180,7 +196,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-01 | 확정 2026-11-30 | badge-service 폐지와 reward 흡수 | **확정:** badge-service를 만들지 않고 reward가 흡수한다. `config/repositories.psd1` 카탈로그 정리는 별도 PR로 한다. `badge_db`는 보존한다 | 카탈로그 정리 PR(별도) |
 | Q-02 | **변경 확정. 사용자 위임(Engineering Manager), 2026-12-10** | 신규 서비스 저장소 생성 범위와 시점 | **확정(D-V41-15):** 해당 Expansion Phase 착수 때 42jeelee 계정으로 공개 생성하고 Secret scan CI를 필수로 적용한다 | E1-02, E1-04부터 적용 |
 | Q-03 | ~~확정 2026-11-30~~ **Q-31로 대체 확정 2026-12-02** | platform-web 저장소 생성 시점 | ~~확정: E1과 함께 생성한다. 계정은 ggyaal~~ **V4.1 §3 프론트 게이트에 따라 대체(Q-31 확정, 2026-12-02). 프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 전까지 저장소를 생성하지 않는다(`BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`). 계정은 ggyaal 유지** | T-G, FE 트랙 |
-| Q-04 | 확정 2026-11-30 | 프로필 공개 범위 (D-B12 확장) | **확정:** 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개한다. 항목별로 PUBLIC·FOLLOWERS·PRIVATE를 설정할 수 있고, 검색 노출을 끌 수 있다. 비로그인 사용자에게는 노출하지 않는다 | E1-01, social Privacy |
+| Q-04 | 확정 2026-11-30 · D-B12 확정 2026-12-14 | 프로필 공개 범위 (D-B12 확장) | **확정:** 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개한다. 항목별로 PUBLIC·FOLLOWERS·PRIVATE를 설정할 수 있고, 검색 노출을 끌 수 있다. 비로그인 사용자에게는 노출하지 않는다 대표 배지를 공개 설정에 추가한다(D-V41-36). | E1-01, social Privacy |
 | Q-05 | 확정 2026-11-30 | 닉네임 규칙 (D-B15) | **확정:** 2~20자, 한글·영문·숫자·밑줄만 허용한다. 중복을 허용한다. 30일에 한 번 변경할 수 있다 | E1-01 검색 |
 | Q-06 | 확정 2026-11-30 | v3 §3 작업 경로 해석 | **확정:** 현행 `AI_TEAM_ROOT/projects/<repository>` 구조를 유지한다 | — |
 | Q-07 | **확정. 사용자 위임(Engineering Manager), 2026-12-10** | 팔로우·차단·뮤트 정책 | 공개 계정 즉시 팔로우, 비공개 계정 요청·승인(D-V41-11). 차단은 관계를 양방향으로 해제하고, 서로 다시 팔로우하거나 상대 프로필을 조회·검색할 수 없게 한다(재팔로우·조회·검색 금지는 Engineering Manager 해석). 차단 사실은 상대에게 통지하지 않는다. 뮤트는 피드에서 숨기는 데만 적용한다(D-V41-16) | — |
@@ -188,16 +204,16 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-09 | **등록·검수 및 초기 외부 연동 확정. 사용자 위임(Engineering Manager), 2026-12-10** | 콘텐츠 등록·검수 및 외부 API 제공자 **[비용 가능]** | 사용자가 콘텐츠를 등록하고 관리자가 검수한 뒤 공개한다. 외부 API 식별자만 저장하며 외부 API를 호출하지 않는다. 제공자 선택은 비용 확인 후 별도로 결정한다(D-V41-18) | 제공자 선정은 향후 외부 연동에만 적용 |
 | Q-10 | **확정. 사용자 결정 2026-12-13** | 활동 인증 상태·수준 체계 | 상태 6종과 수준 4단계를 별개 축으로 관리한다. 최소 수준은 소비 도메인이 정하며, 1차는 `SELF_REPORTED`만 생성한다(D-V41-31) | E2-01 |
 | Q-11 | P1 | 계정 이용 제한·정지 집행 | 정지하면 세션 즉시 폐기 + 신규 토큰 발급 차단. 이미 발급된 JWT는 15분 만료(즉시 폐기는 기술 검증 미완) | E7-03, T-F |
-| Q-12 | P1 | 보상 회수 정책 (D-B10)과 "음수 정정 제외"의 관계 | 음수 정정은 계속 쓰지 않음. 회수는 별도 REVOKE 원장 유형으로 하고 근거(제재·판결 ID) 필수. 포인트는 asset 동결 후 운영자 승인 차감. XP 회수 여부는 따로 결정 | E3-04 회수, E7 |
+| Q-12 | P1 | 보상 회수 정책 (D-B10)과 "음수 정정 제외"의 관계 | 음수 정정은 계속 쓰지 않음. 회수는 별도 REVOKE 원장 유형으로 하고 근거(제재·판결 ID) 필수. 포인트는 asset 동결 후 운영자 승인 차감. XP 회수 여부는 따로 결정 장착 해제와 Default 전환은 D-V41-36에서 확정했다. 회수 정책은 미결이며 `badge.award.revoked.v1` 승격은 Q-12 확정에 따른다. | E3-04 회수, E7 |
 | Q-13 | P1 | 제재를 승인하는 운영 역할(MODERATOR 등)에 MFA 필수 적용 | 제재·자산 조치 권한이 있는 모든 운영 역할에 관리자 MFA 정책을 그대로 적용 | E7-00 |
 | Q-14 | P1 | 탈퇴 데이터 보류의 해제 시점 (증거·원본 보존과 충돌) | E7 착수 전에 결정. 그 전까지 신규 서비스는 익명화가 가능한 구조만 갖춤 | E7-01 |
 | Q-15 | P1 | 게시글·댓글 범위 경계 | 일반 게시판은 계속 제외. 숙의 의견·질문·반론과 활동 피드만 포함 | E4·E5 범위 |
-| Q-16 | P1 | 반복 챌린지 초기화 시각·시간대 (D-B09) | Asia/Seoul 00:00 기본, 챌린지별 설정으로 확장 | E3-02 |
+| Q-16 | P1 · 초기화 기준 확정 2026-12-14 | 반복 챌린지 초기화 시각·시간대 (D-B09) | Asia/Seoul 00:00 기본, 챌린지별 설정으로 확장 **확정(D-V41-38):** 반복 챌린지는 `Asia/Seoul` 00:00에 초기화한다. 챌린지별 설정 확장은 미결이다. | E3-02 |
 | Q-17 | P1 | 포인트 이관 전환(C1~C6)을 **운영 환경에서 실행**하게 될 경우의 승인과 시점. 현재 전제(운영 데이터 없음)에서는 개발 환경에서 실행하며 승인이 필요 없다. C0 준비와 리허설도 승인 없이 진행한다 | E6-01 완료와 MIGRATION_PLAN 3.6 리허설 통과 후, 운영 상점 개방 전 | 운영 실행 시 E6-02, E6-03 |
 | Q-18 | P1 | 그룹 챌린지 보상 분배 기본 정책 | 기여도 비례 개인 지급 + 최소 기여 기준. 그룹 지갑은 후속 | E3-01, E3-04 |
 | Q-19 | P2 | 재판 정책 값(최소 소명 기간, 심사자 선정, 항소 횟수) | 소명 72시간, 무작위 심사자 5인 + 이해관계 배제, 항소 1회 | E7-02 |
 | Q-20 | P2 | 숙의 AI의 외부 모델 사용 여부, 제공자, 월 예산 **[비용]** | E5 초기에는 공통 인터페이스와 요약만. 외부 모델에는 공개 자료만 보내고 비공개 증거·개인정보는 보내지 않음. 월 예산 상한을 먼저 정함. 숙의 범위는 그대로 두고 AMC 공통 게이트는 Q-33·Q-36 및 [AMC §4](AI_MANAGEMENT_CENTER.md#4-미결사용자-승인-필요) 참조 | E5-04, AMC-G2·G3 |
-| Q-21 | P2 | 숙의 첨부·콘텐츠 이미지 파일 정책 | 이미지는 프로필 정책 준용, 문서는 PDF 10MB | E5-02, E1-05 |
+| Q-21 | P2 · 디자인 시각 자산 부분 확정 2026-12-14 | 숙의 첨부·콘텐츠 이미지 파일 정책 | 이미지는 프로필 정책 준용, 문서는 PDF 10MB 디자인 시각 자산의 크기·검증·입력 형식은 D-V41-40에서 확정했다. 라이선스와 일반 첨부 정책은 별도 검토한다. | E5-02, E1-05 |
 | Q-22 | P2 | 카카오톡·Discord 연동 **[비용]** | Discord(Bot·Webhook, 무료)를 먼저. 카카오 알림톡은 비용·사업자 요건 확인 후 | E9-02 |
 | Q-23 | P2 | 수수료율, 경매 기간, 입찰 단위, 종료 연장 | 수수료 5%(포인트 소각), 경매 24시간~7일, 마감 5분 전 입찰 시 5분 연장, 입찰 단위는 현재가의 5% | E6-03, E8-01 |
 | Q-24 | P2 | GitHub Team 전환(필수 리뷰·보호 규칙) **[비용]** | 보류 유지(병합 카드 운영). 저장소가 늘어나는 E1 이후 재검토 | 없음(R-06) |
