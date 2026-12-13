@@ -25,7 +25,8 @@
 
 ### 1.3 무서명·배포 정책
 - **코드 서명 없음(무서명 PoC)**: 코드 서명은 외부 배포 직전에 결정하기로 했으므로, 두 Windows 테스트 패키지 모두 OS 코드 서명을 적용하지 않았다. 따라서 Windows에서 처음 실행할 때 **Microsoft Defender SmartScreen 경고**가 표시된다(3.2절 참조).
-- **외부 공개 금지 · 7일 보존**: 패키지는 **GitHub Actions 산출물(artifact)**로만 업로드하며 보존 기간은 **7일**이다. GitHub Release 게시나 외부 공개 배포는 하지 않는다(외부 공개는 별도 사용자 승인 대상).
+- **공개 범위 · 7일 보존 (2026-12-13 사용자 결정)**: PoC 테스트 패키지는 **공개 저장소의 GitHub Actions 산출물(artifact)**로 배포될 수 있다. 저장소가 PUBLIC이므로 **GitHub에 로그인한 사용자라면 누구나 내려받을 수 있고**, 보존 기간은 **7일**이며, **서명은 없다**. 사용자는 이 공개 범위를 허용했다.
+- **수동 실행만**: 워크플로(`.github/workflows/project-b-windows-poc.yml`)는 `workflow_dispatch`로만 실행한다. PR이나 push 때 자동으로 패키지를 만들지 않는다. 필요할 때 사람이 한 번 실행한다(2.2절). GitHub Release 게시는 하지 않는다.
 - **패키지 구성(Windows x64)**:
   1. **Tauri 2 NSIS 설치 파일**: artifact `project-b-tauri-windows-x64-nsis` → `poc-tauri_0.1.0_x64-setup.exe` (현재 사용자 영역 `%LOCALAPPDATA%\poc-tauri\poc-tauri.exe`에 설치, 관리자 권한 불필요)
   2. **Electron Portable ZIP**: artifact `project-b-electron-windows-x64-portable` → `poc-electron-0.1.0-win32-x64-portable.zip` (압축 해제 시 `poc-electron-win32-x64\poc-electron.exe`)
@@ -54,7 +55,19 @@
 > 다운로드 링크는 GitHub에 로그인해야 열린다. 링크가 내려주는 artifact zip(Tauri 약 2.0 MiB, Electron 약 155 MiB)은 위 파일과 `SHA256SUMS.txt`를 한 번 더 감싼 것이다(2.2절). 위 SHA-256은 **안쪽 파일**의 해시다.
 <!-- CI_ARTIFACT_TABLE_END -->
 
-### 2.2 GitHub Actions Artifact 다운로드 방법
+### 2.2 패키지 만들기(수동 실행)와 다운로드
+
+**패키지 만들기 — 수동 실행.** 2.1절 표의 artifact가 만료됐거나(7일) 새 커밋으로 다시 빌드해야 할 때만 실행한다. 저장소 쓰기 권한이 있어야 한다.
+
+- 웹: 저장소 **Actions** → **Project-B Windows PoC packages** → **Run workflow** → 브랜치 `cez/edf0c5c1` 선택 → **Run workflow**
+- CLI:
+  ```powershell
+  gh workflow run project-b-windows-poc.yml -R Team-JEGL/ai-team --ref cez/edf0c5c1
+  gh run list -R Team-JEGL/ai-team --workflow project-b-windows-poc.yml --limit 1   # 새 RUN_ID 확인
+  ```
+- 실행이 끝나면(약 10분) 실행 페이지의 **Summary**에 파일별 크기와 SHA-256 표가 나온다. 새로 실행했다면 아래 다운로드와 2.3절 해시 대조는 **그 실행의 값**으로 한다.
+
+**다운로드.**
 
 1. GitHub에 로그인한 브라우저에서 위 표의 **다운로드 링크** 또는 **워크플로 실행(Run URL)** 페이지를 연다.
 2. 페이지 하단 **Artifacts** 섹션에서 아래 두 항목을 내려받는다(보존 기간 **7일** 이내).
@@ -285,8 +298,8 @@ $out = "results\<방금 출력된 디렉터리 이름>"
         $all | Where-Object { [int]$_.ParentProcessId -eq $cur } | ForEach-Object { $q.Enqueue([int]$_.ProcessId) }
       }
       $ws = 0L; $priv = 0L
-      foreach ($pid in $seen) {
-        $p = Get-Process -Id $pid -ErrorAction SilentlyContinue
+      foreach ($procId in $seen) {   # $pid는 PowerShell 자동 변수 $PID(읽기 전용)와 겹치므로 쓰지 않는다
+        $p = Get-Process -Id $procId -ErrorAction SilentlyContinue
         if ($p) { $ws += $p.WorkingSet64; $priv += $p.PrivateMemorySize64 }
       }
       $rend = @($all | Where-Object { $seen.Contains([int]$_.ProcessId) -and $_.CommandLine -match '--type=renderer' }).Count

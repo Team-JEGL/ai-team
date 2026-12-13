@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createMockServer, CLIENT_ID } from '../../mock-server/server.mjs';
 import { loginWithPkce, refresh, createPkcePair } from '../src/oidc.mjs';
 import { connectSse, createSseParser } from '../src/sse.mjs';
-import { launch, listByMarker } from '../src/procwatch.mjs';
+import { launch, listByMarker, windowsMarkerQuery } from '../src/procwatch.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DUMMY = path.resolve(here, '../../dummy/poc-dummy-app.mjs');
@@ -94,10 +94,21 @@ test('G-1 SSE: main-process subscriber receives notification', async () => {
 test('G-4: launch dummy, detect exit code; detect by marker while running', async () => {
   // Windows는 PowerShell·CIM 조회 기동이 1초를 넘을 수 있어 더미를 4초 동안 띄운다.
   const p = launch(process.execPath, [DUMMY, '4', '3']);
-  const seen = await listByMarker('poc-dummy-app');
+  let queryPid;
+  const seen = await listByMarker('poc-dummy-app', process.platform, { onQueryPid: (pid) => { queryPid = pid; } });
   assert.ok(seen.includes(p.pid), `pid ${p.pid} not in ${seen}`);
+  // 조회용 프로세스(Windows: powershell.exe — 명령줄에 marker가 들어 있다)가 결과에 섞이면 안 된다.
+  assert.ok(Number.isInteger(queryPid), 'query process pid not reported');
+  assert.ok(!seen.includes(queryPid), `query process pid ${queryPid} leaked into ${seen}`);
   const r = await p.exited;
   assert.equal(r.code, 3);
   const after = await listByMarker('poc-dummy-app');
   assert.ok(!after.includes(p.pid));
+});
+
+test('G-4: Windows 조회 스크립트는 자기 자신(powershell.exe, $PID)을 결과에서 뺀다', () => {
+  const q = windowsMarkerQuery("poc-dummy-app");
+  assert.match(q, /\$_\.ProcessId -ne \$PID -and /);
+  assert.match(q, /-like '\*poc-dummy-app\*'/);
+  assert.match(windowsMarkerQuery("it's"), /-like '\*it''s\*'/);
 });

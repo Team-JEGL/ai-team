@@ -1,16 +1,8 @@
 name: Project-B Windows PoC packages
 
+# 수동 실행만 허용한다(2026-12-13 사용자 결정). 산출물은 공개 저장소 Actions artifact로
+# 로그인 사용자가 내려받을 수 있으므로, PR·push 때 자동으로 만들지 않는다.
 on:
-  pull_request:
-    branches: [cez/b8ea2f14]
-    paths:
-      - 'poc/project-b/**'
-      - '.github/workflows/project-b-windows-poc.yml'
-  push:
-    branches: [cez/b8ea2f14]
-    paths:
-      - 'poc/project-b/**'
-      - '.github/workflows/project-b-windows-poc.yml'
   workflow_dispatch:
 
 concurrency:
