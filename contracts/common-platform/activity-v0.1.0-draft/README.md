@@ -1,6 +1,6 @@
 # Activity 이벤트 봉투 제안
 
-[DECISIONS D-V41-26~28](../../../docs/common-platfom/DECISIONS.md)과 [ROADMAP E2-01·E3-02](../../../docs/common-platfom/ROADMAP.md#4-신규-개발-task-목록)에 따라 감상 기록과 인증은 `activity-service`가 소유한다. `content-service`의 콘텐츠 메타데이터 이벤트는 E2-01의 콘텐츠 승인 여부 조회 모델에 사용한다.
+[DECISIONS D-V41-30~32](../../../docs/common-platfom/DECISIONS.md)과 [ROADMAP E2-01·E3-02](../../../docs/common-platfom/ROADMAP.md#4-신규-개발-task-목록)에 따라 감상 기록과 인증은 `activity-service`가 소유한다. `content-service`의 콘텐츠 메타데이터 이벤트는 E2-01의 콘텐츠 승인 여부 조회 모델에 사용한다.
 
 | 항목 | 계약 |
 | --- | --- |
