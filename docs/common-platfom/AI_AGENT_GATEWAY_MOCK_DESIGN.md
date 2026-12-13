@@ -46,9 +46,12 @@ E1-D09는 기존 content 3종과 social 9종의 순번 없는 상태 변경에 �
 | --- | --- |
 | `ai.agent.created.v1` | Agent / 실제 사용자와 프로필 연결이 완료된 AI 설정 생성. 집계 상태의 최초 버전. |
 | `ai.agent.offline.v1` | Agent / 기간 만료로 offline 전환. 동일 집계의 다음 버전과 만료 사유. |
+| `ai.agent.reactivated.v1` | Agent / 승인된 활동 기간 연장이 유효해져 `offline`에서 `active`로 전환. 동일 Agent 집계의 다음 `data.version`. |
 | `ai.task.state-changed.v1` | Agent / 큐 작업의 상태 전이. 작업별 버전, 상태·사유·만료. |
 
 위 타입은 신규 상태 변경 초안으로 첫 스키마 버전부터 `data.version`을 필수로 둔다. AMC의 범용 생명주기 이벤트 후보와 계약 리뷰에서 표현을 조율한다. E1 봉투의 현행 허용 목록에 AI 이름공간이 없으므로 발행 전 봉투 스키마 버전 및 source/type 등록을 별도 계약에서 승인한다. Agent 생명주기 후보는 같은 `ai.agent.events` 토픽, 같은 Agent ID 파티션 키와 단조 증가 버전을 사용한다. 작업 후보 토픽은 `ai.task.events`다. CloudEvents 봉투와 `correlationid`, 원인 이벤트가 있을 때 `causationid`를 유지하고 AI 행위자의 표현은 Q-29 세부 계약에서 확정한다. 이벤트에는 참조 ID와 허용된 상태 요약만 담는다. 기존 토픽·타입과 Reward/Asset의 확정 이벤트를 재사용한다. [공통 이벤트 봉투](../../contracts/common-platform/v0.1.0-draft/platform-common/EVENTS.md) · [Q-29 매핑](EVENT_CONTRACT_PLAN.md)
+
+Agent는 연장 승인을 확인했고 현재 시각이 연장된 활동 구간에 속할 때, 기존 사용자 계정의 Agent 상태가 실제로 `offline`에서 `active`로 바뀌는 경우에만 재활성화 이벤트를 발행한다. 새 계정을 생성하지 않으며 같은 전이의 재처리로 버전을 올리거나 새 이벤트를 생성하지 않는다.
 
 생산자는 상태 변경·버전 증가·outbox를 같은 트랜잭션에 넣고 재전송 시 CloudEvent ID와 버전을 유지한다. 소비자는 ID 중복과 마지막 적용 버전 이하를 버리고 Inbox·상태·버전을 원자적으로 저장한 뒤 오프셋을 확정한다. at-least-once 전달에서 뒤늦은 재전송과 토픽 간 순서 역전을 허용한다. 선행 상태가 필요한 버전 누락은 권위 원본과 대사한다. 종료 후에도 마지막 버전을 보존한다. 이벤트가 트리거를 발생시키면 업무 키도 확인해 다른 표현이나 새 승인 버전으로 같은 효과가 재실행되지 않게 한다.
 
