@@ -108,6 +108,7 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-B16 | **콘텐츠 관리자 scope `content.review:manage`, `content.category:manage`는 `ADMIN` 역할, 이번 인증의 MFA, DB `administrator` 재조회 결과 `true`를 모두 충족할 때만 발급한다.** 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다. `challenge:manage`, `badge:manage`, `community.space:admin` 역할 매핑은 미결이다. | auth-service #18, [AUTH_INTERFACE §6](../../contracts/common-platform/v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스-d-b16) | **부분 확정. 사용자 결정, 2026-12-11** |
 | D-V41-26 | **감상 기록과 인증은 `activity-service`(E2-01)가 소유한다.** DB는 `activity_db`이며 토픽은 `activity.record.events`다. `content-service`는 콘텐츠 메타데이터만 소유한다. `challenge-service`(E3-02)는 activity 이벤트를 소비해 챌린지 진행을 자동으로 기록한다 | E2-01, E3-02 | **확정. 사용자 결정 2026-12-13** |
 | D-V41-27 | **활동 인증은 상태와 수준을 별개 축으로 관리한다.** 상태는 `SELF_REPORTED`, `PENDING`, `VERIFIED`, `NOT_VERIFIED`, `REVIEW_REQUIRED`, `INVALIDATED`다. 수준은 `SELF_REPORTED`, `EVIDENCE_ATTACHED`, `PEER_CONFIRMED`, `EXTERNAL_VERIFIED`다. 최소 수준은 각 소비 도메인이 정한다. 1차 구현은 두 축에서 `SELF_REPORTED`만 지원한다 | Q-10, V4.1 §9, E2-01 | **확정. 사용자 결정 2026-12-13** |
+| D-V41-28 | **E2-01 1차 감상 기록 정책을 확정한다.** 증빙 없이 `SELF_REPORTED`만 지원한다. 회차별 기록을 허용하며, 같은 사용자·콘텐츠·날짜 조합을 멱등키로 사용해 하루에 한 건만 기록한다. 기본 공개 범위는 `PRIVATE`이며 사용자는 `FOLLOWERS` 또는 `PUBLIC`을 선택할 수 있다. 조회에는 social 차단 관계를 반영한다. 대상 콘텐츠의 `APPROVED` 여부는 content 이벤트를 구독해 유지하는 로컬 조회 모델로 판정한다. | E2-01, D-V41-26, D-V41-27 | **확정. 사용자 결정 2026-12-13** |
 
 ## V4.1 충돌 목록
 
@@ -282,7 +283,7 @@ Approval Status:
 | 2026-12-11 | Q-37 대기 요청 유지(D-V41-24)와 E1 social·content outbox 전달 보장 및 소비자 의무(D-V41-25)를 확정했다 | 사용자 결정(Q-37), Engineering Manager 결정(content-service PR #2 리뷰) |
 | 2026-12-11 | E1-D09의 v2 순번 계약과 D-V41-25의 독립 발생 사실 예외를 확정했다 | 사용자 승인 |
 | 2026-12-11 | D-B16 부분 확정. 콘텐츠 관리자 scope 2종의 발급 조건을 확정했다 | 사용자 결정(auth-service #18) |
-| 2026-12-13 | 감상 기록·인증 소유권과 챌린지 자동 진행(D-V41-26), Q-10 인증 상태·수준 및 1차 범위(D-V41-27)를 확정했다 | 사용자 결정 |
+| 2026-12-13 | 감상 기록·인증 소유권과 챌린지 자동 진행(D-V41-26), Q-10 인증 상태·수준(D-V41-27), E2-01 1차 감상 기록 정책(D-V41-28)을 확정했다 | 사용자 결정 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
