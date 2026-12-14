@@ -97,6 +97,7 @@ UI 숨김으로 권한을 대신하지 않는다(SECURITY). 2~7 중 하나라도
 - 전체 목록·audience·허용 클라이언트: [`scopes.yaml`](scopes.yaml). OpenAPI 각 operation의 `security`에 필요한 scope가 명시되며, 검증 스크립트가 미등록 scope를 실패로 처리한다.
 - web-bff 사용자 토큰은 `kind: user` scope 묶음을, 각 서비스는 자기 `kind: service` scope만 받는다(최소 권한). 서비스별 Client ID·자격 증명 분리(SECURITY).
 - `auth.ai-account:provision`(`kind: service`, `aud: auth-service`, `svc-ai-agent` 전용)은 내부 AI 계정 프로비저닝·조회 API에 사용한다(D-V41-42).
+- `user.ai-profile:write`(`kind: service`, `aud: user-service`, `svc-ai-agent` 전용)은 내부 AI 프로필 API(`PUT`·`GET /api/v1/internal/ai-profiles/{userId}`)에 단일 scope로 사용한다. 별도의 read scope는 만들지 않는다(D-V41-43).
 - `badge:manage`의 `audience`는 `reward-service`다(배지 소유: reward-service, D-V41-42).
 - `kind: admin` scope 중 콘텐츠(`content.review:manage`, `content.category:manage`), 챌린지·배지(`challenge:manage`, `badge:manage`), AI 관리·Kill Switch(`ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)의 발급 조건은 §6을 따른다(D-B16, D-V41-42). 나머지 관리자 scope 역할 매핑은 §6과 함께 결정한다.
 
@@ -130,7 +131,7 @@ SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매�
 
 | 경우 | 방식 |
 |---|---|
-| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회, `svc-ai-agent`→auth AI 계정 프로비저닝) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
+| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회, `svc-ai-agent`→auth AI 계정 프로비저닝, `svc-ai-agent`→user AI 프로필 등록·조회) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
 | 사용자 대리 호출 (web-bff → 내부 서비스) | BFF가 보유한 사용자 Access Token을 그대로 `Authorization`에 전달. `aud`에 대상 서비스 포함 필요(D-C01) |
 | 내부 서비스 → 다른 내부 서비스로 **사용자 토큰 재전달** | 금지(제안). 필요해지면 Token Exchange(RFC 8693) 도입을 별도 승인 |
 | 비동기(Kafka) | 토큰을 이벤트에 넣지 않는다. 생산자 인증은 Kafka SASL/ACL(운영, DEVELOPMENT_STANDARDS) |
