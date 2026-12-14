@@ -1,4 +1,4 @@
-# Common Platform 디자인 개편 P0 갭 분석 (2026-12)
+# Ggyaal Platform 디자인 개편 P0 갭 분석 (2026-12)
 
 - **작성일:** 2026-12-14 (KST, 독립 리뷰 반영 갱신 · PR #66/#67 병합 후 후속 PR 상태 반영)
 - **기준 문서:** `Common_Platform_Design_Handoff.md` (2026-12-14) 및 사용자 디자인 개편 지침
@@ -18,7 +18,7 @@
 > [!IMPORTANT]
 > **최우선 규칙 (프론트엔드 개발 착수 미승인 및 범위 제한)**
 > - Web 및 Project-B 제품 프론트엔드(UI 컴포넌트, 페이지 구현, 디자인 코드 변환)는 **미승인 상태**이며, 사용자 명시 승인 전까지 착수하지 않는다(`D-V41-04`, `D-V41-08`, `PB-D-07`).
-> - Figma MCP는 **읽기와 분석 전용**으로만 사용하며 파일·컴포넌트·Variables·CDS 라이브러리를 수정하지 않는다.
+> - Figma MCP는 **읽기와 분석 전용**으로만 사용하며 파일·컴포넌트·Variables·GDS 라이브러리를 수정하지 않는다.
 > - 본 문서 및 Design Handoff에 기재된 테이블·컬럼·API·이벤트 이름은 **설계 후보**이며, 실제 서비스 코드·DB·계약 변경은 승인된 후속 PR에서 수행한다.
 > - Project-C(Creature World)는 별개 프로젝트로 유지하며 광장(Plaza) 표현과 혼합하지 않는다.
 
@@ -31,9 +31,9 @@
 | 점검 항목 | 호출 도구 / 대상 | 결과 | 확인 내용 및 제약 사항 |
 |---|---|---|---|
 | **인증 확인** | `whoami` | **성공** | Figma MCP 인증 상태 및 대상 파일 읽기 접근 가능 여부 확인 완료(공개 저장소이므로 계정·팀 식별자·플랜·역할 세부 정보는 생략). |
-| **CDS 메타데이터** | `get_metadata` (`jZtrjRWTaVPMJJLrWI72qL`) | **성공** | 최상위 페이지 2개 확인: `0:1` (`01. Foundations`), `11:2` (`02. Components`). 하위 노드 조회 정상:<br>- `165:1535` (`04 / Coordinated themes · Default relationships`): `Default` 포함 **24개 테마 전체** 확인(`Default`, `Red`, `Rose`, `Pink`, `Fuchsia`, `Orange`, `Amber`, `Yellow`, `Lime`, `Green`, `Emerald`, `Teal`, `Cyan`, `Sky`, `Blue`, `Indigo`, `Periwinkle`, `Violet`, `Purple`, `Lavender`, `Brown`, `Stone`, `Slate`, `Neutral`).<br>- `173:1565` (`Profile / Badge exterior style samples`): 대표 배지 5종(`Default/Starlight`, `Sky/Cloud`, `Emerald/Dragon`, `Amber/Amber halo`, `Violet/Violet ward`)의 Wide/Compact 카드 샘플 확인. |
+| **GDS 메타데이터** | `get_metadata` (`jZtrjRWTaVPMJJLrWI72qL`) | **성공** | 최상위 페이지 2개 확인: `0:1` (`01. Foundations`), `11:2` (`02. Components`). 하위 노드 조회 정상:<br>- `165:1535` (`04 / Coordinated themes · Default relationships`): `Default` 포함 **24개 테마 전체** 확인(`Default`, `Red`, `Rose`, `Pink`, `Fuchsia`, `Orange`, `Amber`, `Yellow`, `Lime`, `Green`, `Emerald`, `Teal`, `Cyan`, `Sky`, `Blue`, `Indigo`, `Periwinkle`, `Violet`, `Purple`, `Lavender`, `Brown`, `Stone`, `Slate`, `Neutral`).<br>- `173:1565` (`Profile / Badge exterior style samples`): 대표 배지 5종(`Default/Starlight`, `Sky/Cloud`, `Emerald/Dragon`, `Amber/Amber halo`, `Violet/Violet ward`)의 Wide/Compact 카드 샘플 확인. |
 | **Client 메타데이터** | `get_metadata` (`xZMKb0yBz5NefJ8ZK9DTeg`) | **성공** | 최상위 페이지 5개 확인: `0:1` (`00. Sitemap & Planning`), `232:21167` (`01. Desktop`), `232:21168` (`02. Mobile`), `232:21169` (`03. Admin Console`), `232:21170` (`04. Local Components`). `01. Desktop` 내 13개 주요 섹션(`Home`, `Profile`, `Settings`, `Authentication`, `Friends`, `Channels & groups`, `Adventure`, `Shared navigation / Global & channel`, `Shared / User profile card overlays`, `Profile / Shared modal flows`, `Profile / Widget privacy and layout`, `Badge theme samples / Desktop`, `Plaza`) 구조 확인. |
-| **Variables·토큰** | `get_variable_defs` (CDS `165:1535`, `173:1565` / Client `1:31`, `33:1490`) | **조건부 성공** | - **구체적 프레임/섹션 노드 ID 지정 시 성공:** `var(--color-brand-primary): #a3c3eb`, `var(--color-brand-secondary): #b8b5d9`, `var(--color-brand-accent): #eeeea9`, `surface/feature`, `color/palette/{blue,sky,emerald,amber,violet}/*`, `hero/fontFamily`, `spacing/radius` 및 다국어 텍스트 변수 정상 반환.<br>- **페이지/캔버스 ID(`0:1`, `11:2`, `232:21167`) 호출 시 오류:** `You currently have nothing selected. You need to select a layer first before using this tool.` — 도구 규약상 구체적 프레임/섹션 `nodeId`가 필수.<br>- **범위 제약:** `get_variable_defs`는 지정 노드에 실제 바인딩된 변수만 반환하므로, 24개 테마 × Light/Dark(48조합) 전체 Collection/Mode 정의를 일괄 추출하려면 추후 프론트 승인 시점(P3)에 별도 토큰 export 파이프라인 또는 읽기 전용 검사 절차가 필요. |
+| **Variables·토큰** | `get_variable_defs` (GDS `165:1535`, `173:1565` / Client `1:31`, `33:1490`) | **조건부 성공** | - **구체적 프레임/섹션 노드 ID 지정 시 성공:** `var(--color-brand-primary): #a3c3eb`, `var(--color-brand-secondary): #b8b5d9`, `var(--color-brand-accent): #eeeea9`, `surface/feature`, `color/palette/{blue,sky,emerald,amber,violet}/*`, `hero/fontFamily`, `spacing/radius` 및 다국어 텍스트 변수 정상 반환.<br>- **페이지/캔버스 ID(`0:1`, `11:2`, `232:21167`) 호출 시 오류:** `You currently have nothing selected. You need to select a layer first before using this tool.` — 도구 규약상 구체적 프레임/섹션 `nodeId`가 필수.<br>- **범위 제약:** `get_variable_defs`는 지정 노드에 실제 바인딩된 변수만 반환하므로, 24개 테마 × Light/Dark(48조합) 전체 Collection/Mode 정의를 일괄 추출하려면 추후 프론트 승인 시점(P3)에 별도 토큰 export 파이프라인 또는 읽기 전용 검사 절차가 필요. |
 | **게시된 라이브러리** | `get_libraries` (CDS, Client 양쪽) | **성공** | 두 파일 모두 `libraries_added_to_file`에 팀 게시 라이브러리 **`Common Design System`** (`source: "team"`)이 정상 구독된 상태로 조회됨(커뮤니티 UI 키트 8종 병기). |
 
 - **운영 참고:** 본 점검은 AGY 실행 환경의 `figma_figma` MCP 연결 기준이다. Claude Code, Codex 등 다른 runner에서 Figma 디자인을 직접 조회하려면 각 runner 실행 환경에도 동일한 `figma_figma` MCP 인증·연결이 설정되어 있는지 별도 확인이 필요하다.
@@ -93,7 +93,7 @@
 | **§4.2 대표 배지 장착·전시 슬롯·409 해소** (`profile_equipment`, `profile_badge_slot`, 1슬롯 상한) | **신규 + 확장** | 장착 상태: `user-service`<br>(지급 원본: `reward-service`, 추후 추가 슬롯 해금권 Entitlement: `asset-service`) | `web-bff` | `user-service` `badge.award.granted.v1` 소비자(`D-V3-10` 호환) + 소유권 Read Model + `ETag`/`If-Match` + 기존 `representativeBadgeId` 0번 슬롯 호환 어댑터 | 없음 (`user-service` 열린 PR 0건; 단 Issue #8/#10 연계) |
 | **§5 칭호 정의·지급·스타일 메타데이터** (`title_id`, `names`, `text_style_key`, `title_award`) | **신규** | `reward-service` (`V4.1 §4/§8` `Title→Reward`) | `user-service`, `web-bff` | 칭호 지급 이벤트(`reward.grant.events` 또는 전용 이벤트), 사용자 간 부여는 V4.1 §13 AC 기준 feature flag OFF 유지 | 없음 |
 | **§5 칭호 장착 및 표시 우선순위** (`equipped_title_ref`) | **신규** | `user-service` | `web-bff` | `reward-service` 칭호 소유권 Read Model, `D-V41-33`(역할 분리 고정, PR #67 병합) | 없음 |
-| **§6 CDS 24종 테마 카탈로그 및 `appearance_mode`** | **확장(서버) + 정적 매니페스트(공통)** | 사용자 설정(`appearanceMode`): `user-service`<br>테마 토큰/팔레트: 공통 CDS 버전 매니페스트(DB 미저장) | Web, Project-B, `web-bff` | `user-service` `preferences` 확장(`locale`/`timeZone` 호환 유지), `D-V41-37`·`D-V41-39`(PR #67 병합) | 없음 |
+| **§6 GDS 24종 테마 카탈로그 및 `appearance_mode`** | **확장(서버) + 정적 매니페스트(공통)** | 사용자 설정(`appearanceMode`): `user-service`<br>테마 토큰/팔레트: 공통 GDS 버전 매니페스트(DB 미저장) | Web, Project-B, `web-bff` | `user-service` `preferences` 확장(`locale`/`timeZone` 호환 유지), `D-V41-37`·`D-V41-39`(PR #67 병합) | 없음 |
 | **§7 글로벌 프로필 & 공개 범위** | **재사용 + 확장** | `user-service` | `web-bff`, `social-service`, `community-service` | 기존 `profile` + V4 공개 모델 재사용 + `ResourcePublication 1.0.0` 정합 + `actor_kind` + `ProfileFieldVisibility.representativeBadge`(`D-V41-36`, D-B12(대표 배지 공개) 해소) + Issue #8(`FOLLOWERS` social 연동)·#10(`imageUrl`) 해결 | 없음 |
 | **§7 채널/크루/팀 공간 및 멤버십 (`ALL` 포함)** | **신규** | `community-service` (`D-V41-07/Q-27`) | `user-service`, `web-bff`, `challenge-service` | `community-v0.1.0` 계약 기반 `community-service` 부트스트랩. `ALL`=`GLOBAL`은 멤버십 행과 이벤트가 없는 공용 공간([community-v0.1.0 DECISIONS_PENDING.md](../../contracts/common-platform/community-v0.1.0/DECISIONS_PENDING.md), DB 채널 row 미생성). `social-service` `/api/v1/groups/**` 계약은 deprecated 처리 | 없음 (`community-service` 열린 PR 0건) |
 | **§7 채널별 프로필 오버라이드** (`channel_profile`, `profile_scope_ref`) | **신규** | 프로필 표현: `user-service`<br>(멤버십/공개 상한 검증: `community-service`) | `web-bff` | `community-service` 멤버십/접근판정 API 또는 이벤트 소비, `D-V41-35`(상속/비움·채널 override 범위, PR #67 병합) | 없음 |
@@ -254,12 +254,12 @@
 - **영향:** `activity-service` 모듈 분리, `challenge-service` 집계 API/이벤트, `community-service` 피드, `web-bff` Home 조합 API.
 
 #### [U-07 / §15-7] 테마 버전 추적 및 카탈로그 관리 방식 — **확정 (`D-V41-39`, 사용자 승인 2026-12-14, PR #67)**
-- **확정 결과:** 권장안 **(A)** 채택 — `theme_key` 논리 키로 최신 CDS 토큰 추적, `appearance_version`은 캐시 무효화 전용, 폐기 키 `default` fallback, 정적 버전 매니페스트(DB 테이블 미신설).
+- **확정 결과:** 권장안 **(A)** 채택 — `theme_key` 논리 키로 최신 GDS 토큰 추적, `appearance_version`은 캐시 무효화 전용, 폐기 키 `default` fallback, 정적 버전 매니페스트(DB 테이블 미신설).
 - **검토 당시 상황:** 테마 카탈로그·버전 정책이 기존 문서·코드에 전무했다.
 - **선택지:**
-  1. **(A) 논리 키(`theme_key`) 기준 최신 CDS 토큰 자동 추적 + `appearance_version`은 캐시 무효화용 + 폐기 키는 `default` fallback + 정적 버전 매니페스트(DB 테이블 미생성) (승인).**
+  1. **(A) 논리 키(`theme_key`) 기준 최신 GDS 토큰 자동 추적 + `appearance_version`은 캐시 무효화용 + 폐기 키는 `default` fallback + 정적 버전 매니페스트(DB 테이블 미생성) (승인).**
   2. **(B) 장착 시점 `token_version` 영구 고정 및 서버 DB 카탈로그 관리.**
-- **영향:** `reward-service` `appearance_version`, `user-service`/BFF `appearance.tokenVersion`, 공통 CDS 패키지.
+- **영향:** `reward-service` `appearance_version`, `user-service`/BFF `appearance.tokenVersion`, 공통 GDS 패키지.
 
 #### [U-08 / §15-8] AI 방문자 잔여 운영 정책 및 시각 자산 정책 — **확정 (`D-V41-40`, 사용자 승인 2026-12-14, PR #67)**
 - **확정 결과:** 권장안 **(A)** 채택 — `D-V41-21/29` 유지(P1~P2는 Mock + 0원 E2E 가상 원장 전용), 시각 자산은 프로필 이미지 정책(5MB, magic-byte 검증) 준용 및 관리자 등록 투명 PNG/WebP·정제 벡터만 허용(사용자 임의 SVG/외부 URL 금지). 유료 모델·예산·실보상·라이선스·일반 첨부·`adventure-service`는 기존 미결(`Q-20/21/26/32/33/36`, `C1-P06`, `D-B13`)로 남김.
@@ -313,7 +313,7 @@
 
 ### 7.3 승인 대기 후속 단계 (착수 보류)
 
-- **P3 (Web & Project-B 제품 프론트엔드):** Figma Client/CDS 정리 완료 및 **사용자의 명시적 프론트엔드 착수 승인** 이후 진행 (`D-V41-04`, `D-V41-08`, `PB-D-07`). CDS 원본 토큰·컴포넌트 기준으로 구현하며 Figma Client 임시 마스터/Override 복제 금지.
+- **P3 (Web & Project-B 제품 프론트엔드):** Figma Client/GDS 정리 완료 및 **사용자의 명시적 프론트엔드 착수 승인** 이후 진행 (`D-V41-04`, `D-V41-08`, `PB-D-07`). GDS 원본 토큰·컴포넌트 기준으로 구현하며 Figma Client 임시 마스터/Override 복제 금지.
 - **후속 Phase (광장 동적 조우 `world_location`/`world_encounter` · 실유료 AI 모델 · 실보상):** `adventure-service` 저장소 승인(`Q-32`) 및 AI 운영 비용·경제 정책(`Q-20`/`Q-26`/`Q-33`/`Q-36`) 별도 승인 후 진행.
 
 ---
@@ -322,7 +322,7 @@
 
 > 본 실행 환경에서는 Notion 접근 권한이 없어(**접근 불가**) 기존 AI 팀 프로젝트 허브의 Common Platform 페이지를 직접 수정하지 못했다. 아래 요약과 본 문서(PR #66) 링크를 기존 Common Platform 페이지에 추가(신규/중복 페이지 생성 금지)해 반영할 수 있다.
 
-- **확정된 디자인·기획 변경:** Hero/프로필 카드 공통화, 대표 배지(5종 샘플 기준 시각 메타데이터·1슬롯 우선/확장 가능), 24종 CDS 조화형 테마 + Light/Dark(48조합), 칭호 장착, 글로벌/채널별 프로필, Home 6종 위젯, 모험/광장 탐색 통합, Web/Project-B 공통 계약 유지(Project-C 분리).
+- **확정된 디자인·기획 변경:** Hero/프로필 카드 공통화, 대표 배지(5종 샘플 기준 시각 메타데이터·1슬롯 우선/확장 가능), 24종 GDS 조화형 테마 + Light/Dark(48조합), 칭호 장착, 글로벌/채널별 프로필, Home 6종 위젯, 모험/광장 탐색 통합, Web/Project-B 공통 계약 유지(Project-C 분리).
 - **기존 구현 대비 핵심 갭:**
   - `user-service` 대표 배지 소유권 Read Model·1슬롯 장착·`appearanceMode`·`actorKind`는 P1-03(`user-service` PR #16) 병합으로 반영. 칭호/채널 프로필은 미구현.
   - `reward-service` 배지 시각 메타데이터·배지 조회 HTTP API는 P1-02(`reward-service` PR #8) 병합으로 반영. 칭호·회수/만료는 미구현.

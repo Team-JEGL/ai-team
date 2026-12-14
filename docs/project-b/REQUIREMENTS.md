@@ -3,7 +3,7 @@
 - 상태: 초안(2026-12-08, 2026-12-09 갱신). 사용자 지시 4.1~4.4와 2026-12-08·2026-12-09 사용자 결정을 근거로 한다.
 - 2026-12-09 결정 반영: PB-D-01(웹·데스크톱 동등, ADR 049), PB-D-02(web-bff Bearer 경로), PB-D-07(PoC는 Figma 게이트 제외), PB-D-08(창이 닫혀도 수신 = 트레이 상주까지). 결정 표는 [ROADMAP 4장](ROADMAP.md#4-사용자-결정-필요-항목)에 있다.
 - 구현 방식은 기술 스택 확정(PoC 후) 전까지 정하지 않는다. 스택 비교는 PR #44 `TECH_STACK_COMPARISON.md`에 있다.
-- Common Platform 쪽 영향은 [ARCHITECTURE_IMPACT](ARCHITECTURE_IMPACT.md)의 항목 번호(A-1~A-8)로 연결했다.
+- Ggyaal Platform 쪽 영향은 [ARCHITECTURE_IMPACT](ARCHITECTURE_IMPACT.md)의 항목 번호(A-1~A-8)로 연결했다.
 
 ## 0. 상태 표기
 
@@ -21,7 +21,7 @@
 
 | ID | 요구사항 | 상태 | 근거 | 영향 |
 |---|---|---|---|---|
-| FR-AUTH-01 | Common Platform과 같은 계정으로 로그인한다. 별도 계정 체계를 만들지 않는다 | 확정 | 4.2-1 | A-1 |
+| FR-AUTH-01 | Ggyaal Platform과 같은 계정으로 로그인한다. 별도 계정 체계를 만들지 않는다 | 확정 | 4.2-1 | A-1 |
 | FR-AUTH-02 | 기존 인증 서버(SAS)의 OAuth 2.0/OIDC로 로그인한다. 로그인은 앱 내장 웹뷰가 아닌 시스템 브라우저에서 한다(RFC 8252 권고) | 방향 확정, 세부 미확정 | 4.2-2, D-V41-01 | A-1 |
 | FR-AUTH-03 | 데스크톱은 공개 클라이언트로 Authorization Code + PKCE(S256)를 쓴다. redirect 방식(loopback 또는 커스텀 스킴)은 PoC 후 정한다 | 미확정 | RFC 8252, SECURITY.md:2 | A-1 |
 | FR-AUTH-04 | 토큰은 OS 보안 저장소(Windows Credential Manager, macOS Keychain, Linux Secret Service)에 보관한다. 웹뷰 JavaScript가 토큰 원문을 읽지 못하게 한다 | 미확정(방향 권장) | SECURITY.md:6의 취지 | A-1 |
@@ -75,20 +75,20 @@
 | FR-GAME-00 | 게임·외부 앱 연동을 나중에 붙일 수 있는 확장 지점(플러그인·프로세스 관리 계층 분리)을 둔다 | **확정**(확장성 확보) | 4.4 | A-2 |
 | FR-GAME-01 | 게임 설치·실행 | 미확정 | 4.4 | — |
 | FR-GAME-02 | 게임 업데이트 관리 | 미확정 | 4.4 | — |
-| FR-GAME-03 | 게임에서 Common Platform 계정 연동(데스크톱 앱이 게임에 로그인 상태를 넘겨주는 방식 등) | 미확정. 토큰을 게임 프로세스에 직접 넘기는 방식은 보안 검토 필요 | 4.4 | A-1, A-7 |
+| FR-GAME-03 | 게임에서 Ggyaal Platform 계정 연동(데스크톱 앱이 게임에 로그인 상태를 넘겨주는 방식 등) | 미확정. 토큰을 게임 프로세스에 직접 넘기는 방식은 보안 검토 필요 | 4.4 | A-1, A-7 |
 | FR-GAME-04 | 게임 플레이 상태 감지 | 미확정(FR-DESK-04 동의 원칙 적용) | 4.4 | A-5 |
-| FR-GAME-05 | 게임 내 활동·업적을 Common Platform(Activity·Reward)과 연동 | **추후 기획**. Project-C 연동 계약(ROADMAP E9-03) 이후 | 4.4, PLATFORM_REQUIREMENTS.md:30-32 | A-2 |
+| FR-GAME-05 | 게임 내 활동·업적을 Ggyaal Platform(Activity·Reward)과 연동 | **추후 기획**. Project-C 연동 계약(ROADMAP E9-03) 이후 | 4.4, PLATFORM_REQUIREMENTS.md:30-32 | A-2 |
 | FR-GAME-06 | Unity 게임 내장 실행 또는 별도 프로세스 실행 | 미확정(PR #44 UD-5 미결. 권장안은 별도 프로세스) | 4.4 | — |
-| FR-GAME-07 | Project-C를 포함한 향후 게임 프로젝트와의 연동 | **추후 기획**. Project-C는 독립 프로젝트로 유지하며 Common Platform API·이벤트 계약으로만 연동한다 | 4.4, PLATFORM_REQUIREMENTS.md:30-32, EVENT_CONTRACT_PLAN.md:97 | A-2 |
+| FR-GAME-07 | Project-C를 포함한 향후 게임 프로젝트와의 연동 | **추후 기획**. Project-C는 독립 프로젝트로 유지하며 Ggyaal Platform API·이벤트 계약으로만 연동한다 | 4.4, PLATFORM_REQUIREMENTS.md:30-32, EVENT_CONTRACT_PLAN.md:97 | A-2 |
 
 ### 1.6 UI·디자인
 
 | ID | 요구사항 | 상태 | 근거 | 영향 |
 |---|---|---|---|---|
-| FR-UI-01 | Common Design System(Figma)을 웹과 함께 쓴다 | 확정 | 4.2-5, AGENTS.md:114-115 | A-8 |
+| FR-UI-01 | Ggyaal Design System(Figma)을 웹과 함께 쓴다 | 확정 | 4.2-5, AGENTS.md:114-115 | A-8 |
 | FR-UI-02 | 플랫폼별 UI/UX 차이를 허용한다(창 크기·트레이·팝업·키보드 단축키 등) | 확정 | 4.2-6 | A-8 |
 | FR-UI-03 | 제품 화면 구현은 Figma 승인 게이트를 따른다. 승인 전에는 화면 목록·API 요구사항 문서만 쓴다. 기술 PoC는 게이트에서 제외한다. 단, PoC 코드와 화면을 제품 화면으로 옮겨 쓰지 않는다 | 확정(PoC 제외는 PB-D-07 2026-12-09) | AGENTS.md:89-104 | A-8 |
-| FR-UI-04 | 한국어 우선, 다국어 확장 구조(KO/EN), Light/Dark | 확정(Common Platform 기준 준용) | ADR 036, AGENTS.md:120 | A-8 |
+| FR-UI-04 | 한국어 우선, 다국어 확장 구조(KO/EN), Light/Dark | 확정(Ggyaal Platform 기준 준용) | ADR 036, AGENTS.md:120 | A-8 |
 
 ## 2. 비기능 요구사항
 
@@ -102,7 +102,7 @@
 | NFR-06 | 자동 업데이트는 GitHub Releases로 배포한다. 업데이트 패키지는 서명 검증한다. OS 코드 서명은 외부 배포 직전에 결정 | 채널 확정, 서명 미확정 | PR #44 UD-6·UD-3 |
 | NFR-07 | 네트워크 단절·절전 복귀 후 실시간 연결을 자동으로 다시 맺고 누락 알림을 복구한다 | 확정 | 4.3, notification README:54-60 |
 | NFR-08 | 웹과 공통인 코드(API 클라이언트, 타입, 디자인 토큰, 컴포넌트)는 한 곳에서 관리하고 중복 구현하지 않는다 | 확정(원칙). 공유 방식은 미확정 | 4.2-5, 4.2-7 |
-| NFR-09 | 접근성(키보드 조작, 스크린 리더)을 Common Platform 기준과 같은 수준으로 지원한다 | 확정(준용) | AGENTS.md:120 |
+| NFR-09 | 접근성(키보드 조작, 스크린 리더)을 Ggyaal Platform 기준과 같은 수준으로 지원한다 | 확정(준용) | AGENTS.md:120 |
 | NFR-10 | 테스트: TDD, 단위·통합·E2E. 데스크톱 E2E 도구는 스택 확정 후 정한다 | 원칙 확정, 도구 미확정 | ADR 007, common-platfom/AGENTS |
 
 ## 3. 요약 — 확정·미확정·추후 기획
