@@ -3,7 +3,7 @@
 
 공통 플랫폼 개발 기준 문서. AI 개발팀 구축 및 Project-C는 별개 프로젝트다. Architecture v3.0을 설계 기준으로 쓴다. 이 폴더(`docs/common-platfom/`, 철자는 카탈로그 `SpecificationDirectory`와 일치)는 2026-11-30 Expansion Phase 0 Assessment에서 처음으로 Git에 추적됐다.
 
-브랜드 표기와 이름의 유래는 [브랜드 정책](BRAND.md)에 기록한다.
+브랜드 표기와 이름의 유래는 [브랜드 정책](BRAND.md), 영향 조사와 후속 승인 항목은 [명칭 이전 계획](BRAND_MIGRATION.md)을 참고한다.
 
 ## 읽는 순서
 1. [AGENTS](AGENTS.md) — 작업 및 승인 정책, v3 실행 규칙
