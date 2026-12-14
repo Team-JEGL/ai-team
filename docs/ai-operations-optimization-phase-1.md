@@ -104,3 +104,52 @@ Cezar 매니저 주기·도구·프로필 또는 workflow의 운영 배정 변�
 | 모델·effort 미전달, 스케줄 호출 증가 | 검증된 runner·모델로 복원하고 다음 승인된 운영 창에서 주기·이벤트를 검증한다. 저장된 이력을 기준으로 변화량을 확인한다. |
 | 호스트 자원 압력 | 새 작업만 보류하고 실행 중인 작업과 worktree를 보존한다. 회복 임계치와 지속 시간을 확인한 뒤 배정을 재개한다. 운영 한도 변경과 프로세스 정리는 **승인 필요**다. |
 | 품질 저하 또는 승인 회귀 | 해당 변경을 비활성화하고 문서화한 이전 설정과 게이트로 복귀한다. 최신 PR HEAD에서 필수 테스트·독립 리뷰를 다시 확인한다. |
+
+## 9. 운영 최적화 2단계 — 읽기 전용 검증과 기준선
+
+### 9.1 계정·한도 매핑과 초기 관측
+
+시각은 모두 KST이며 관측일은 2026-12-14다. 확인 범위는 아래에 명시한 프로필과 관측 시점이다. 초기화 시각이 없으면 Unknown으로 기록한다.
+
+| 그룹 | Cezar 실행 계정 및 한도 연결 | 5시간 잔여율 / 초기화 | 주간 잔여율 / 초기화 | 관측 시각 |
+| --- | --- | --- | --- | --- |
+| Claude Code | **확인됨** · 기본 프로필의 Claude.ai Pro `g***@***`. 로컬 스트림의 프로필 경로가 조회 셸 경로와 일치했고 `five_hour`·`seven_day`가 기록됐다. | 82% / 12-14 22:00:00 | 56% / 12-20 16:00:00 | 17:08:04 (저장된 스트림) |
+| Codex | **확인됨** · 현재 Cezar 작업과 조회의 Codex 홈 경로가 일치했다. 동일 app-server의 ChatGPT Plus `b***@***`와 기본 300분·10,080분 창을 연결했다. | 93% / 12-14 22:05:22 | 60% / 12-19 15:21:37 | 17:14:05 |
+| AGY-Gemini | Cezar 로그인 계정 일치는 **Unknown**. 조회 셸에서는 Gemini Models 공유 한도 `gemini-5h`·`gemini-weekly` 확인. | 89.1% / 12-14 22:02:10 | 58.4% / 12-20 16:10:45 | 17:13:36 |
+| AGY-Claude | Cezar 로그인 계정 일치는 **Unknown**. 조회 셸에서는 Claude and GPT models 공유 한도 `3p-5h`·`3p-weekly` 확인. | 100% / Unknown | 100% / Unknown | 17:13:36 |
+
+Cezar 설치본의 `core/agent-profiles.js`에서 AGY의 프로필 환경 변수 매핑은 `null`이다. 17:14 KST경 관측한 Cezar AGY 작업 프로세스 3개는 조회 셸과 `HOME`·`XDG_CONFIG_HOME`이 일치했고, 표본 프로세스에 `AGY_`·`ANTIGRAVITY_`·`GOOGLE_`·`GEMINI_` 접두 환경 변수가 없었다. 기본 프로필 경로가 일치한다는 근거이며 공식 쿼터 응답의 `command.data`에는 계정 식별자가 없었다. 특정 Google 계정이나 구독 플랜, 두 AGY 버킷의 Cezar 실계정 귀속은 Unknown으로 유지한다.
+
+### 9.2 사용량 재측정 절차
+
+1. 날짜·시각과 시간대를 기록한다. Cezar 프로젝트·run의 계정 선택과 실행 어댑터의 프로필 지원 여부를 확인하고, 접근이 허용된 실행 프로세스의 프로필 경로를 조회 경로와 메모리에서 비교한다. `/proc/<pid>/environ`을 읽을 때는 필요한 경로의 일치 여부만 출력한다. 계정 이메일은 첫 글자만 남긴다.
+2. Claude는 같은 프로필에서 `claude auth status`의 로그인 방식·구독 유형·마스킹 계정을 확인한다. `~/.cezar/usage-windows.json`의 `provider=claude`, `source=claude-stream` 중 binding의 계정 선택과 정규화한 프로필 경로가 일치하는 관측을 고른다. `five_hour`·`seven_day`별 최신 관측의 `observedAt`, `resetsAt`, `100 - usedPercent`를 기록한다. 초기화가 지난 관측은 이력으로 보관한다.
+3. Codex는 같은 프로필로 `codex app-server`를 stdio에서 열고 `initialize` → `initialized` → `account/read` (`refreshToken: false`) → `account/rateLimits/read` 순으로 조회한다. `rateLimitsByLimitId.codex` 또는 `rateLimits`에서 `windowDurationMins` 300·10,080을 찾아 `100 - usedPercent`와 `resetsAt`을 기록한다. 추가 버킷은 적용 범위가 확인될 때 별도로 표시한다. 응답 후 stdin을 닫고 조회 시각을 기록한다. [공식 App Server 문서](https://learn.chatgpt.com/docs/app-server)
+4. AGY는 같은 기본 프로필 경로에서 `agy usage --json`을 실행하고 성공 응답의 `command.data.groups[].buckets[]`에서 ID별 `remaining_fraction × 100`과 `reset_time`을 읽는다. 응답 완료 시각을 관측 시각으로 기록한다. 원시 응답 대신 그룹, 버킷, 잔여율, 초기화 시각만 보관한다. [공식 AGY 사용량 문서](https://antigravity.google/docs/cli/commands/usage/)
+5. 같은 KST 시간대에 반복 측정한다. 계정 일치·윈도우·유효 관측을 확인할 수 없는 값은 Unknown으로 기록한다. 공유 버킷은 한 번만 집계한다.
+
+### 9.3 Cezar 작업·매니저 세션 기준선
+
+ai-team Cezar 로컬 작업의 생성 코호트는 2026-12-07 17:18:32.470부터 2026-12-14 17:18:32.470 KST 직전까지의 168시간이다. 표의 runner는 run 인덱스의 기록값이다. 폴백 시도와 AGY 모델 계열별 집계는 Unknown이다.
+
+| runner | 생성 run | 관측 시 failed | 한도 중단 이력이 있는 고유 run | 한도 오류 이벤트 |
+| --- | ---: | ---: | ---: | ---: |
+| Codex | 96 | 0 | 0 | 0 |
+| Claude | 42 | 0 | 10 | 14 |
+| Antigravity | 11 | 1 | 1 | 2 |
+| Unknown | 1 | 0 | 0 | 0 |
+| 합계 | 150 | 1 | 11 | 16 |
+
+최초 스냅샷에서 done 140, failed 1, cancelled 4, queued 2, running 3이었다. 한도 중단 이력이 있는 11건은 모두 done이었다. 재검증 중 실행 중이던 1건이 done으로 바뀌었고 표의 네 집계 열은 유지됐다.
+
+같은 창을 재측정하려면 프로젝트 `.ai/cezar/runs.json`을 한 번 읽고 ID를 중복 제거한다. `createdAt`이 관측 종료 시각 직전 168시간에 있는 run을 `runner`와 `status`별로 집계한다. 이어서 `runs/<id>.ndjson`의 종료 시각 이전 `ts`를 가진 `type=error` 이벤트를 설치본 `dist/core/agent-failure-class.js`의 `classifyAgentFailure(message)`에 전달한다. `usage_limit` 결과는 이벤트 수와 해당 이벤트가 있는 고유 run 수를 각각 센다. 재개·폴백 마커와 `autoResumeReason`은 교차 확인에 사용한다. 이번 표본은 대기 중인 Codex 2건의 로그가 없었고, 나머지 148개 로그의 파싱 오류는 0이었다. 삭제된 이력과 분류기가 인식하지 못한 중단은 관측 범위 밖이다.
+
+2026-12-14 17:20:28 KST 기준 로컬 매니저 1개의 채팅 기록은 **5,959,950 B, 2,866행**이다. 1단계보다 20행 늘었다. 1단계 바이트는 근삿값이어서 정확한 증가량은 Unknown이다. 이번 상위 작업의 dispatch brief는 **2,325 B**였으며, 1단계와 작업 범위가 달라 별도 관측치로 기록한다.
+
+재측정할 때는 Cezar 데이터 루트(`CEZ_HOME` 또는 `~/.cezar`)의 `managers.json`에서 매니저를 찾는다. `managers/<id>/chat.ndjson`을 바이너리 읽기 전용으로 열고, 열린 핸들의 최초 `fstat` 크기만큼 읽어 바이트·LF 수를 센다. 마지막 LF 여부, 비공백 행 수, 읽기 전후 크기와 수정 시각 일치를 확인한다. 차이가 있으면 다시 읽고, 일치한 결과도 원자적 스냅샷으로 간주하지 않는다. brief가 있으면 `$CEZ_TREE_DIR/brief.md`의 바이트 크기를 별도로 기록한다. 이 지표는 파일 저장량과 물리적 행 수를 나타낸다. 개별 모델 세션 길이, 입력·캐시·재전송량과 토큰은 Unknown이다.
+
+### 9.4 3단계 제안과 승인 항목
+
+- 동일 KST 시간대에 최소 1주일 반복 측정하고 그룹별 유효 관측률과 작업 집계의 누락 범위를 기록한다. 계정 귀속을 확인한 신선한 관측만 읽기 전용 shadow 배정의 입력 후보로 사용한다.
+- AGY의 공식 계정 화면과 Cezar 실행 프로필을 대조할 수 있는 권한·증거가 확보되면 계정 연결을 재검증한다.
+- 실사용 모델 호출로 검증하는 파일럿, 설정·코드·자동화 변경과 운영 적용, Cezar 업그레이드, 세션·프로세스 정리, 유료 호출이나 구독 변경은 별도 승인 후 진행한다.
