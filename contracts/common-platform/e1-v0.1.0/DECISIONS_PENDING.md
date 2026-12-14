@@ -16,7 +16,7 @@
 
 | ID | 확정 정책 | 계약 반영 |
 |---|---|---|
-| Q-07 | 공개 계정은 즉시 팔로우, 비공개 계정은 요청·승인(D-V41-11). 차단은 양방향 관계 해제, 상호 재팔로우·프로필 조회·검색 금지(재팔로우·조회·검색 금지는 Engineering Manager 해석), 상대 통지 없음. 뮤트는 피드에서만 숨김(D-V41-16). `followApproval` 기본값은 `PUBLIC`(D-V41-23) | 이 버전은 `PolicyKey`와 관련 동작을 예약한다. 2026-12-11에 `followApproval` 값(`PUBLIC`·`PRIVATE`)과 기본값, reason `BLOCKED` 관계 해제 이벤트의 알림 금지를 설명에 명시했다([README](README.md#social-관계-규칙)). enum 축소와 나머지 동작은 후속 Social·User 계약과 테스트에 반영한다 |
+| Q-07 | 공개 계정은 즉시 팔로우, 비공개 계정은 요청·승인(D-V41-11). 차단은 양방향 관계 해제, 상호 재팔로우·프로필 조회·검색 금지(재팔로우·조회·검색 금지는 Engineering Manager 해석), 상대 통지 없음. 뮤트는 피드에서만 숨김(D-V41-16). `followApproval` 기본값은 `PUBLIC`(D-V41-23). **content 후기 조회: 어느 한쪽이라도 차단하면 서로 숨기고 차단 사실은 드러내지 않는다. social 내부 일괄 조회로 확인하며 확인 실패 시 숨긴다(D-V41-46~48, 2026-12-15)** | 이 버전은 `PolicyKey`와 관련 동작을 예약한다. 2026-12-11에 `followApproval` 값(`PUBLIC`·`PRIVATE`)과 기본값, reason `BLOCKED` 관계 해제 이벤트의 알림 금지를 설명에 명시했다([README](README.md#social-관계-규칙)). enum 축소와 나머지 동작은 후속 Social·User 계약과 테스트에 반영한다 |
 | Q-08 | Community SpaceRole은 OWNER·ADMIN·MEMBER. 공간별 자유 가입·신청 승인·초대 전용, 설정 가능한 인원 상한(D-V41-17) | #11 그룹 계약과 대응한다. 후속 반영 위치는 [Community 결정 목록](../community-v0.1.0/DECISIONS_PENDING.md)이다 |
 | Q-09 | 사용자 등록 후 관리자 검수를 거쳐 공개한다. 외부 API 식별자만 저장하며 호출하지 않는다. 제공자 선택은 비용 확인 후 별도 결정한다(D-V41-18) | 후속 Content 계약에 등록·검수·공개 흐름과 식별자 저장 정책을 반영한다 |
 
@@ -47,6 +47,7 @@
 |---|---|---|
 | 프로필 이벤트 형식 | user-service PR #5(06dfade)의 실제 발행 형식을 계약으로 삼는다. data = `userId` + `createdAt`/`updatedAt`. 프로필 내용은 API 조회 | 초안처럼 닉네임·로케일 포함(개인정보 비포함 설계와 충돌) |
 | 공개 범위 판정 데이터 | user-service가 `social.relationship.events`(follow-created·deleted, block-*)로 팔로워 조회 모델을 만든다 | 조회마다 social 동기 호출(결합·지연 전파) |
+| content 후기 공개 범위·차단 판정 데이터 | **D-V41-46(2026-12-15)로 대안을 택한다.** content는 이벤트 조회 모델 없이 social 내부 일괄 조회 API를 호출하고 실패하면 숨긴다([계약](social-service/INTERNAL_RELATIONSHIP_LOOKUP.md)). 위 user-service 선택은 바꾸지 않는다 | content 전용 이벤트 조회 모델(기각) |
 | 미확정 값의 자리 | `PolicyKey` 문자열 패턴(`^[A-Z][A-Z0-9_]{1,39}$`)으로 두고, 확정 후 enum으로 좁힌다 | 필드 자체를 두지 않음(확정 후 필드 추가) |
 | 그룹 명의 행위 기록 | `ActorContext{principal, executedBy(USER), authority{groupId, role}}`, principal GROUP이면 authority 필수 | 실행자만 기록 |
 | 관계 이벤트 집계 | 같은 팔로워→대상 쌍은 relationshipId를 재사용해 같은 파티션 키 안에서 최초 발행 순서를 보장한다. 같은 CloudEvent `id`의 중복은 늦게 도착할 수 있다(D-V41-25). blockId는 차단 하나의 식별자로, 차단 중 재요청은 기존 값을 돌려주고 해제 후 재차단은 새 값을 쓴다(재차단 이벤트는 다른 파티션일 수 있음, social-service PR #1 구현) | 매번 새 ID |
