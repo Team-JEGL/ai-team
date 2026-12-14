@@ -98,7 +98,7 @@ UI 숨김으로 권한을 대신하지 않는다(SECURITY). 2~7 중 하나라도
 - web-bff 사용자 토큰은 `kind: user` scope 묶음을, 각 서비스는 자기 `kind: service` scope만 받는다(최소 권한). 서비스별 Client ID·자격 증명 분리(SECURITY).
 - `auth.ai-account:provision`(`kind: service`, `aud: auth-service`, `svc-ai-agent` 전용)은 내부 AI 계정 프로비저닝·조회 API에 사용한다(D-V41-42).
 - `user.ai-profile:write`(`kind: service`, `aud: user-service`, `svc-ai-agent` 전용)은 내부 AI 프로필 API(`PUT`·`GET /api/v1/internal/ai-profiles/{userId}`)에 단일 scope로 사용한다. 별도의 read scope는 만들지 않는다(D-V41-43).
-- `badge:manage`의 `audience`는 `reward-service`다(배지 소유: reward-service, D-V41-42).
+- `badge:manage`(D-V41-42)와 `badge.award:read`(D-V41-44)의 `audience`는 `reward-service`다(배지 소유: reward-service, #8). `scopes.yaml`의 `audiences`에서 더 이상 참조되지 않는 `badge-service` 항목을 제거했다.
 - `kind: admin` scope 중 콘텐츠(`content.review:manage`, `content.category:manage`), 챌린지·배지(`challenge:manage`, `badge:manage`), AI 관리·Kill Switch(`ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)의 발급 조건은 §6을 따른다(D-B16, D-V41-42). 나머지 관리자 scope 역할 매핑은 §6과 함께 결정한다.
 
 ## 6. 권한 매트릭스 (D-B16)

@@ -8,7 +8,6 @@ audiences:
   - user-service
   - challenge-service
   - reward-service
-  - badge-service
   - notification-service
   - ai-agent-service
 clients:
@@ -38,7 +37,7 @@ scopes:
   - { name: 'challenge.participation:read', kind: user, audience: challenge-service, description: 내 참여 조회 }
   - { name: 'challenge.participation:write', kind: user, audience: challenge-service, description: 참여·직접 완료 }
   - { name: 'reward:read', kind: user, audience: reward-service, description: 내 XP·레벨·재화·원장 조회 }
-  - { name: 'badge.award:read', kind: user, audience: badge-service, description: 배지 획득 이력 조회 }
+  - { name: 'badge.award:read', kind: user, audience: reward-service, description: '배지 획득 이력 조회(소유: reward-service, D-V41-44)' }
   - { name: 'notification:read', kind: user, audience: notification-service, description: 내 알림 조회·SSE 구독 }
   - { name: 'notification:write', kind: user, audience: notification-service, description: 내 알림 읽음 처리 }
 
