@@ -307,18 +307,74 @@ paths:
                     createdAt: 2026-12-14T04:00:00Z
                     activatedAt: 2026-12-14T04:00:00Z
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: 입력 검증 또는 JSON 파싱 실패 (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                validationFailed:
+                  value:
+                    type: urn:team-jegl:problem:validation-failed
+                    title: Bad Request
+                    status: 400
+                    instance: /api/v1/internal/ai-accounts
+                    code: VALIDATION_FAILED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          description: 토큰 없음, 검증 실패 또는 auth-service audience 누락 (AUTH_UNAUTHENTICATED)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unauthenticated:
+                  value:
+                    type: urn:team-jegl:problem:auth-unauthenticated
+                    title: Unauthorized
+                    status: 401
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_UNAUTHENTICATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: scope 부족(AUTH_INSUFFICIENT_SCOPE) 또는 svc-ai-agent 전용 서비스 토큰 조건 불충족(AUTH_FORBIDDEN)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                insufficientScope:
+                  value:
+                    type: urn:team-jegl:problem:auth-insufficient-scope
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_INSUFFICIENT_SCOPE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                forbidden:
+                  value:
+                    type: urn:team-jegl:problem:auth-forbidden
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_FORBIDDEN
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
   /api/v1/internal/ai-accounts/{accountId}:
     parameters:
       - name: accountId
         in: path
         required: true
+        description: 조회할 계정 ID(버전 제한 없이 대소문자 구분 없는 정규형 UUID. 미존재 정규형 UUID 또는 HUMAN 계정은 404 AUTH_ACCOUNT_NOT_FOUND, 비정규형 값은 400 VALIDATION_FAILED)
         schema:
-          $ref: "#/components/schemas/Uuid7"
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
     get:
       tags:
         - internal
@@ -348,11 +404,64 @@ paths:
                     createdAt: 2026-12-14T04:00:00Z
                     activatedAt: 2026-12-14T04:00:00Z
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: accountId 경로 파라미터 정규형 UUID 형식 검증 실패 (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                validationFailed:
+                  value:
+                    type: urn:team-jegl:problem:validation-failed
+                    title: Bad Request
+                    status: 400
+                    instance: /api/v1/internal/ai-accounts/not-a-uuid
+                    code: VALIDATION_FAILED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "401":
-          $ref: "#/components/responses/Unauthorized"
+          description: 토큰 없음, 검증 실패 또는 auth-service audience 누락 (AUTH_UNAUTHENTICATED)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unauthenticated:
+                  value:
+                    type: urn:team-jegl:problem:auth-unauthenticated
+                    title: Unauthorized
+                    status: 401
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_UNAUTHENTICATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "403":
-          $ref: "#/components/responses/Forbidden"
+          description: scope 부족(AUTH_INSUFFICIENT_SCOPE) 또는 svc-ai-agent 전용 서비스 토큰 조건 불충족(AUTH_FORBIDDEN)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                insufficientScope:
+                  value:
+                    type: urn:team-jegl:problem:auth-insufficient-scope
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_INSUFFICIENT_SCOPE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                forbidden:
+                  value:
+                    type: urn:team-jegl:problem:auth-forbidden
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_FORBIDDEN
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "404":
           description: AI 계정이 없거나 대상이 HUMAN 계정임 (AUTH_ACCOUNT_NOT_FOUND)
           content:
