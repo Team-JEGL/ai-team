@@ -22,6 +22,34 @@ A는 산문 변경 묶음, B는 동일한 전환 절차를 공유하는 식별�
 | B | 자동화 진행 상태의 program ID `common-platform`과 그에 따른 상태 파일명, Node·PowerShell 기본 인자 | `scripts/lib/progress.mjs:3`, `scripts/lib/progress.mjs:5`, `scripts/TeamJegl.Progress.psm1:28` |
 | C | JVM Class Data Sharing 약어 CDS | `docs/common-platfom/INFRASTRUCTURE.md:83`, `docs/common-platfom/ARCHITECTURE_GAP_ANALYSIS.md:319` |
 
+### 백엔드·계약
+
+대표 줄은 로컬 `origin/main` 기준이다. 조사 범위는 서비스 11개와 `platform-common`의 로컬 HEAD 및 `origin/main`이다. `backend`는 빈 디렉터리였고, activity·ai-agent·asset·community의 로컬 소스는 초기 체크아웃이었다. 열린 PR과 실제 배포 환경은 이 결과와 별개다.
+
+| 분류 | 대상 | 대표 근거 |
+| --- | --- | --- |
+| B | `Team-JEGL/platform-common`, 인접 checkout 경로, Gradle 루트 프로젝트, GitHub Packages URL 문서, social CI의 checkout·경로·SHA | `platform-common/settings.gradle.kts:8`, `platform-common/README.md:25`, `social-service/.github/workflows/ci.yml:30–40` |
+| B | Maven/Gradle `com.github.teamjegl:common-{bom,core,kafka,test,web,contracts}` 및 모듈·JAR 이름, `common-contracts/v*` 태그 | `platform-common/settings.gradle.kts:9–10`, `platform-common/build.gradle.kts:10`, `platform-common/common-contracts/build.gradle.kts:6`, `social-service/build.gradle.kts:33–34`. 로컬 태그 `v1.4.0`, `v1.5.0` 확인 |
+| B | `com.github.teamjegl.common.{core,kafka,web,contracts,testing}` 및 Spring 등록, 요청 속성 `com.github.teamjegl.common.web.traceId` | `platform-common/common-core/src/main/kotlin/com/github/teamjegl/common/core/UuidV7Generator.kt:1`, `social-service/src/main/kotlin/com/github/teamjegl/social/event/RelationshipOutbox.kt:3`, `platform-common/common-web/src/main/kotlin/com/github/teamjegl/common/web/ProblemTraceFilter.kt:13` |
+| B | Kafka 재시도 설정 `platform.common.kafka.retry.{enabled,max-retries,interval-ms,dlt-suffix}` 및 환경변수 바인딩(예: `PLATFORM_COMMON_KAFKA_RETRY_ENABLED`) | `platform-common/common-kafka/src/main/kotlin/com/github/teamjegl/common/kafka/KafkaRetryProperties.kt:5`; 서비스 직접 소비는 확인되지 않음 |
+| B | 스키마 namespace `urn:team-jegl:contracts:platform-common:schema:`, CloudEvent envelope 1.0–1.5와 `:1` 별칭, PrincipalRef·ResourceRef·ResourcePublication·ParticipationScope·Problem Details 및 복제 스키마 경로 | `platform-common/common-contracts/src/main/resources/schemas/cloudevent-envelope-1.5.0.schema.json:3`, `auth-service/src/test/resources/contracts/README.md:13`, `social-service/contracts/openapi/social-service.openapi.yaml:1274`. 직접 URN 참조는 auth, challenge, content, reward, social |
+| C | Kafka SDK의 `org.apache.kafka.common` 및 Spring의 `CommonErrorHandler` | `auth-service/src/main/resources/application.yml:11`, `platform-common/common-kafka/src/main/kotlin/com/github/teamjegl/common/kafka/CommonKafkaAutoConfiguration.kt:13` |
+| C | 공통 스키마·계약을 뜻하는 설명 및 공유 OpenAPI 컴포넌트 `common-components.yaml` | `platform-common/README.md:8`, `social-service/contracts/openapi/social-service.openapi.yaml:2` |
+
+이 서비스 스냅샷에서는 Common 브랜드가 들어간 Kafka 토픽, CloudEvents type/source, DB 이름, Docker 이미지·Compose 서비스명, Keycloak realm·OAuth client/scope를 발견하지 않았다. 운영 설정과 외부 소비는 검증 범위 밖이다.
+
+### 다른 저장소의 산문 변경 목록 (A)
+
+| 저장소 | 승인 후 변경과 근거 |
+| --- | --- |
+| auth-service | 제품 표시명 적용. `README.md:3` |
+| reward-service | `themeKey.description`의 CDS 표기를 GDS로 갱신하고 계약 원본과 동기화. `contracts/openapi/reward-service.openapi.yaml:311` (`ec76615`) |
+| platform-common | README 제목에 제품 표시명 적용. `README.md:1`. 패키지·경로 등은 실제 명령을 쓰는 곳에 병기 |
+| challenge-service | 의존성 유무 설명에 제품 표시명 보강 가능. `README.md:3` |
+| content-service | 제품 표시명 보강 가능. `README.md:3`. 복제 이벤트의 `x-envelope-note`를 편집한다면 원본과 동기화. `contracts/events/schemas/content.catalog.item-approved.v1.schema.json:18` |
+| social-service | 빌드 전제·단계 표시 설명에 제품 표시명 보강 가능. `README.md:16`, `.github/workflows/ci.yml:30–40`. 실제 checkout·작업 경로·고정 SHA 유지 |
+| activity-service, ai-agent-service, asset-service, community-service, notification-service, user-service | 조사한 로컬 스냅샷에서 변경할 브랜드 산문을 발견하지 않음 |
+
 ## 식별자 이전안 (B)
 
 작업량은 구현·검증 기준 엔지니어 일수의 초기 추정치다. 운영 승인 대기, 호환 유지 기간, 외부 소비자 일정은 별도다.
@@ -30,3 +58,8 @@ A는 산문 변경 묶음, B는 동일한 전환 절차를 공유하는 식별�
 | --- | --- | --- | --- |
 | 문서·계약 경로와 CI: `docs/ggyaal-platform/`, `contracts/ggyaal-platform/`, `ggyaal-platform-contracts.yml`. **유지 권장**, 기존 상대 경로와 외부 링크 및 필수 체크를 유지하면 표시명 변경과 독립적으로 검증 가능 | ai-team, 계약 사용하는 서비스, 카탈로그, GitHub Actions 순으로 참조를 목록화. 이전 시 새 위치를 준비하고 구 링크 연결 후 검증기·카탈로그 갱신, 마지막에 필수 체크 전환 | 계약 경로 복제 대신 같은 원본으로 해석되는 호환 경로를 선행 검증. 2개 릴리스 이상 구 링크 보존. 체크 이름 변경 실패 시 기존 workflow/job과 필수 체크 조합으로 복원 | 2–4일. 경로 이전과 필수 체크 전환 승인 |
 | 진행 상태 program ID: `ggyaal-platform`. **유지 권장**, 현재 기본값으로 작성한 상태의 리비전·진행 이력을 보존 | ai-team Node·PowerShell 도구와 실행자. 승인 시 기존 상태 스냅샷을 확보하고 작업자 쓰기를 잠시 멈춘 뒤 ID 별칭과 같은 원본 상태를 검증하고 읽기·쓰기 한 곳으로 전환 | 2개 릴리스에서 구·신 CLI ID를 단일 저장 경로에 매핑. 오류 시 별칭과 기본값 원복, 전환 중 쓰기 내역을 복구 후 재개 | 2–3일. 상태 백업·쓰기 중지·별칭 종료 승인 |
+| 저장소 slug: `Team-JEGL/ggyaal-platform` 후보 | platform-common, social CI, ai-team 검증·카탈로그, 계약 출처를 쓰는 auth·challenge·content·reward. 새 checkout과 메타데이터 소비를 준비하고 SHA 및 릴리스 refs로 수동·CI 검증 후 링크 갱신 | 최소 2개 배포 주기 동안 구 주소의 리다이렉트와 실제 패키지 URL 검증. 패키지 endpoint의 자동 이동을 전제로 삼지 않는다. 실패 시 소비 checkout을 구 경로·고정 SHA 또는 검증된 미러로 복귀 | 2–4일. GitHub slug·레지스트리 전환과 외부 소비자 통지 승인 |
+| Maven/Gradle 및 릴리스 태그: `ggyaal-{bom,core,kafka,test,web,contracts}`, `ggyaal-contracts/v*`. **유지 권장**, 식별자가 공용 모듈 역할을 설명하고 기존 빌드와 릴리스 해석을 보존 | platform-common, social, 미확인 외부 소비. 구·신 좌표를 동일 소스에서 병행 빌드하고 social의 Maven Local 및 실제 레지스트리 검증 후 소비 대상을 갱신. 기존 태그 SHA를 유지 | 최소 2회 릴리스 및 소비 확인까지 병행. 같은 클래스가 중복 로드되지 않도록 한 서비스는 한 좌표 세트 사용. 실패 시 구 BOM과 기존 태그로 복귀 | 4–7일. 이중 게시, 레지스트리 및 기존 좌표 종료 승인 |
+| JVM 패키지·등록·요청 속성: `com.github.teamjegl.ggyaal.*`. **유지 권장**, import와 Spring 등록 호환 | platform-common과 social. 위임 API를 마련하고 한 프로세스에 구·신 auto-configuration이 중복 등록되지 않는지 검증한 뒤 import 및 속성 소비를 전환 | 2회 릴리스와 하위 서비스 전환 완료까지 구 진입점 사용 가능. 문제 시 기존 클래스와 등록으로 복귀 | 4–7일. API 호환 범위와 구 패키지 종료 승인 |
+| Kafka 재시도 설정: `ggyaal.platform.kafka.retry.*` 및 `GGYAAL_PLATFORM_KAFKA_RETRY_*`. **유지 권장**, 운영 설정 해석의 연속성 | platform-common, 미확인 배포. 신규 키 적용 전에 실제 환경 사용자를 확인하고 별칭과 우선순위를 명시. 기존 retry/DLT 동작을 비교 | 최소 2회 배포 동안 구 키 허용. 우선순위·DLT 회귀 시 구 키와 기존 설정으로 복귀 | 2–3일. 설정 이중 지원·우선순위 전환 승인 |
+| 스키마 URN: `urn:team-jegl:contracts:ggyaal-platform:schema:`. **유지 권장**, 저장된 이벤트와 다운스트림의 기존 참조 해석 보존 | platform-common 및 ai-team resolver, auth·challenge·content·reward·social. 변경 승인 시 새 버전과 새 ID를 먼저 배포하고 내부 참조 그래프 검증 후 소비자를 전환 | 보존 이벤트를 다시 읽을 수 있는 동안 구 ID와 resolver 유지. URN만 이전할 경우 토픽 이중 발행 없이 양쪽 스키마로 검증. 실패 시 구 ID로 발행·검증하고 기존 사본 복구 | 5–10일. ID 버전·보존 기간·구 resolver 종료 승인 |
