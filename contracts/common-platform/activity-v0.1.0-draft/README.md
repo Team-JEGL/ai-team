@@ -17,6 +17,14 @@
 
 `web-bff`는 `aud`에 `activity-service`가 포함된 사용자 Access Token을 전달한다. 조회(GET)는 `activity.record:read`, 생성·정정(POST)은 `activity.record:write`를 요구한다. 발급 대상과 grant는 [AUTH_INTERFACE §5](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md#5-scope)와 [scope 카탈로그](../v0.1.0-draft/auth-service/scopes.yaml)를 따른다(D-V41-49).
 
+## E2-01 감상 기록 조회 가시성
+
+Q-07과 D-V41-50에 따라 열람자와 기록 작성자 중 어느 한쪽이라도 상대를 차단하면 서로의 감상 기록을 숨긴다. 타인의 `PUBLIC` 및 `FOLLOWERS` 기록에는 [social 내부 관계 일괄 조회](../e1-v0.1.0/social-service/INTERNAL_RELATIONSHIP_LOOKUP.md)를 적용한다. `svc-activity`가 `client_credentials`로 발급받은 `aud=social-service`, `scope=social.relationship.internal:read` 서비스 토큰을 사용한다.
+
+- 조회 실패 또는 해당 작성자의 관계를 확인할 수 없는 응답은 fail-closed로 처리한다. 차단 여부가 불확실한 타인 기록은 공개 범위가 `PUBLIC`이어도 숨긴다.
+- 본인 기록은 social 조회 결과와 무관하게 기존 규칙을 적용한다. 타인의 `PRIVATE` 기록은 숨긴다. 타인의 `FOLLOWERS` 기록은 차단이 없고 열람자가 작성자를 팔로우하는 경우에만 보여 준다.
+- 숨긴 기록의 상세 조회는 없는 기록과 같은 `404 RECORD_NOT_FOUND`를 반환한다. 목록과 조회 결과에 포함하는 합계에서는 숨긴 기록을 제외한다. 응답에 차단 여부·방향이나 숨김 사유를 드러내지 않는다.
+
 ## Challenge SYSTEM_EVENT 입력
 
 | 입력 | E3-02 자동 진행 |

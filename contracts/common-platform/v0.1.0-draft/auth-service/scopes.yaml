@@ -28,6 +28,9 @@ clients:
   - clientId: svc-content
     grantTypes: [client_credentials]
     description: content-service 서비스 클라이언트(D-V41-48). 최소 권한 서비스 토큰을 보유하며 social 내부 관계 조회(`social.relationship.internal:read`)에만 쓴다.
+  - clientId: svc-activity
+    grantTypes: [client_credentials]
+    description: activity-service 서비스 클라이언트(D-V41-50). social 내부 관계 조회에만 쓴다.
 scopes:
   - { name: openid, kind: oidc }
   - { name: profile, kind: oidc }
