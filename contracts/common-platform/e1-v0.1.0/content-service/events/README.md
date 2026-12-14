@@ -30,6 +30,6 @@ Inbox·DLT·재처리는 대상 이벤트의 소비자 정책이다. main에서 
 
 모든 후기 이벤트에 변경 후 `data.visibility`를 넣는다. 삭제 이벤트에는 삭제 직전 값을 유지한다.
 후기 작성 시 기본값은 `PUBLIC`이며 `FOLLOWERS`, `PRIVATE`도 허용한다.
-임시 제한으로 `FOLLOWERS`는 작성자에게만 표시하며 현재 차단 필터는 적용되지 않는다. 팔로워 조회와 양방향 차단 필터는 Social v2 관계 조회 모델 후속 PR에서 연동한다.
+`FOLLOWERS`는 작성자와 ACTIVE 팔로워에게, `PUBLIC`은 차단 관계가 없는 열람자에게 보인다. 어느 한쪽이라도 차단하면 서로의 후기를 숨기고 차단 사실은 드러내지 않는다. 관계는 social 내부 일괄 조회 API로 확인하며 확인하지 못하면 숨긴다(D-V41-46~48, [REVIEW_VISIBILITY](../REVIEW_VISIBILITY.md)). content는 relationship 이벤트로 복사본을 만들지 않는다.
 본문을 읽는 소비자는 조회 권한을 적용하는 API를 사용한다. 이벤트 스키마는 본문 필드를 허용하지 않는다.
 같은 CloudEvent ID의 중복을 거르고 엔티티별로 이미 적용한 버전보다 큰 버전만 적용한다.

@@ -20,3 +20,7 @@ Outbox 전달과 소비자 규칙은 [E1 이벤트 일반 규칙](../../README.m
 상태 변경 9종은 v2의 필수 `data.version`을 사용하며 같은 엔터티의 이벤트 종류는 버전을 공유한다. 독립 발생 사실 예외는 `group.created.v1` 1종에만 적용한다. 조회 모델은 이 이벤트로 해당 그룹 기록이 없을 때만 한 번 삽입할 수 있다. 기존 기록의 덮어쓰기는 금지한다. `group.updated` 또는 `group.deleted`를 도입하면 `group.created`도 같은 `groupId`별 버전 체계로 옮긴다. 그룹 이벤트의 파티션 키는 계속 `groupId`다. 차단은 개별 `blockId`로 적용하고, 쌍 단위 조회 결과는 활성 차단 ID의 집합으로 계산한다. 해제 이벤트는 자신의 `blockId`만 종료하므로 파티션이 다른 새 차단을 지우지 않는다. 차단의 비공개 및 `reason=BLOCKED` 알림 금지 규칙을 적용한다.
 
 Inbox·DLT·재처리는 대상 이벤트의 소비자 정책이다. main에서 발행하는 이벤트에 해당 소비자 경로가 없으면 미구현, 계약만 있고 생산 경로도 없으면 해당 없음으로 표시했다. 근거와 생산자 재시도 범위는 [공통 검증 기록](../../VERIFICATION.md#5-e1-d09-이벤트-분류와-main-대조)에 있다.
+
+## content-service는 relationship 이벤트 소비자가 아니다 (D-V41-46)
+
+content-service는 후기 조회에서 팔로우·차단을 이 이벤트로 복사하지 않고 [내부 일괄 조회 API](../INTERNAL_RELATIONSHIP_LOOKUP.md)로 확인한다. 위 이벤트의 소비자 목록과 user-service 조회 모델은 바뀌지 않는다.

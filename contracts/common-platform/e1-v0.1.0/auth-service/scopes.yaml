@@ -29,6 +29,9 @@ clients:
   - clientId: svc-ai-gateway
     grantTypes: [client_credentials]
     description: AI Gateway 서비스 클라이언트(D-V41-42). 최소 권한 서비스 토큰(private_key_jwt)을 보유한다.
+  - clientId: svc-content
+    grantTypes: [client_credentials]
+    description: content-service 서비스 클라이언트(D-V41-48). 최소 권한 서비스 토큰을 보유하며 social 내부 관계 조회(`social.relationship.internal:read`)에만 쓴다.
 scopes:
   - { name: openid, kind: oidc }
   - { name: profile, kind: oidc }
@@ -50,6 +53,7 @@ scopes:
   - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
   - { name: 'auth.ai-account:provision', kind: service, audience: auth-service, clients: [svc-ai-agent], description: 'AI 에이전트 계정 멱등 프로비저닝 및 조회(svc-ai-agent 전용, D-V41-42)' }
   - { name: 'user.ai-profile:write', kind: service, audience: user-service, clients: [svc-ai-agent], description: 'AI 에이전트 프로필 멱등 등록·수정 및 조회(PUT·GET /api/v1/internal/ai-profiles/{userId}, 별도 read scope 없음, svc-ai-agent 전용, D-V41-43)' }
+  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, svc-content 전용, 사용자 토큰 불가, D-V41-46~48)' }
   - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
   - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
 
