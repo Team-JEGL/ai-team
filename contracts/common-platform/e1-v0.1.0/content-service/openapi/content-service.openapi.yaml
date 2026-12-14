@@ -779,6 +779,7 @@ paths:
       operationId: editContentUserReview
       summary: 후기 수정 (작성자만, E4-01)
       description: |
+        REVIEW_VISIBILITY 판정(차단·FOLLOWERS·fail-closed)을 소유권·`If-Match` 검사보다 먼저 적용하며, 보이지 않는 타인 후기는 없는 후기와 같은 404다.
         다른 작성자의 볼 수 있는 후기는 403 `AUTH_FORBIDDEN`. 작성자의 수정 기한·횟수 제한은 없다.
         본문 또는 공개 범위가 실제로 바뀔 때만 version을 올리고 `content.preference.review-updated.v1`을 발행한다.
         `If-Match`가 다르면 412.
@@ -825,6 +826,7 @@ paths:
       operationId: deleteContentUserReview
       summary: 후기 삭제 (작성자만, E4-01)
       description: |
+        REVIEW_VISIBILITY 판정(차단·FOLLOWERS·fail-closed)을 소유권 검사보다 먼저 적용하며, 보이지 않는 타인 후기는 없는 후기와 같은 404다.
         다른 작성자의 볼 수 있는 후기는 403 `AUTH_FORBIDDEN`. 작성자의 삭제 기한·횟수 제한은 없다.
         삭제 행은 보존하며 새 후기를 다시 쓸 수 있다. 이미 삭제한 자기 후기를 다시 삭제하면 204이고 이벤트를 내지 않는다.
         `content.preference.review-deleted.v1`을 발행한다.
