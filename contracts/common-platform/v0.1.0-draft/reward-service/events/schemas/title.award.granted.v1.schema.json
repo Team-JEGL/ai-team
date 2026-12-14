@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:reward-service:event:title.award.granted.v1",
+  "$comment": "needs platform-common 1.5.0. 이 스키마는 발행 보류 중인 outbox 레코드를 검증한다. 발행 전 title 타입을 허용하는 배포 봉투를 참조해야 한다.",
+  "title": "title.award.granted.v1 — 칭호 지급됨",
+  "x-status": "Draft",
+  "x-topic": "title.award.events",
+  "x-producer": "reward-service",
+  "x-partition-key": "/data/awardId",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "partitionkey",
+    "data"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0"
+    },
+    "id": {
+      "$ref": "#/$defs/uuidV7"
+    },
+    "source": {
+      "const": "/reward-service"
+    },
+    "type": {
+      "const": "title.award.granted.v1"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^title-award/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "datacontenttype": {
+      "const": "application/json"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:reward-service:event:title.award.granted.v1"
+    },
+    "partitionkey": {
+      "$ref": "#/$defs/uuidV7"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "awardId",
+        "titleId",
+        "userId",
+        "version",
+        "grantedAt"
+      ],
+      "properties": {
+        "awardId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "titleId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "version": {
+          "type": "integer",
+          "const": 1,
+          "description": "불변 title-award 스트림의 첫 번째이자 유일한 이벤트 버전."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  },
+  "x-consumers": [
+    "user-service"
+  ]
+}
