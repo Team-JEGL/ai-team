@@ -23,7 +23,7 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 ## 3. 인증·노출
 
 - 토큰: `client_credentials`, scope `social.relationship.internal:read`, `aud=social-service`. 허용 클라이언트는 `svc-content`뿐이다([scopes.yaml](../auth-service/scopes.yaml), D-V41-48).
-- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. 검증은 공통 순서([AUTH_INTERFACE §4.2](../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md))를 따른다. 토큰 없음·서명·만료·issuer·audience 실패는 401 `AUTH_UNAUTHENTICATED`(`WWW-Authenticate: Bearer error="invalid_token"`), scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(`WWW-Authenticate: Bearer error="insufficient_scope", scope="social.relationship.internal:read"`)다. 서비스 scope에 사용자 토큰을 쓰거나 허용 클라이언트(`svc-content`)가 아니면 403 `AUTH_FORBIDDEN`이다.
+- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. 검증은 공통 순서([AUTH_INTERFACE §4.2](../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md))를 따른다. 토큰 없음은 401 `AUTH_UNAUTHENTICATED`(오류 파라미터 없는 `WWW-Authenticate: Bearer`), 제시된 토큰의 서명·만료·issuer·audience 실패는 401 `AUTH_UNAUTHENTICATED`(`WWW-Authenticate: Bearer error="invalid_token"`), scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(`WWW-Authenticate: Bearer error="insufficient_scope", scope="social.relationship.internal:read"`)다. 서비스 scope에 사용자 토큰을 쓰거나 허용 클라이언트(`svc-content`)가 아니면 403 `AUTH_FORBIDDEN`이다.
 - 경로는 `/api/v1/internal/**`다. web-bff 허용 목록과 외부 라우팅에서 제외한다. 호출은 서비스 간 사설 경로로만 한다.
 - 어떤 입력·상태에서도 차단 여부에 따라 달라지는 오류 코드·상태·헤더를 만들지 않는다.
 
