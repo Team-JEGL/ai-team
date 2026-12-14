@@ -1153,7 +1153,8 @@ paths:
         `following`은 열람자→작성자 방향만 본다. 뮤트는 보지 않는다(D-V41-16).
 
         - 인증: `client_credentials` 토큰, scope `social.relationship.internal:read`, `aud=social-service`. 허용 클라이언트는 `svc-content`뿐이다(D-V41-48).
-          사용자 토큰(`kind: user` scope 묶음, `social.relationship:read` 포함)은 이 scope이 없으므로 403 `AUTH_FORBIDDEN`이다.
+          검증은 AUTH_INTERFACE §4.2 순서를 따른다: 토큰 없음·audience 실패 등은 401 `AUTH_UNAUTHENTICATED`, scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(WWW-Authenticate insufficient_scope),
+          사용자 토큰·허용 클라이언트 아님은 403 `AUTH_FORBIDDEN`이다.
         - 입력 상한: `authorIds` 1~100개, 중복 불가. 100은 기술 한도이며 정책이 아니다. 더 많이 확인하려면 호출자가 나눠 호출한다.
         - 응답은 요청한 `authorIds` 전체를 요청 순서대로 한 항목씩 담는다. 누락·초과·중복 항목이 있으면 호출자는 실패로 본다.
         - 존재하지 않는 사용자 ID와 열람자 본인 ID는 `following=false`, `blocked=false`다. 사용자 존재 여부를 확인하지 않고 알리지도 않는다.

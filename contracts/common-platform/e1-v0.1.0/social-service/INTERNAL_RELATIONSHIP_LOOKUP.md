@@ -23,7 +23,7 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 ## 3. 인증·노출
 
 - 토큰: `client_credentials`, scope `social.relationship.internal:read`, `aud=social-service`. 허용 클라이언트는 `svc-content`뿐이다([scopes.yaml](../auth-service/scopes.yaml), D-V41-48).
-- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. social은 scope·audience를 모두 검사하고 하나라도 맞지 않으면 403 `AUTH_FORBIDDEN`, 토큰이 없거나 검증에 실패하면 401이다.
+- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. 검증은 공통 순서([AUTH_INTERFACE §4.2](../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md))를 따른다. 토큰 없음·서명·만료·issuer·audience 실패는 401 `AUTH_UNAUTHENTICATED`(`WWW-Authenticate: Bearer error="invalid_token"`), scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(`WWW-Authenticate: Bearer error="insufficient_scope", scope="social.relationship.internal:read"`)다. 서비스 scope에 사용자 토큰을 쓰거나 허용 클라이언트(`svc-content`)가 아니면 403 `AUTH_FORBIDDEN`이다.
 - 경로는 `/api/v1/internal/**`다. web-bff 허용 목록과 외부 라우팅에서 제외한다. 호출은 서비스 간 사설 경로로만 한다.
 - 어떤 입력·상태에서도 차단 여부에 따라 달라지는 오류 코드·상태·헤더를 만들지 않는다.
 
@@ -32,8 +32,9 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 | 상태 | 코드 | 상황 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | `authorIds`가 비었거나 100개 초과, UUID 형식 오류, 중복, 알 수 없는 필드 |
-| 401 | `AUTH_UNAUTHENTICATED` | 토큰 없음·검증 실패 |
-| 403 | `AUTH_FORBIDDEN` | scope·audience·클라이언트 불일치(사용자 토큰 포함) |
+| 401 | `AUTH_UNAUTHENTICATED` | 토큰 없음·서명·만료·issuer·audience 실패 |
+| 403 | `AUTH_INSUFFICIENT_SCOPE` | scope 부족 |
+| 403 | `AUTH_FORBIDDEN` | 사용자 토큰, 허용 클라이언트 아님 |
 | 429 | `RATE_LIMITED` | 호출 한도 초과(값은 설정이며 계약에서 고정하지 않는다) |
 | 500·503 | `INTERNAL_ERROR`·`SERVICE_UNAVAILABLE` | 내부 오류·저장소 장애 |
 
