@@ -1,6 +1,6 @@
-# social 내부 관계 일괄 조회 계약 (D-V41-46~48)
+# social 내부 관계 일괄 조회 계약 (D-V41-46~48·50)
 
-기준: 사용자 결정 2026-12-15, Q-07(D-V41-16). 소비자는 content-service 후기 조회 하나다([REVIEW_VISIBILITY](../content-service/REVIEW_VISIBILITY.md)).
+기준: 사용자 결정 2026-12-15, Q-07(D-V41-16). 소비자는 [content-service 후기 조회](../content-service/REVIEW_VISIBILITY.md)와 [activity-service 감상 기록 조회](../../activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성)다.
 OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelationshipsInternal`. 이 문서는 OpenAPI가 담지 못하는 규칙을 적는다.
 
 ## 1. 결정 요약
@@ -22,8 +22,8 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 
 ## 3. 인증·노출
 
-- 토큰: `client_credentials`, scope `social.relationship.internal:read`, `aud=social-service`. 허용 클라이언트는 `svc-content`뿐이다([scopes.yaml](../auth-service/scopes.yaml), D-V41-48).
-- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. 검증은 공통 순서([AUTH_INTERFACE §4.2](../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md))를 따른다. 토큰 없음은 401 `AUTH_UNAUTHENTICATED`(오류 파라미터 없는 `WWW-Authenticate: Bearer`), 제시된 토큰의 서명·만료·issuer·audience 실패는 401 `AUTH_UNAUTHENTICATED`(`WWW-Authenticate: Bearer error="invalid_token"`), scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(`WWW-Authenticate: Bearer error="insufficient_scope", scope="social.relationship.internal:read"`)다. 서비스 scope에 사용자 토큰을 쓰거나 허용 클라이언트(`svc-content`)가 아니면 403 `AUTH_FORBIDDEN`이다.
+- 토큰: `client_credentials`, scope `social.relationship.internal:read`, `aud=social-service`. 허용 클라이언트는 `svc-content`와 `svc-activity`다([scopes.yaml](../auth-service/scopes.yaml), D-V41-48·50).
+- 사용자 토큰으로는 호출할 수 없다. 사용자용 `social.relationship:read`(내 관계 조회)는 이 API를 허용하지 않는다. 검증은 공통 순서([AUTH_INTERFACE §4.2](../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md))를 따른다. 토큰 없음은 401 `AUTH_UNAUTHENTICATED`(오류 파라미터 없는 `WWW-Authenticate: Bearer`), 제시된 토큰의 서명·만료·issuer·audience 실패는 401 `AUTH_UNAUTHENTICATED`(`WWW-Authenticate: Bearer error="invalid_token"`), scope 부족은 403 `AUTH_INSUFFICIENT_SCOPE`(`WWW-Authenticate: Bearer error="insufficient_scope", scope="social.relationship.internal:read"`)다. 서비스 scope에 사용자 토큰을 쓰거나 허용 클라이언트(`svc-content`, `svc-activity`)가 아니면 403 `AUTH_FORBIDDEN`이다.
 - 경로는 `/api/v1/internal/**`다. web-bff 허용 목록과 외부 라우팅에서 제외한다. 호출은 서비스 간 사설 경로로만 한다.
 - 어떤 입력·상태에서도 차단 여부에 따라 달라지는 오류 코드·상태·헤더를 만들지 않는다.
 
@@ -40,12 +40,12 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 
 404는 없다. 사용자가 없어도 200과 false 값이다.
 
-## 5. 호출자(content) 동작: fail-closed
+## 5. 호출자 동작: fail-closed
 
-확인하지 못하면 숨긴다. 자세한 판정표는 [REVIEW_VISIBILITY](../content-service/REVIEW_VISIBILITY.md)다. 요약:
+확인하지 못하면 숨긴다. 서비스별 판정은 [후기 조회 규칙](../content-service/REVIEW_VISIBILITY.md)과 [감상 기록 조회 가시성](../../activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성)을 따른다.
 
 - 4xx·5xx, 연결 실패, 타임아웃, 토큰 발급 실패, 서킷 열림, 응답 파싱 실패, 요청과 다른 항목 집합(누락·초과·중복·순서 위반)은 모두 **확인 실패**다.
-- 확인 실패면 FOLLOWERS 후기와 차단 여부가 불확실한 타인 후기를 숨긴다. 열람자 본인 후기는 social 없이 판정하므로 영향이 없다.
+- 확인 실패면 FOLLOWERS와 PUBLIC을 포함해 차단 여부가 불확실한 타인의 후기·감상 기록을 숨긴다. 열람자 본인의 후기·감상 기록은 social 결과와 무관하게 판정한다.
 - 타임아웃은 상한이 있는 서비스 설정값이다. 무한 재시도는 없다. 숫자는 계약에서 고정하지 않는다.
 - user-service `SpaceAccessPort`처럼 판정을 포트 하나로 감싸 기본 거부로 구현한다.
 
