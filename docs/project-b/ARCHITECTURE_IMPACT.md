@@ -1,4 +1,4 @@
-# Project-B — Common Platform 아키텍처 영향 검토 (4.6)
+# Project-B — Ggyaal Platform 아키텍처 영향 검토 (4.6)
 
 - 상태: 검토 문서(2026-12-08). **아키텍처·계약·서비스 코드는 바꾸지 않았다.** 아래 개선안은 제안이며, 서비스 경계·인증/보안·신규 서비스 변경은 사용자 승인 대상이다(common-platfom/AGENTS "사용자 승인 필요").
 - 전제: 인증 서버는 Spring Authorization Server(SAS)를 유지한다(ADR 009, D-V41-01). Keycloak 도입을 전제로 한 개선안은 쓰지 않았다.
@@ -182,7 +182,7 @@
 
 | 사실 | 근거 |
 |---|---|
-| Common Platform 문서·계약·서비스 코드에 접속 상태(presence)·온라인 표시 설계가 없다 | `docs/common-platfom/`, `contracts/`, auth·user·notification·web-bff main에서 "presence·온라인·접속 상태·last_seen" 검색 결과 없음 |
+| Ggyaal Platform 문서·계약·서비스 코드에 접속 상태(presence)·온라인 표시 설계가 없다 | `docs/common-platfom/`, `contracts/`, auth·user·notification·web-bff main에서 "presence·온라인·접속 상태·last_seen" 검색 결과 없음 |
 | `activity-service`(계획)는 "활동 기록과 인증"이다. 콘텐츠 소비·챌린지 진행 같은 사실 기록이며 실시간 상태가 아니다 | `docs/common-platfom/ARCHITECTURE.md:185`, `:253` |
 | auth 세션 목록의 `lastActiveAt`은 토큰 발급 시각(`greatest(access_token_issued_at, refresh_token_issued_at)`)이다. 실제 사용 시각이 아니다 | auth-service:`src/main/kotlin/com/github/teamjegl/auth/oauth/LoginSessions.kt:141` |
 | 개인정보 최소 수집 원칙 | `docs/common-platfom/SECURITY.md:12` |
@@ -264,7 +264,7 @@
 | 프론트 스택은 React + TypeScript + Vite(ADR 006) | `docs/common-platfom/ARCHITECTURE.md:138`, `DECISIONS.md:14` |
 | `platform-web` 저장소는 아직 없다. 프론트 승인 때 생성한다 | `docs/common-platfom/ARCHITECTURE.md:163`, `DECISIONS.md:81`(D-V41-08) |
 | 프론트 게이트: `FRONTEND_IMPLEMENTATION_APPROVED = false`, `FIGMA_HANDOFF_STATUS = IN_PROGRESS`. 승인 전 사용자용 React UI 구현·디자인 기반 코드 생성 금지 | `docs/common-platfom/AGENTS.md:89-104`, `:128-133` |
-| Figma 파일: Common Platform Client, Common Design System. 링크는 참조용이며 구현 승인이 아니다 | `docs/common-platfom/AGENTS.md:114-116` |
+| Figma 파일: Ggyaal Platform Client, Ggyaal Design System. 링크는 참조용이며 구현 승인이 아니다 | `docs/common-platfom/AGENTS.md:114-116` |
 | 디자인 시스템을 실제 React 컴포넌트와 토큰으로 매핑하고 Desktop/Mobile, KO/EN, Light/Dark를 고려한다 | `docs/common-platfom/AGENTS.md:120` |
 | 공통 계약은 JSON Schema·OpenAPI 산출물로 배포한다. Kotlin 타입 공유는 강제하지 않는다 | `docs/common-platfom/ARCHITECTURE.md:287` |
 
@@ -283,7 +283,7 @@
    - 디자인 기반(게이트 대상): 디자인 토큰(Figma 변수), 공통 React 컴포넌트, 레이아웃.
    - 플랫폼 어댑터: 인증(웹=쿠키 BFF, 데스크톱=네이티브 토큰 IPC), 알림 표시, 저장소, 창 관리. 인터페이스만 공유하고 구현은 앱별로 둔다.
 2. 저장소 구조 안: (a) 프론트 모노레포(웹 앱, 데스크톱 앱, 공유 패키지), (b) 앱별 저장소 + 공유 패키지 저장소(GitHub Packages, ADR 022). 프론트 계정은 ggyaal. **권장(후보): (a)** — 지금은 코드가 없고 사람이 적어 버전 동기화 비용이 적은 쪽이 낫다. 확정은 사용자 결정이며, platform-web 생성 시점(D-V41-08)과 같이 정해야 한다.
-3. 데스크톱 전용 화면(알림 팝업, 트레이 메뉴, 위젯)을 Common Design System에 둘지, Project-B 전용 Figma 프레임으로 둘지 사용자에게 확인한다(미확인).
+3. 데스크톱 전용 화면(알림 팝업, 트레이 메뉴, 위젯)을 Ggyaal Design System에 둘지, Project-B 전용 Figma 프레임으로 둘지 사용자에게 확인한다(미확인).
 
 ## 3. 변경 필요 항목 정리 (제안)
 
@@ -305,4 +305,4 @@
 - notification-service 운영 SSE 상한 실제 설정값(문서 100, 코드 기본 32).
 - challenge-service·reward-service의 Resource Server 클라이언트 검사 방식. 이번에는 auth·web-bff·notification·user만 읽었다.
 - 데스크톱 웹뷰의 정확한 origin 값(Tauri·Electron 버전·OS별). PR #44 PoC 범위다.
-- Common Design System에 데스크톱 전용 컴포넌트가 있는지. 게이트 정책상 Figma를 열지 않았다.
+- Ggyaal Design System에 데스크톱 전용 컴포넌트가 있는지. 게이트 정책상 Figma를 열지 않았다.

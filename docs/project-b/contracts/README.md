@@ -1,4 +1,4 @@
-# Project-B B2 — Common Platform 연동 계약 초안
+# Project-B B2 — Ggyaal Platform 연동 계약 초안
 
 - 상태: 계약 초안(2026-12-09). 아래 사용자 결정을 반영했다. **설계 문서만 작성했다. 서비스 코드·공식 계약 패키지(`contracts/common-platform/`)는 바꾸지 않았다.**
 - 단계: ROADMAP B2 "플랫폼 연동 설계"([ROADMAP](../ROADMAP.md), PR #45)
