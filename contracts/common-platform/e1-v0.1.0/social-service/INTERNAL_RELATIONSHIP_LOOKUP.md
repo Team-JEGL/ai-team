@@ -40,12 +40,12 @@ OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelation
 
 404는 없다. 사용자가 없어도 200과 false 값이다.
 
-## 5. 호출자(content) 동작: fail-closed
+## 5. 호출자 동작: fail-closed
 
-확인하지 못하면 숨긴다. 자세한 판정표는 [REVIEW_VISIBILITY](../content-service/REVIEW_VISIBILITY.md)다. 요약:
+확인하지 못하면 숨긴다. 서비스별 판정은 [후기 조회 규칙](../content-service/REVIEW_VISIBILITY.md)과 [감상 기록 조회 가시성](../../activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성)을 따른다.
 
 - 4xx·5xx, 연결 실패, 타임아웃, 토큰 발급 실패, 서킷 열림, 응답 파싱 실패, 요청과 다른 항목 집합(누락·초과·중복·순서 위반)은 모두 **확인 실패**다.
-- 확인 실패면 FOLLOWERS 후기와 차단 여부가 불확실한 타인 후기를 숨긴다. 열람자 본인 후기는 social 없이 판정하므로 영향이 없다.
+- 확인 실패면 FOLLOWERS와 PUBLIC을 포함해 차단 여부가 불확실한 타인의 후기·감상 기록을 숨긴다. 열람자 본인의 후기·감상 기록은 social 결과와 무관하게 판정한다.
 - 타임아웃은 상한이 있는 서비스 설정값이다. 무한 재시도는 없다. 숫자는 계약에서 고정하지 않는다.
 - user-service `SpaceAccessPort`처럼 판정을 포트 하나로 감싸 기본 거부로 구현한다.
 

@@ -323,6 +323,7 @@ Approval Status:
 | 2026-12-14 | `badge.award:read` audience 변경 결정(D-V41-44)을 추가하고 auth 계약(`scopes.yaml` 3종, `AUTH_INTERFACE.md`)을 갱신하며 미사용 `badge-service` audience를 제거했다 | 사용자 승인 2026-12-14, reward-service PR #8, D-V41-42 |
 | 2026-12-14 | 칭호·배지 지급 이벤트 계약(D-V41-45)과 칭호 발행 선행 조건을 기록했다. | reward-service PR #8·#9, E1-D09 |
 | 2026-12-15 | social 내부 관계 일괄 조회 API·Q-07 차단 효과(content 후기)·서비스 scope `social.relationship.internal:read`(D-V41-46~48)를 기록하고 Q-07을 갱신했다. social·auth·content 계약을 추가·갱신했다 | 사용자 결정 2026-12-15 |
+| 2026-12-15 | 감상 기록 사용자 scope와 audience(D-V41-49), Q-07 양방향 숨김 및 `svc-activity` 서비스 scope 부여(D-V41-50)를 등록했다. | 사용자 승인 2026-12-15 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
