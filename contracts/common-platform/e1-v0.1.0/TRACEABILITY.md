@@ -31,7 +31,7 @@
 | 팔로워 및 팔로잉 목록 | 계약(내 목록) / 예약(타인 목록 E1-D03) | `listMyFollowing`, `listMyFollowers` |
 | 맞팔로우 | 계약 | `Follow.mutual`, `RelationshipStatus.mutual`, `follow-created.v1.mutual` |
 | 팔로우 요청 | 계약(적용 기준 Q-07 예약) | `FollowState.REQUESTED`, `listReceivedFollowRequests`, `approveFollowRequest`, `rejectFollowRequest`, `follow-requested.v1` |
-| 차단 및 뮤트 | 계약(효과 범위 Q-07 예약) | `blockUser`(두 사용자 사이 관계 해제, E1-02 완료 기준), `muteUser`, `block-created/deleted.v1`(뮤트는 비발행) |
+| 차단 및 뮤트 | 계약(효과 범위 Q-07 예약) | `blockUser`(두 사용자 사이 관계 해제, E1-02 완료 기준), `muteUser`, `block-created/deleted.v1`(뮤트는 비발행). content 후기 차단 효과·내부 조회: `lookupRelationshipsInternal`, [INTERNAL_RELATIONSHIP_LOOKUP](social-service/INTERNAL_RELATIONSHIP_LOOKUP.md), [REVIEW_VISIBILITY](content-service/REVIEW_VISIBILITY.md)(D-V41-46~48) |
 | 그룹 생성 및 관리 | 계약 | `createGroup`, `getGroup`, `updateGroup`, `social.group.created.v1` |
 | 그룹 구성원 및 역할 | 계약(역할 값 Q-08 예약) | `listGroupMembers`, `getGroupMembership`(서비스 조회 포함), `changeGroupMemberRole`, `removeGroupMember`, `member-joined/left.v1`, `role-changed.v1` |
 | 그룹 가입 및 초대 | 계약(가입 방식 Q-08 예약) | `createJoinRequest`, `approveJoinRequest`, `closeJoinRequest`, `createGroupInvitation`, `acceptInvitation`, `declineInvitation`, `revokeGroupInvitation` |

@@ -671,6 +671,7 @@ paths:
       description: |
         볼 수 있는 활성 후기를 작성 시각 내림차순(같으면 reviewId 내림차순)으로 반환한다.
         페이지 집계에도 같은 공개 범위를 적용한다. 비공개 콘텐츠에서는 호출자의 활성 후기만 반환한다.
+        FOLLOWERS 공개 범위와 양방향 차단 필터를 적용하며, 목록·`page` 집계에는 보이는 후기만 센다(REVIEW_VISIBILITY.md).
       x-contract-status: E4-01
       security:
         - platformOidc:
@@ -750,7 +751,7 @@ paths:
     get:
       operationId: getContentUserReview
       summary: 후기 조회 (E4-01)
-      description: 없거나 삭제되었거나 공개 범위 밖의 후기는 404다. 비공개 콘텐츠에서는 자기 후기만 조회한다.
+      description: 없거나 삭제되었거나 공개 범위 밖이거나 차단 관계로 숨긴 후기는 모두 같은 404다(사유 비노출). 비공개 콘텐츠에서는 자기 후기만 조회한다.
       x-contract-status: E4-01
       security:
         - platformOidc:
@@ -1347,9 +1348,10 @@ components:
       type: string
       enum: [PUBLIC, FOLLOWERS, PRIVATE]
       description: |
-        PUBLIC은 공개, PRIVATE은 작성자 전용이다. FOLLOWERS는 작성자와 승인된 팔로워 대상이며 양방향 차단을 적용한다.
-        임시 제한으로 FOLLOWERS는 작성자에게만 표시하며 현재 차단 필터는 적용되지 않는다.
-        팔로워 조회와 양방향 차단 필터는 Social v2 관계 조회 모델 후속 PR에서 연동한다.
+        PUBLIC은 공개, PRIVATE은 작성자 전용이다. FOLLOWERS는 작성자와 ACTIVE 팔로워 대상이다.
+        PRIVATE이 아닌 후기는 열람자와 작성자 중 어느 한쪽이라도 상대를 차단하면 서로에게 숨기며, 차단 사실은 응답에 드러내지 않는다.
+        관계는 social-service 내부 일괄 조회 API로 확인하고 확인하지 못하면 FOLLOWERS와 차단 여부가 불확실한 후기를 숨긴다(fail-closed).
+        숨긴 후기는 없는 후기와 같게 처리한다(상세 404, 목록·집계 제외). D-V41-46~48, REVIEW_VISIBILITY.md.
     UserReview:
       type: object
       description: E4-01. 사용자 후기(검수 `ReviewDecision`과 다르다)
