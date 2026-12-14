@@ -13,6 +13,10 @@
 
 [공통 봉투 1.4.0 제안](platform-common/schemas/cloudevent-envelope-1.4.0-proposed.schema.json)은 platform-common main의 고정 커밋 `00acb0329a3ebe0de375d39c2b87ab29e7a492d2`에 있는 1.3.0을 기준으로 `source`에 Activity 서비스, `type`에 Activity 도메인을 추가한다. 공통 봉투 1.0.0~1.3.0과 T-0·E1·Community의 고정 사본·제안본, Asset의 1.3.0 참조는 각각 기존 버전을 유지한다. E2-01의 생산자 이벤트 계약이 1.4.0을 사용하려면 platform-common에서 해당 봉투를 먼저 릴리스해야 한다.
 
+## E2-01 감상 기록 API 인증
+
+`web-bff`는 `aud`에 `activity-service`가 포함된 사용자 Access Token을 전달한다. 조회(GET)는 `activity.record:read`, 생성·정정(POST)은 `activity.record:write`를 요구한다. 발급 대상과 grant는 [AUTH_INTERFACE §5](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md#5-scope)와 [scope 카탈로그](../v0.1.0-draft/auth-service/scopes.yaml)를 따른다(D-V41-49).
+
 ## Challenge SYSTEM_EVENT 입력
 
 | 입력 | E3-02 자동 진행 |
