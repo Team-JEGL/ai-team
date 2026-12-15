@@ -88,6 +88,6 @@ contracts/common-platform/desktop-v0.1.0/
 
 ## 5. 기존 작업과의 충돌
 
-- Ggyaal Platform E1~E9는 멈추지 않는다. 같은 저장소(auth·web-bff·notification)를 건드리는 열린 PR이 있으면 순서만 조정한다(ROADMAP 1.1). 이 초안 작성 시점에 해당 저장소의 열린 PR은 확인하지 않았다(**미확인**).
+- Common Platform E1~E9는 멈추지 않는다. 같은 저장소(auth·web-bff·notification)를 건드리는 열린 PR이 있으면 순서만 조정한다(ROADMAP 1.1). 이 초안 작성 시점에 해당 저장소의 열린 PR은 확인하지 않았다(**미확인**).
 - web-bff의 웹 SSE 중계도 아직 구현 전이다(`web-bff.openapi.yaml:643-668`). R-4에서 웹·데스크톱 중계기를 함께 만들면 중복이 없다.
 - 이 문서 묶음은 PR #45가 추가하는 `docs/project-b/`를 전제로 한다. 상대 링크 `../ARCHITECTURE_IMPACT.md` 등은 PR #45 병합 뒤 유효하다.

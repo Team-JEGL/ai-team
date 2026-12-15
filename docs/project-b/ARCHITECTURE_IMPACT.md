@@ -1,4 +1,4 @@
-# Project-B — Ggyaal Platform 아키텍처 영향 검토 (4.6)
+# Project-B — Common Platform 아키텍처 영향 검토 (4.6)
 
 - 상태: 검토 문서(2026-12-08). **아키텍처·계약·서비스 코드는 바꾸지 않았다.** 아래 개선안은 제안이며, 서비스 경계·인증/보안·신규 서비스 변경은 사용자 승인 대상이다(common-platfom/AGENTS "사용자 승인 필요").
 - 전제: 인증 서버는 Spring Authorization Server(SAS)를 유지한다(ADR 009, D-V41-01). Keycloak 도입을 전제로 한 개선안은 쓰지 않았다.
@@ -182,7 +182,7 @@
 
 | 사실 | 근거 |
 |---|---|
-| Ggyaal Platform 문서·계약·서비스 코드에 접속 상태(presence)·온라인 표시 설계가 없다 | `docs/common-platfom/`, `contracts/`, auth·user·notification·web-bff main에서 "presence·온라인·접속 상태·last_seen" 검색 결과 없음 |
+| Common Platform 문서·계약·서비스 코드에 접속 상태(presence)·온라인 표시 설계가 없다 | `docs/common-platfom/`, `contracts/`, auth·user·notification·web-bff main에서 "presence·온라인·접속 상태·last_seen" 검색 결과 없음 |
 | `activity-service`(계획)는 "활동 기록과 인증"이다. 콘텐츠 소비·챌린지 진행 같은 사실 기록이며 실시간 상태가 아니다 | `docs/common-platfom/ARCHITECTURE.md:185`, `:253` |
 | auth 세션 목록의 `lastActiveAt`은 토큰 발급 시각(`greatest(access_token_issued_at, refresh_token_issued_at)`)이다. 실제 사용 시각이 아니다 | auth-service:`src/main/kotlin/com/github/teamjegl/auth/oauth/LoginSessions.kt:141` |
 | 개인정보 최소 수집 원칙 | `docs/common-platfom/SECURITY.md:12` |
@@ -264,7 +264,7 @@
 | 프론트 스택은 React + TypeScript + Vite(ADR 006) | `docs/common-platfom/ARCHITECTURE.md:138`, `DECISIONS.md:14` |
 | `platform-web` 저장소는 아직 없다. 프론트 승인 때 생성한다 | `docs/common-platfom/ARCHITECTURE.md:163`, `DECISIONS.md:81`(D-V41-08) |
 | 프론트 게이트: `FRONTEND_IMPLEMENTATION_APPROVED = false`, `FIGMA_HANDOFF_STATUS = IN_PROGRESS`. 승인 전 사용자용 React UI 구현·디자인 기반 코드 생성 금지 | `docs/common-platfom/AGENTS.md:89-104`, `:128-133` |
-| Figma 파일: Ggyaal Platform Client, Ggyaal Design System. 링크는 참조용이며 구현 승인이 아니다 | `docs/common-platfom/AGENTS.md:114-116` |
+| Figma 파일: Common Platform Client, Ggyaal Design System. 링크는 참조용이며 구현 승인이 아니다 | `docs/common-platfom/AGENTS.md:114-116` |
 | 디자인 시스템을 실제 React 컴포넌트와 토큰으로 매핑하고 Desktop/Mobile, KO/EN, Light/Dark를 고려한다 | `docs/common-platfom/AGENTS.md:120` |
 | 공통 계약은 JSON Schema·OpenAPI 산출물로 배포한다. Kotlin 타입 공유는 강제하지 않는다 | `docs/common-platfom/ARCHITECTURE.md:287` |
 
