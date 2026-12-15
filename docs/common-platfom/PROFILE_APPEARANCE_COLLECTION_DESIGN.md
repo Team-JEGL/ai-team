@@ -56,7 +56,7 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 | CF-5 | §4 "기존에 확정한 복합 방식의 슬롯 확장 정책" | D-V41-34·45: 1슬롯 고정, 추가 슬롯 수·해금 조건·비용은 Q-26·Q-36 미결 | ai-team 문서와 계약에서 "복합 방식"의 확정 기록을 찾지 못했다 | **D-V41-54.** 1슬롯을 유지한다. 확장 조건은 경제 정책과 함께 나중에 정한다 | Q3 |
 | CF-6 | §2·§10 버전이 관리되는 Appearance Definition | D-V41-39: `appearance_version`은 캐시 무효화 전용, 테마 카탈로그는 정적 매니페스트이며 DB 테이블을 만들지 않음 | 효과 설정을 DB에 저장하고 버전 이력을 두는 것이 이 결정과 어디까지 양립하는지 확인이 필요했다 | **D-V41-55.** 색상·에셋 카탈로그는 정적 매니페스트, 수집품별 조합과 게시 이력은 DB다. `appearance_version`의 의미는 바꾸지 않는다 | Q4 |
 | CF-7 | §7 디자인 효과만 비공개 | D-V41-36: **비공개 배지**는 타인 카드에서 배지와 테마 모두 Default | "배지는 공개, 효과는 비공개"인 배지와 히든 칭호를 타인 카드에 표시하는 규칙이 없었다 | **D-V41-56.** 타인에게는 배지만 보이고 비공개 효과는 기본 스타일로 표시한다. 히든 칭호는 숨긴다 | Q5 |
-| CF-8 | §11 AI가 배지·칭호 생성 | D-V41-28: AI 허용 행동은 읽기·게시·댓글·팔로우. D-V41-42: `badge:manage`는 사람 관리자 전용 | 보상 정의 초안 작성은 허용 행동에 없다 | **D-V41-62.** 지금은 허용하지 않는다. AI 경로를 만들지 않고 검증기만 준비한다 | Q11 |
+| CF-8 | §11 AI가 배지·칭호 생성 | D-V41-28·75: AI 허용 행동은 읽기·게시·댓글·팔로우와 검수 대상 스카우트 제안. D-V41-42: `badge:manage`는 사람 관리자 전용 | 보상 정의 초안 작성은 허용 행동에 없다 | **D-V41-62.** 지금은 허용하지 않는다. AI 경로를 만들지 않고 검증기만 준비한다 | Q11 |
 
 기존 미결 정책의 현재 상태는 12.2절에 정리했다.
 
@@ -378,11 +378,12 @@ user와 challenge는 reward의 공개 범위를 사본으로 가진다. `PUBLIC`
 
 **사본 검증**
 
-1. 소비자는 20초마다 reward의 비로그인 공개 목록(`GET /api/v1/badges`, `/titles`)을 끝까지 읽는다. 목록에는 `ACTIVE`이면서 존재가 `PUBLIC`인 수집품만 있다. 항목에는 조건과 효과의 공개 상태(`disclosure`)를 함께 담는다. reward는 이 요청에 캐시나 복제본이 아닌 원본 DB의 커밋된 값을 쓴다.
-2. 수집품마다 축별 확인 결과와 `verified_at`을 저장한다. `verified_at`은 해당 페이지를 **요청하기 직전**의 소비자 DB 시각이다. 저장된 값보다 이전에 시작한 확인 결과는 버린다.
-3. 어떤 축을 `PUBLIC`으로 취급하려면 **이벤트 사본과 확인 결과가 모두 `PUBLIC`이고, `verified_at`에서 60초가 지나지 않아야** 한다. 하나라도 아니면 그 축은 비공개다. 존재가 비공개이면 전체를 숨긴다. 응답을 만들 때마다 판단한다.
-4. `PUBLIC` 이벤트를 받은 것만으로는 확인된 것으로 보지 않는다. 늦게 도착한 옛 `PUBLIC` 이벤트가 있을 수 있다. 반대로 확인 결과가 `PUBLIC`이어도 사본이 제한 상태이면 공개하지 않는다.
-5. 끝까지 읽은 목록에 없는 수집품은 바로 숨긴다. 조회가 중간에 실패하면 확인하지 못한 항목의 `verified_at`을 갱신하지 않는다. 60초가 지나면 숨겨진다.
+1. reward는 개별 정의의 `version`과 별도로 공개 목록 전체의 변경 버전을 관리한다. **공개 목록 응답 내용이 달라질 때만** 정의 변경과 같은 트랜잭션에서 버전 단일 행을 잠그고 값을 1 올린다. 공개에서 히든으로 바뀌면 목록에서 빠지므로 올리지만, 히든 상태로만 생성·수정·삭제하면 올리지 않는다. 커밋 순서와 발급 순서가 다를 수 있는 DB 시퀀스는 쓰지 않는다. 버전과 목록은 캐시·지연 복제본을 거치지 않고 원본 DB의 커밋된 값으로 응답한다.
+2. user와 challenge는 각각 20초마다 먼저 `GET /api/v1/collectibles/public-version`으로 변경 버전을 확인한다. 서비스별로 모든 인스턴스를 통틀어 한 작업만 실행한다. 첫 요청 직전의 소비자 DB 시각을 `verified_at` 후보로 잡는다. 마지막으로 완전히 검증한 목록과 버전이 같으면 전체를 읽지 않고 해당 결과의 유효 시간만 갱신한다.
+3. 초기화 때나 버전이 달라졌을 때만 공개 목록(`GET /api/v1/badges`, `/titles`)을 끝까지 읽는다. `ACTIVE`이고 존재가 `PUBLIC`인 항목의 조건·효과 공개 상태(`disclosure`)를 확인한다. 순회 전후 버전이 같을 때만 목록에서 빠진 항목을 숨기고 축별 결과·변경 버전·`verified_at`을 원자적으로 교체한다.
+4. 첫 요청부터 최종 확인까지 순회 상한은 한 주기(제안 20초)다. 버전 불일치·조회 실패·시간 초과 시 부분 결과와 뒤늦은 응답을 버린다. 이전 확인 시각은 갱신하지 않으며 60초가 되면 숨긴다.
+5. 응답을 내보내기 직전에 **이벤트 사본과 확인 결과가 모두 해당 축에서 `PUBLIC`이고 확인 후 60초 미만**인지 검사한다. 존재가 비공개이면 전체를 숨긴다. 이벤트만으로 확인 시각을 연장하지 않는다. 응답 캐시도 이 검사를 우회하지 않는다.
+6. 확인과 만료 판정에는 같은 서비스의 동기화된 DB 시계를 사용하고 작업 제한 시간은 단조 시계로 잰다. 시계 역행이나 동기화 이상으로 경과 시간을 신뢰할 수 없으면 기존 확인을 무효화하고 정상 시계에서 재검증할 때까지 숨긴다.
 
 본인 화면과 본인의 장착·효과 선택에는 이 유효 시간을 적용하지 않는다. reward 장애가 60초를 넘으면 타인 카드의 배지·칭호와 챌린지의 배지 보상 표시가 일시적으로 사라진다. 소유와 장착은 바뀌지 않으며, 확인이 다시 성공하면 자동으로 돌아온다.
 
@@ -390,7 +391,7 @@ user와 challenge는 reward의 공개 범위를 사본으로 가진다. `PUBLIC`
 
 1. reward가 한 트랜잭션에서 정의를 제한 상태로 바꾸고, `version`을 올리고, 이벤트를 outbox에 기록한다. 커밋 직후부터 reward의 모든 응답에 적용한다.
 2. user와 challenge는 이벤트를 받으면 바로 숨긴다.
-3. 이벤트가 오지 않아도 다음 확인에서 숨긴다. 확인까지 실패하면 유효 시간이 끝날 때 숨긴다. 커밋 전에 시작한 확인만 `PUBLIC`을 받을 수 있으므로 **커밋 후 60초가 노출의 상한**이다.
+3. 이벤트가 오지 않아도 다음 확인에서 숨긴다. 확인까지 실패하면 유효 시간이 끝날 때 숨긴다. 커밋 전에 시작한 확인만 `PUBLIC`을 받을 수 있으므로 **커밋 후 60초가 서버 응답 시점 기준 노출의 상한**이다.
 4. 관리자 화면에는 커밋부터 60초와 여유 시간이 지날 때까지 "전파 중"으로 표시하고, 그 뒤에 "적용 완료"로 바꾼다. 완료 전에는 모든 서비스에서 숨겨졌다고 안내하지 않는다.
 
 공개 범위를 넓힐 때는 이벤트와 확인이 모두 도착한 뒤에 보인다. 늦어도 숨겨질 뿐이므로 별도 대기 절차는 두지 않는다.
@@ -458,7 +459,7 @@ D-V41-38의 Home "목표 달성률"은 챌린지 통계다. 수집 목표와 분
 
 | 순서 | 내용 |
 | --- | --- |
-| V9 | `badge_definition`, `title_definition`에 `existence_disclosure`, `acquisition_disclosure`, `effect_disclosure`, `descriptions`(JSONB), `definition_version` 추가 |
+| V9 | `badge_definition`, `title_definition`에 `existence_disclosure`, `acquisition_disclosure`, `effect_disclosure`, `descriptions`(JSONB), `definition_version` 추가. 공개 목록 공통 버전은 단일 행 테이블 `public_catalog_version(id, version)`에 저장한다(8.4절) |
 | V10 | `appearance_definition(id, revision, status, created_by_kind, created_at, PK(id, revision))`, `appearance_effect(appearance_id, revision, effect_type, target_type, schema_version, configuration JSONB)`, 배지·칭호 정의에 `appearance_id`와 게시 `appearance_revision` 추가 |
 | V11 | `acquisition_rule(id, collectible_kind, collectible_id, kind, reference JSONB, version, status)` |
 | V12 | `collection_goal(id, user_id, collectible_kind, collectible_id, status, created_at, completed_at, cancelled_at)`. 같은 사용자·수집품의 `ACTIVE`는 하나만 허용하는 부분 유니크 인덱스 |
@@ -474,17 +475,20 @@ D-V41-38의 Home "목표 달성률"은 챌린지 통계다. 수집 목표와 분
 | 순서 | 내용 |
 | --- | --- |
 | V11 | `profile_award_tombstone(award_kind, award_id, status, event_version, occurred_at, PK(award_kind, award_id))` |
-| V12 | `collectible_reference(kind, collectible_id, version, status, 공개 범위 3종, effects JSONB, 축별 확인 결과, verified_at, updated_at)`. 확인 전에는 `verified_at`이 비어 있고 타인에게 숨긴다(8.4절) |
+| V12 | `collectible_reference(kind, collectible_id, version, status, 공개 범위 3종, effects JSONB, 축별 확인 결과, updated_at)`. 축별 확인 결과가 없으면 타인에게 숨긴다(8.4절) |
 | V13 | `profile_appearance_setting(equipment_id, effect_type, target_type, mode, source_kind, source_award_id, updated_at, PK(equipment_id, effect_type, target_type))`. `SOURCE`일 때만 제공자 필수 |
 | V14 (A6) | 타인에 대한 컬렉션 공개 설정. 기본 `PRIVATE` |
 | 슬롯 정책 확정 뒤 | 슬롯 CHECK 제약 완화 |
 
-**challenge-service** (현재 V1, 다음 번호 V2): `collectible_disclosure(kind, collectible_id, version, status, existence, acquisition, 축별 확인 결과, verified_at)` 조회 모델(8.4절)과 이벤트 inbox. P2-02도 같은 저장소의 다음 번호를 쓰려 하므로 순서를 맞춘다.
+**challenge-service** (현재 V1, 다음 번호 V2): `collectible_disclosure(kind, collectible_id, version, status, existence, acquisition, 축별 확인 결과)` 조회 모델(8.4절)과 이벤트 inbox. P2-02도 같은 저장소의 다음 번호를 쓰려 하므로 순서를 맞춘다.
+
+user(V12)와 challenge(V2)는 각 서비스 DB의 단일 행 `catalog_verification(id, last_verified_version, verified_at)`에 마지막으로 검증한 공개 목록 버전과 확인 시각을 저장한다. 버전이 같으면 이 행의 시각만 갱신한다. 만료 판정은 이 공통 시각을 기준으로 한다.
 
 ### 10.2 API 초안
 
 | 서비스 | API | 인증 | 비고 |
 | --- | --- | --- | --- |
+| reward | `GET /api/v1/collectibles/public-version` | 비로그인 | 배지·칭호 공개 목록의 공통 변경 버전만 반환한다. 새 scope는 없다(8.4절) |
 | reward | `GET /api/v1/badges`, `/titles` | 비로그인 | 기존. 공개 수집품만 반환, `descriptions`와 조건·효과의 공개 상태 추가. user와 challenge의 사본 검증에도 쓴다(8.4절) |
 | reward | `GET /api/v1/badges/{id}`, `/titles/{id}` | 비로그인·사용자 | 배지는 계약에 있고 구현이 없다. 공개된 조건과 효과 포함 |
 | reward | `GET /api/v1/collection/me?kind=&owned=&cursor=` | `reward:read` | 보유 + 공개 미보유 |
@@ -523,7 +527,7 @@ D-V41-38의 Home "목표 달성률"은 챌린지 통계다. 수집 목표와 분
 | 조건 `PRIVATE`, 존재 `PUBLIC` | 200. 조건과 진행률은 숨긴다 | 정상 해제 |
 | 다시 공개됨 | 200으로 복구 | 정상 해제 |
 
-히든일 때의 404는 없는 `goalId`, 남의 `goalId`와 상태 코드, `code`, 본문이 같다. 목표가 남아 있다는 사실도 알리지 않는다. 다시 공개되면 목록에 복구되므로(D-V41-57) 그때 해제할 수 있다. 히든 수집품을 획득해 완료된 목표는 본인 보유에 해당하므로 계속 조회할 수 있다.
+히든일 때의 404는 없는 `goalId`, 남의 `goalId`와 상태 코드, `code`, 본문이 같다. 목표가 남아 있다는 사실도 알리지 않는다. 다시 공개되면 목록에 복구되므로(D-V41-57) 그때 해제할 수 있다. 히든 수집품을 획득해 완료된 목표는 본인 보유에 해당하므로 계속 조회할 수 있다. 이후 지급이 회수돼도 목표 상태는 `COMPLETED`로 유지한다(D-V41-59).
 
 ### 10.3 하위 호환성
 
@@ -550,6 +554,7 @@ AI가 만든 초안도 사람이 만든 정의와 같은 검증기(5.4절 2·3�
 | 자격 상실 | 회수 → 지급 순서, 중복 회수, 종료 뒤 지급 재수신, DLT 재처리, 저장과 회수 동시 실행, 대조 API 장애 때 상태 유지, 근거 ID 없는 회수 거부, 회수 뒤 이력과 "회수됨" 표시, 완료된 목표 유지 |
 | 스키마 | 효과별 정상·경계·추가 필드 예제, HEX·URL·`url(`·HTML·스크립트 문자열 거부, 폐기 키 기본값, 모르는 `schemaVersion` 무시, 24개 계열 × Light·Dark 대비 |
 | 공개 범위 | 세 축 8개 조합 × 열람자(비로그인, 미보유, 보유, 타인 카드, 관리자). 히든 404와 없는 ID 404의 **응답 전체 비교**, 총개수·페이지 경계·커서 비교, 챌린지 응답, 묶음 조회, 정책이 없을 때 숨김, 비공개 효과·히든 칭호의 타인 카드, 타인 컬렉션 기본 비공개와 히든 제외 |
+| 사본 검증 | 히든 전용 생성·수정·삭제 시 버전 불변, 공개→히든 전환 시 버전 증가, 동시 갱신 시 커밋 순서대로 증가, 버전 불변 시 목록 호출 없음, 변경 시에만 전체 순회, 다중 인스턴스 단일 실행, 순회 중 버전 변경·상한 초과 시 갱신 거부, 시계 역행 시 즉시 숨김, 버전 응답 지연 시 만료 연장 금지, 응답 생성 중 60초 경과 시 캐시에서도 비공개 |
 | 공개 제한 전파 | 제한 이벤트 지연·유실·DLT 이동 때 60초 안에 타인 카드와 챌린지 응답에서 숨김, 유실 뒤 늦게 온 옛 `PUBLIC` 이벤트 무시, 커밋 전에 시작한 확인이 늦게 끝나는 경우, 목록 일부 페이지 실패, reward 장애 때 숨김과 복구, 본인 화면 유지, 같은 `version` 재발행으로 복구, 처음 도착한 사본은 확인 전까지 숨김 |
 | 획득 목표 | 원문 §8의 4가지 등록 규칙, 등록과 지급 동시 실행, **목표가 4개일 때 서로 다른 수집품 2개(배지 2개, 배지와 칭호)를 동시에 등록하면 하나만 성공하고 나머지는 409 `COLLECTION_GOAL_LIMIT_EXCEEDED`**, 히든 전환 뒤 기존 `goalId`의 조회·삭제 404와 재공개 뒤 복구, 지급 시 완료, 중복 등록, 챌린지 참여가 생기지 않음, 6번째 등록 거부와 설정값 변경, 조건 비공개·히든 전환과 재공개 뒤 조회, 하위 서비스 장애 때 `UNAVAILABLE` |
 | 마이그레이션 | 데이터가 있는 현재 버전에서 업그레이드, 초깃값 규칙, 이관 전후 기존 API 응답 비교 |
