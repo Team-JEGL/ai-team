@@ -111,7 +111,7 @@ V4.1 지침 3절 원문이다. 제목 수준만 낮췄다. 현재 승인 상태 
 
 #### 3.4 Figma 인계 자료
 
-- Ggyaal Platform Client: https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg
+- Common Platform Client: https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg
 - Ggyaal Design System: https://www.figma.com/design/jZtrjRWTaVPMJJLrWI72qL
 - 현 링크는 참조용이며 Ready for dev / 구현 승인 상태를 뜻하지 않는다. Admin Console 디자인 파일/프레임은 사용자 인계 시 확인한다.
 - 승인 시 파일 링크뿐 아니라 각 구현 대상 프레임의 `node-id`가 포함된 selection 링크와 승인 범위를 받는다. 필요하면 이름 있는 버전, Ready for dev 상태, 변경 이력, 화면별 반응형/상태/인터랙션 요구사항을 함께 기록한다.

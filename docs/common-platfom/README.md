@@ -1,4 +1,4 @@
-# Ggyaal Platform
+# Common Platform
 버전 3.0.0 + V4.1 반영 · 2026-12-01 · Team-JEGL (v1.0.0 · 2026-11-28 기반). V4.1은 문서 반영 단계이고 구현·배포 완료를 뜻하지 않는다.
 
 공통 플랫폼 개발 기준 문서. AI 개발팀 구축 및 Project-C는 별개 프로젝트다. Architecture v3.0을 설계 기준으로 쓴다. 이 폴더(`docs/common-platfom/`, 철자는 카탈로그 `SpecificationDirectory`와 일치)는 2026-11-30 Expansion Phase 0 Assessment에서 처음으로 Git에 추적됐다.
@@ -64,7 +64,7 @@ Engineering Manager는 기존 저장소 및 구현 상태를 확인하고 Phase 
 
 ### 1. 업무 지시
 
-기존 Ggyaal Platform 개발 계획을 Architecture v3.0 기준으로 리팩터링한다.
+기존 Common Platform 개발 계획을 Architecture v3.0 기준으로 리팩터링한다.
 
 기존 개발 결과물을 폐기하거나 처음부터 다시 개발하지 않는다. 현재 GitHub 저장소, main 브랜치, 미병합 PR, API 계약, 이벤트 계약, 데이터베이스 스키마, 테스트 및 CI 상태를 먼저 검토한다.
 
@@ -80,7 +80,7 @@ Engineering Manager는 기존 저장소 및 구현 상태를 확인하고 Phase 
 - 독립적인 작업의 병렬 개발
 - 구현, 테스트, 코드 리뷰 및 통합 검증
 
-Architecture v3.0을 향후 Ggyaal Platform의 설계 기준으로 사용한다.
+Architecture v3.0을 향후 Common Platform의 설계 기준으로 사용한다.
 
 ### 14. 최초 수행 작업
 
@@ -120,7 +120,7 @@ Architecture v3.0의 목적은 기존 개발 결과를 보존하면서 확장 �
 
 Expansion Phase 0 결과는 ROADMAP 5장을 따른다. 먼저 진행 중 PR 3건을 마무리하고(Wave 0), 그다음 첫 병렬 묶음 T-A·T-B·T-C를 시작한다. P0 결정(Q-01~Q-06)은 2026-11-30 확정됐다(DECISIONS). 남은 사용자 결정은 P1·P2 항목이다.
 
-## Ggyaal Platform V4.1 지침 (원문, 2026-12-01)
+## Common Platform V4.1 지침 (원문, 2026-12-01)
 
 아래는 사용자가 전달한 "Common Platform V4.1 — Manager Park 실행 지침 및 통합 변경 명세"의 머리말, 1·2·15절 원문이다. 제목 수준만 한 단계 낮췄고 내용은 줄이거나 바꾸지 않았다. 다른 절의 위치는 위 "문서 이름 대응"의 V4.1 표에 있다.
 

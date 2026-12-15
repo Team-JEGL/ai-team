@@ -122,7 +122,7 @@ Project-B(데스크톱 애플리케이션) 추가에 따른 결정이다. 근거
 | D-V41-48 | **서비스 scope `social.relationship.internal:read`(`kind: service`, `aud: social-service`)를 등록하고 새 클라이언트 `svc-content`에만 부여한다.** `client_credentials`로 발급하며 사용자 토큰으로는 호출할 수 없다. 사용자 scope `social.relationship:read`(내 관계 조회)와 이름이 겹치지 않도록 `.internal`을 붙였다. 당시 허용 대상은 `svc-content`였으며, D-V41-50에서 `svc-activity`를 추가한다. | D-V41-46, D-V41-42·43, 사용자 승인 2026-12-15, [AUTH_INTERFACE](../../contracts/common-platform/v0.1.0-draft/auth-service/AUTH_INTERFACE.md), [scopes.yaml](../../contracts/common-platform/e1-v0.1.0/auth-service/scopes.yaml) | **확정. 사용자 승인 2026-12-15** |
 | D-V41-49 | **E2-01 감상 기록 API의 audience를 `activity-service`로 등록한다.** 사용자 scope `activity.record:read`(조회)와 `activity.record:write`(생성·정정)는 `web-bff`에만 부여한다. Project-B 데스크톱 클라이언트의 부여 여부는 해당 클라이언트 등록 시 별도로 승인받는다. | [E2-01 인증 계약](../../contracts/common-platform/activity-v0.1.0-draft/README.md#e2-01-감상-기록-api-인증), activity-service PR #1 (`626ea94`) | **확정. 사용자 승인 2026-12-15** |
 | D-V41-50 | **Q-07 양방향 숨김을 감상 기록 조회에도 적용한다.** 어느 한쪽이라도 차단했거나 타인 기록의 관계 확인에 실패하면 숨기고, 응답에서 숨김 사유를 드러내지 않는다. 기존 social 내부 일괄 조회의 `social.relationship.internal:read`(`aud: social-service`, `client_credentials`) 허용 대상에 `svc-activity`를 추가한다. | D-V41-32 및 D-V41-46~48 확장, [감상 기록 조회 가시성](../../contracts/common-platform/activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성) | **확정. 사용자 승인 2026-12-15** |
-| D-V41-51 | 공식 서비스명은 꺌(ggyaal), 공식 도메인은 `ggyaal.com`으로 확정한다. 내부 표시명은 Ggyaal Platform 및 Ggyaal Design System(GDS)을 사용한다. | [브랜드 정책](BRAND.md) | **확정. 사용자 결정 2026-12-15** |
+| D-V41-51 | 공식 서비스명은 꺌(ggyaal), 공식 도메인은 `ggyaal.com`으로 확정한다. Common Platform 명칭 유지, CDS→GDS만 적용(2026-12-15 사용자 결정)에 따라 플랫폼 및 저장소(`platform-common`) 명칭은 Common Platform을 유지하고 디자인 시스템만 Ggyaal Design System(GDS)으로 변경한다. | [브랜드 정책](BRAND.md), [명칭 이전 계획](BRAND_MIGRATION.md) | **확정. 사용자 결정 2026-12-15** |
 
 ## 디자인 개편 정책 결정 (2026-12-14)
 
@@ -325,7 +325,7 @@ Approval Status:
 | 2026-12-14 | 칭호·배지 지급 이벤트 계약(D-V41-45)과 칭호 발행 선행 조건을 기록했다. | reward-service PR #8·#9, E1-D09 |
 | 2026-12-15 | social 내부 관계 일괄 조회 API·Q-07 차단 효과(content 후기)·서비스 scope `social.relationship.internal:read`(D-V41-46~48)를 기록하고 Q-07을 갱신했다. social·auth·content 계약을 추가·갱신했다 | 사용자 결정 2026-12-15 |
 | 2026-12-15 | 감상 기록 사용자 scope와 audience(D-V41-49), Q-07 양방향 숨김 및 `svc-activity` 서비스 scope 부여(D-V41-50)를 등록했다. | 사용자 승인 2026-12-15 |
-| 2026-12-15 | 꺌 브랜드 정책과 내부 표시명(D-V41-51)을 등록했다. | 사용자 결정 2026-12-15 |
+| 2026-12-15 | 꺌 브랜드 정책(D-V41-51)을 등록하고, Common Platform 명칭 유지 및 CDS→GDS만 적용하도록 확정했다. | 사용자 결정 2026-12-15 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 

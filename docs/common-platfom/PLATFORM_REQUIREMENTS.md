@@ -24,12 +24,12 @@ v3가 우선한다. 아래 v1.0 문장은 v3에 의해 바뀌었다.
 다음 프로젝트의 책임을 명확하게 분리한다.
 
 - **AI Team:** AI 개발팀 구성 및 개발 자동화
-- **Ggyaal Platform:** 여러 프로젝트에서 사용하는 공통 플랫폼
+- **Common Platform:** 여러 프로젝트에서 사용하는 공통 플랫폼
 - **Project-C:** 크리처 및 가상 세계 콘텐츠 프로젝트
 
-Project-C의 전용 비즈니스 로직을 Ggyaal Platform에 포함하지 않는다.
+Project-C의 전용 비즈니스 로직을 Common Platform에 포함하지 않는다.
 
-Project-C 및 향후 신규 프로젝트는 Ggyaal Platform의 API와 이벤트 계약을 통해 공통 기능을 사용한다.
+Project-C 및 향후 신규 프로젝트는 Common Platform의 API와 이벤트 계약을 통해 공통 기능을 사용한다.
 
 ### 6. 서비스별 상세 요구사항
 
