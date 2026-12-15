@@ -125,7 +125,7 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 | `revision` | Appearance Definition의 심사·감사용 이력 번호 | 관리자가 새 디자인을 게시할 때 |
 | `appearanceVersion` | 기존 필드. **캐시 무효화 전용 의미를 유지**한다 | 게시 `revision`이나 공개 정책이 바뀔 때 증가 |
 
-장착은 `revision`을 고정하지 않는다. 사용자는 항상 현재 게시본을 본다. 장착 시점 버전을 고정하는 방식은 D-V41-39를 정할 때 선택하지 않은 안이다.
+장착은 `revision`을 고정하지 않는다. 사용자는 항상 현재 게시본을 본다. 이것은 D-V41-39(최신 GDS 토큰 추적)에서 유도한 **설계 원칙**이며, D-V41-55로 사용자가 확정한 내용은 아니다. 장착 시점 버전을 고정하는 방식은 D-V41-39를 정할 때 선택하지 않은 안이다.
 
 ### 5.3 효과 유형 초안
 
@@ -234,6 +234,8 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 
 만료 이벤트는 만들지 않는다. 배지와 칭호는 당분간 모두 영구다(D-V41-60).
 
+`version` 비교는 중복과 순서 역전만 막는다. 이벤트가 늦거나 사라진 것은 알 수 없으므로, 소비자는 이 이벤트만 믿고 타인에게 공개하지 않는다. 공개 제한의 적용 순서와 사본 검증은 8.4절을 따른다.
+
 봉투 1.5.0은 `reward.*` 타입과 `/reward-service` 출처를 이미 허용하므로 platform-common 봉투를 바꿀 필요가 없다. 히든 수집품의 ID가 내부 토픽에 실리지만 이름과 조건은 싣지 않는다. 소비자는 이 내용을 외부 응답, 알림, 오류 메시지에 쓰지 않는다.
 
 같은 토픽에 새 타입을 추가해도 기존 소비자는 안전하다. user-service(`BadgeOwnership.kt:76`)와 notification-service(`WebNotificationEvents.kt` `consume`)는 모르는 타입을 무시한다.
@@ -264,7 +266,12 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 4. 그 지급이 **같은 장착 범위에 전시** 중인지 확인한다. 배지는 현재 0번 슬롯만 허용한다.
 5. 정의가 해당 `effectType`과 `targetType`을 지원하는지 확인한다. 배지인지 칭호인지로 제한하지 않는다.
 
-3번에서 남의 지급, 없는 지급, 히든 지급은 모두 같은 409를 반환한다. 정의 조회 모델이 아직 도착하지 않았으면 5번은 거부하고, 조회 화면은 기본 스타일을 쓴다.
+3번에서 없는 지급, 남의 지급, 회수된 지급은 모두 같은 409(`USER_APPEARANCE_SOURCE_NOT_ELIGIBLE`)를 반환한다.
+
+- **본인이 보유한 `ACTIVE` 지급이면 수집품이 히든이거나 효과가 비공개여도 선택할 수 있다.** 공개 범위는 저장을 거부하는 이유가 아니다. 4번과 5번은 다른 자산과 똑같이 적용한다. 타인에게 보일 때만 8절에 따라 숨기거나 기본 스타일로 바꾼다.
+- **미보유자에게는 존재를 드러내지 않는다.** 소유 검사가 4번과 5번보다 먼저이므로, 남의 히든 지급을 보내도 없는 `awardId`와 상태 코드, `code`, 본문이 같다. 전시 여부나 효과 지원 여부에 따른 오류는 본인이 보유한 지급에만 나온다.
+
+정의 조회 모델이 아직 도착하지 않았으면 5번은 거부하고, 조회 화면은 기본 스타일을 쓴다.
 
 ## 7. 자격 상실과 기본 스타일 복구
 
@@ -272,8 +279,8 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 
 | 원인 | 처리 |
 | --- | --- |
-| 사용자가 장착 해제 | 같은 트랜잭션에서 그 `awardId`를 참조하는 `SOURCE` 설정을 `OFF`로 바꾼다. `AUTO`는 제공자가 없어져 기본값이 된다 |
-| 다른 배지로 교체 | 이전 배지의 `SOURCE` 설정만 `OFF`로 바꾼다. 새 배지로 자동 이전하지 않는다 |
+| 사용자가 장착 해제 | 배지와 칭호 모두 같은 트랜잭션에서 그 `awardId`를 참조하는 `SOURCE` 설정을 `OFF`로 바꾼다. `AUTO`는 제공자가 없어져 기본값이 된다 |
+| 다른 배지나 칭호로 교체 | 같은 트랜잭션에서 이전 배지·칭호의 `awardId`를 참조하는 `SOURCE` 설정만 `OFF`로 바꾼다. 새 자산으로 자동 이전하지 않는다. 교체하지 않은 자산의 설정은 그대로 둔다 |
 | 회수·비활성 | 소유권 상태 변경, 슬롯 비우기, 설정 정리, `version`·`revision` 증가, `user.profile.updated.v1` outbox 기록을 한 트랜잭션으로 처리한다. `deactivateAward`를 확장한다. 회수는 7.3절을 따른다 |
 | 만료 | 당분간 발생하지 않는다(D-V41-60). 컬럼과 이벤트를 만들지 않는다. 나중에 도입하면 D-V41-36의 자동 해제 규칙을 적용한다 |
 | 정의에서 효과 제거·폐기 | 설정은 남기고 조회 때 기본값으로 처리한다. 저장할 때는 거부한다 |
@@ -289,9 +296,10 @@ user-service, challenge-service, social-service, web-bff, platform-common에는 
 | **회수가 지급보다 먼저 처리됨** | `deactivateAward`는 모르는 `awardId`면 `false`만 반환한다(`BadgeOwnership.kt:308`). 뒤늦은 지급이 `ACTIVE`로 저장되어 **회수된 배지가 되살아난다** | 지급이 없을 때 tombstone을 남긴다. 지급 처리 때 tombstone을 확인해 종료 상태로 저장한다 |
 | 종료 상태 뒤 지급 재수신 | `on conflict do nothing`이라 안전 | 유지하고 회귀 테스트를 추가한다 |
 | 지급 이벤트가 DLT로 이동 | 배지는 전용 DLT가 있다. 칭호 DLT는 없다(`ProfileKafka.kt:27-30`) | 칭호 DLT를 추가한다. 재처리해도 tombstone 때문에 안전하다 |
-| 이벤트 유실 | 감지 수단 없음 | 장착 중인 `awardId`를 주기적으로 reward 내부 API와 대조한다 |
-| 대조 API 장애 | — | 마지막 상태를 유지하고 경보를 낸다. 일시 장애로 모든 프로필을 초기화하지 않는다. 공개 여부가 불확실한 경우는 8절에 따라 숨긴다 |
+| 지급·회수 이벤트 유실 | 감지 수단 없음 | 장착 중인 `awardId`를 주기적으로 reward 내부 API와 대조한다 |
+| 지급 대조 API 장애 | — | 마지막 **소유·장착 상태**를 유지하고 경보를 낸다. 일시 장애로 모든 프로필을 초기화하지 않는다. 공개 여부에는 이 규칙을 쓰지 않고 8.4절을 적용한다 |
 | 정의 변경 이벤트 역전 | — | `version`이 더 클 때만 적용한다 |
+| 정의 변경 이벤트 지연·유실 | — | `version`으로는 알 수 없다. 공개 사본에 유효 시간을 두고 reward에서 계속 확인한다. 확인하지 못하면 타인에게 숨긴다(8.4절) |
 | 사용자 저장과 회수 동시 발생 | 프로필 행 잠금으로 직렬화 | 같은 잠금 순서를 유지한다. 저장이 먼저면 회수가 정리하고, 회수가 먼저면 저장이 409로 끝난다 |
 
 같은 `awardId`의 지급과 회수는 같은 토픽·파티션 키를 쓰므로 보통은 순서가 유지된다. 위 역전은 주로 DLT 이동 뒤에 생긴다.
@@ -320,7 +328,7 @@ D-V41-59에 따른다. 회수는 배지·칭호 지급에만 적용하며 XP·�
 이 값은 관리자가 정하는 수집품 정책이다. 사용자가 정하는 프로필 공개 설정(`PUBLIC`·`FOLLOWERS`·`PRIVATE`, Q-04)과 다르며, 타인 카드에는 **둘 다 허용해야** 표시한다.
 
 1. 존재가 `HIDDEN`이고 열람자가 보유하지 않았으면 나머지 두 축의 값과 관계없이 아무것도 노출하지 않는다.
-2. 값을 확인할 수 없으면 비공개로 처리한다.
+2. 값을 확인할 수 없으면 비공개로 처리한다. 다른 서비스가 가진 `PUBLIC` 사본도 유효 시간 안에 확인하지 못했으면 여기에 해당한다(8.4절).
 3. 검사는 데이터를 소유한 서비스가 한다. BFF나 화면에서 숨기는 것으로 대신하지 않는다(V4.1 §5).
 4. 정의의 현재 값과 지급 당시 값(`badge_award.visibility`)이 다르면 타인에게는 더 제한적인 쪽을 적용한다.
 
@@ -330,7 +338,7 @@ D-V41-59에 따른다. 회수는 배지·칭호 지급에만 적용하며 XP·�
 | --- | --- | --- | --- | --- | --- |
 | 미보유, 존재 `HIDDEN` | 제외 | 404 | 없음 | 없음 | 404 |
 | 미보유, 존재 `PUBLIC` | 포함(`owned: false`) | 200 | 조건 `PUBLIC`일 때만 | 효과 `PUBLIC`일 때만 | 조건 `PUBLIC`이면 가능, 아니면 409 |
-| 본인 보유 | 포함 | 200 | 조건 `PUBLIC`일 때만 | 전체 | 409(이미 보유) |
+| 본인 보유(히든 포함) | 포함 | 200 | 조건 `PUBLIC`일 때만 | 전체. 장착하면 효과도 선택할 수 있다(6.3절) | 409(이미 보유) |
 | 타인이 보유한 카드, 존재 `HIDDEN` | — | 404 | 없음 | 배지·테마 모두 기본값(D-V41-36) | 404 |
 | 본인, 회수됨 | 포함(`회수됨` 표시) | 200 | 조건 `PUBLIC`일 때만 | 효과 `PUBLIC`일 때만(제안) | 7.3절 |
 | 타인이 장착한 칭호, 존재 `HIDDEN` | — | 404 | 없음 | 칭호와 글자 스타일 모두 숨김(D-V41-56) | 404 |
@@ -350,19 +358,50 @@ D-V41-59에 따른다. 회수는 배지·칭호 지급에만 적용하며 XP·�
 | --- | --- | --- |
 | `GET /api/v1/badges`, `/titles` | **있음.** 조건이 `status = 'ACTIVE'`뿐이다(`JdbcBadgeCatalog.kt:20-24`, `JdbcTitleCatalog.kt:20-24`). 정의에 공개 여부가 없어 히든 배지도 활성화하면 비로그인에게 보인다 | 존재 공개 조건 추가 |
 | 목록 커서 | **있음(칭호).** `titleId`가 정의에 있기만 하면 INACTIVE여도 커서로 인정한다(`JdbcTitleCatalog.kt:28`). 없는 ID는 400이므로 응답 차이로 존재를 확인할 수 있다 | 커서의 존재 여부를 검사하지 않고 형식만 검사한 뒤 그 값 이후를 조회한다 |
-| `GET /api/v1/challenges`, `/challenges/{id}` | **있음.** 비로그인 API가 `rewards[].badgeId`를 그대로 반환한다(`ChallengeHttp.kt` `challengeJson`, `Security.kt:81-82`). 히든 배지의 존재는 물론, **존재는 공개지만 조건이 비공개인 배지의 조건**까지 드러난다 | 존재가 `HIDDEN`이거나 조건이 `PRIVATE`이면 해당 보상을 응답에서 뺀다. 정책을 모르면 뺀다 |
+| `GET /api/v1/challenges`, `/challenges/{id}` | **있음.** 비로그인 API가 `rewards[].badgeId`를 그대로 반환한다(`ChallengeHttp.kt` `challengeJson`, `Security.kt:81-82`). 히든 배지의 존재는 물론, **존재는 공개지만 조건이 비공개인 배지의 조건**까지 드러난다 | 존재가 `HIDDEN`이거나 조건이 `PRIVATE`이면 해당 보상을 응답에서 뺀다. 정책을 모르거나 사본의 유효 시간이 지났으면 뺀다(8.4절) |
 | 챌린지 완료 배지 지급 | **있음.** 지급의 공개 여부를 항상 `PUBLIC`으로 저장한다(`GrantBadge.kt:61`). 히든 배지를 챌린지로 얻으면 타인 카드에 보인다 | 정의의 `existenceDisclosure`를 복사한다 |
-| 타인 카드의 칭호 | **있음.** 칭호에는 공개 여부가 없고 장착 칭호를 항상 반환한다(`ProfileEquipment.kt:81-83`은 배지만 거른다) | 칭호도 정의의 공개 여부로 거른다 |
+| 타인 카드의 칭호 | **있음.** 칭호에는 공개 여부가 없고 장착 칭호를 항상 반환한다(`ProfileEquipment.kt:81-83`은 배지만 거른다) | 칭호도 정의의 공개 여부로 거른다. 배지도 지급 당시 값뿐 아니라 정의의 현재 값으로 거른다(8.1절 4번, 8.4절) |
 | 타인 카드의 슬롯 번호 | 1슬롯은 안전. 다중 슬롯에서는 빠진 번호로 숨긴 배지를 추측할 수 있다 | 타인 응답에서는 보이는 배지만 순서대로 다시 번호를 매기고 슬롯 수를 빼거나 보이는 개수로 맞춘다 |
 | 상세 404 | 구현 없음 | 조회 조건에 공개 여부를 넣어 "없음"과 같은 코드 경로를 쓴다 |
 | 컬렉션 집계 | 구현 없음. `badgeCount`는 본인 응답에만 있다 | 8.2절의 총개수 규칙 |
 | 검색 | 수집품 검색 없음. content 검색 대상도 아님 | 추가할 때 reward의 같은 조건을 재사용한다. 검색어 자동완성도 같다 |
 | 목표 등록 | 구현 없음 | 존재 검사를 가장 먼저 한다. 히든은 409가 아니라 404 |
-| 장착 API | 안전. 미보유와 없는 ID가 같은 409 | 효과 설정 오류도 같은 규칙 |
+| 장착 API | 안전. 미보유와 없는 ID가 같은 409 | 효과 설정도 소유 검사를 먼저 해 같은 409를 쓴다. 본인이 보유한 히든 자산은 허용한다(6.3절) |
 | 미리보기 | 구현 없음 | 별도 저장 없이 상세 응답의 공개 효과로 클라이언트가 그린다. 비공개 효과는 응답에 없다. 여러 ID를 한 번에 조회할 때 볼 수 없는 ID는 이유 없이 뺀다 |
 | 알림 | 안전. 수신자가 획득한 본인이고 `badgeId`만 담는다 | 타인 대상 피드·공유를 만들 때는 공개 여부를 다시 확인한다 |
 | Kafka·DLT·로그 | 내부 전용. 히든 ID는 포함될 수 있다 | 이름과 조건은 싣지 않는다. 외부 연동, AI 컨텍스트, 통계로 내보내지 않는다 |
-| 캐시 | 프로필 응답은 `no-store` | 컬렉션은 열람자별 응답이므로 `private, no-store`. 공개 목록을 캐시하면 공개 범위 변경 때 무효화한다 |
+| 캐시 | 프로필 응답은 `no-store` | 컬렉션은 열람자별 응답이므로 `private, no-store`. 공개 목록을 캐시하면 공개 범위 변경 때 무효화한다. user와 challenge의 응답을 캐시하면 사본의 남은 유효 시간을 넘기지 않는다 |
+
+### 8.4 공개 제한 전환과 사본 검증
+
+user와 challenge는 reward의 공개 범위를 사본으로 가진다. `PUBLIC` → `HIDDEN`·`PRIVATE` 전환이나 비활성화 이벤트가 늦거나 사라져도 이전 `PUBLIC` 값을 계속 쓰지 않도록, **공개는 최근에 확인한 동안만 허용**한다. 아래 시간은 설계 제안값이며 설정으로 관리한다.
+
+**사본 검증**
+
+1. 소비자는 20초마다 reward의 비로그인 공개 목록(`GET /api/v1/badges`, `/titles`)을 끝까지 읽는다. 목록에는 `ACTIVE`이면서 존재가 `PUBLIC`인 수집품만 있다. 항목에는 조건과 효과의 공개 상태(`disclosure`)를 함께 담는다. reward는 이 요청에 캐시나 복제본이 아닌 원본 DB의 커밋된 값을 쓴다.
+2. 수집품마다 축별 확인 결과와 `verified_at`을 저장한다. `verified_at`은 해당 페이지를 **요청하기 직전**의 소비자 DB 시각이다. 저장된 값보다 이전에 시작한 확인 결과는 버린다.
+3. 어떤 축을 `PUBLIC`으로 취급하려면 **이벤트 사본과 확인 결과가 모두 `PUBLIC`이고, `verified_at`에서 60초가 지나지 않아야** 한다. 하나라도 아니면 그 축은 비공개다. 존재가 비공개이면 전체를 숨긴다. 응답을 만들 때마다 판단한다.
+4. `PUBLIC` 이벤트를 받은 것만으로는 확인된 것으로 보지 않는다. 늦게 도착한 옛 `PUBLIC` 이벤트가 있을 수 있다. 반대로 확인 결과가 `PUBLIC`이어도 사본이 제한 상태이면 공개하지 않는다.
+5. 끝까지 읽은 목록에 없는 수집품은 바로 숨긴다. 조회가 중간에 실패하면 확인하지 못한 항목의 `verified_at`을 갱신하지 않는다. 60초가 지나면 숨겨진다.
+
+본인 화면과 본인의 장착·효과 선택에는 이 유효 시간을 적용하지 않는다. reward 장애가 60초를 넘으면 타인 카드의 배지·칭호와 챌린지의 배지 보상 표시가 일시적으로 사라진다. 소유와 장착은 바뀌지 않으며, 확인이 다시 성공하면 자동으로 돌아온다.
+
+**공개 제한의 적용 순서**
+
+1. reward가 한 트랜잭션에서 정의를 제한 상태로 바꾸고, `version`을 올리고, 이벤트를 outbox에 기록한다. 커밋 직후부터 reward의 모든 응답에 적용한다.
+2. user와 challenge는 이벤트를 받으면 바로 숨긴다.
+3. 이벤트가 오지 않아도 다음 확인에서 숨긴다. 확인까지 실패하면 유효 시간이 끝날 때 숨긴다. 커밋 전에 시작한 확인만 `PUBLIC`을 받을 수 있으므로 **커밋 후 60초가 노출의 상한**이다.
+4. 관리자 화면에는 커밋부터 60초와 여유 시간이 지날 때까지 "전파 중"으로 표시하고, 그 뒤에 "적용 완료"로 바꾼다. 완료 전에는 모든 서비스에서 숨겨졌다고 안내하지 않는다.
+
+공개 범위를 넓힐 때는 이벤트와 확인이 모두 도착한 뒤에 보인다. 늦어도 숨겨질 뿐이므로 별도 대기 절차는 두지 않는다.
+
+**유실 복구**
+
+- 사본과 확인 결과가 60초 넘게 다르거나 확인이 계속 실패하면 경보를 낸다. 사본이 없는 공개 수집품도 포함한다.
+- 이벤트가 DLT에 있으면 재처리한다. 없으면 reward가 **현재 정의를 현재 `version` 그대로, 새 이벤트 ID로** 다시 발행한다. 유실한 소비자의 `version`은 더 낮으므로 적용되고, 정상 소비자는 무시한다.
+- 경보가 없어도 하루에 한 번 전체 정의를 다시 발행한다. 목록 확인만으로는 공개 사본을 새로 만들거나 공개로 바꾸지 않는다.
+
+확인에 쓰는 API는 비로그인 공개 API이므로 새 scope가 필요 없다. 전용 내부 API로 바꾸려면 새 scope 승인을 따로 받는다. D-V41-63의 `reward.award.internal:read`는 이 용도로 쓰지 않는다.
 
 ## 9. 획득 조건과 목표
 
@@ -390,7 +429,8 @@ reward의 `acquisition_rule`은 지급을 실행하지 않는다. 화면 설명�
 
 복구 때문에 5개를 넘으면 기존 목표는 모두 유지하고 새 등록만 막는다(제안). 전환을 알리는 알림은 보내지 않는다.
 
-- **등록 트랜잭션:** 지급과 같은 사용자·수집품 advisory lock을 잡는다. 존재 공개 → 미보유 → 조건 공개 → 개수 제한(5개, 설정값, D-V41-58) 순서로 검사한다. 히든으로 바뀌어 보이지 않는 목표는 개수에 넣지 않는다. 칭호 지급에는 이 잠금이 없으므로(`JdbcTitleAwardStore.kt:17-35`) 추가한다.
+- **등록 잠금:** 먼저 **사용자 단위** advisory lock(`collection-goal:{userId}`)을 잡고, 이어서 지급과 같은 사용자·수집품 lock을 잡는다. 앞의 것은 서로 다른 수집품을 동시에 등록할 때 5개 상한을 지키고, 뒤의 것은 등록과 지급을 직렬화한다. 개수는 잠금을 얻은 뒤 별도 쿼리로 세고, 잠금은 커밋까지 유지한다. 지급 트랜잭션은 `ACTIVE` 목표를 늘리지 않으므로 사용자 단위 lock을 잡지 않는다. 등록이 이 순서를 지키면 지급과 교착하지 않는다.
+- **등록 검사:** 존재 공개 → 미보유 → 조건 공개 → 개수 제한(5개, 설정값, D-V41-58) 순서로 검사한다. 히든으로 바뀌어 보이지 않는 목표는 개수에 넣지 않는다. 칭호 지급에는 사용자·수집품 lock이 없으므로(`JdbcTitleAwardStore.kt:17-35`) 추가한다.
 - **완료:** `GrantBadge`와 `GrantTitle`의 지급 트랜잭션에서 해당 목표를 `COMPLETED`로 바꾼다. 나중에 회수되어도 되돌리지 않는다(D-V41-59).
 - **챌린지 참여:** 목표 등록은 challenge를 호출하지 않는다. 자동 참여가 일어나지 않는다.
 - **공개 범위:** 본인만 본다. V4.1 §5에서 퀘스트와 보유 칭호의 기본값이 `SELF`인 것과 같다.
@@ -434,18 +474,18 @@ D-V41-38의 Home "목표 달성률"은 챌린지 통계다. 수집 목표와 분
 | 순서 | 내용 |
 | --- | --- |
 | V11 | `profile_award_tombstone(award_kind, award_id, status, event_version, occurred_at, PK(award_kind, award_id))` |
-| V12 | `collectible_reference(kind, collectible_id, version, status, 공개 범위 3종, effects JSONB, updated_at)` |
+| V12 | `collectible_reference(kind, collectible_id, version, status, 공개 범위 3종, effects JSONB, 축별 확인 결과, verified_at, updated_at)`. 확인 전에는 `verified_at`이 비어 있고 타인에게 숨긴다(8.4절) |
 | V13 | `profile_appearance_setting(equipment_id, effect_type, target_type, mode, source_kind, source_award_id, updated_at, PK(equipment_id, effect_type, target_type))`. `SOURCE`일 때만 제공자 필수 |
 | V14 (A6) | 타인에 대한 컬렉션 공개 설정. 기본 `PRIVATE` |
 | 슬롯 정책 확정 뒤 | 슬롯 CHECK 제약 완화 |
 
-**challenge-service** (현재 V1, 다음 번호 V2): `collectible_disclosure(kind, collectible_id, version, existence, acquisition)` 조회 모델과 이벤트 inbox. P2-02도 같은 저장소의 다음 번호를 쓰려 하므로 순서를 맞춘다.
+**challenge-service** (현재 V1, 다음 번호 V2): `collectible_disclosure(kind, collectible_id, version, status, existence, acquisition, 축별 확인 결과, verified_at)` 조회 모델(8.4절)과 이벤트 inbox. P2-02도 같은 저장소의 다음 번호를 쓰려 하므로 순서를 맞춘다.
 
 ### 10.2 API 초안
 
 | 서비스 | API | 인증 | 비고 |
 | --- | --- | --- | --- |
-| reward | `GET /api/v1/badges`, `/titles` | 비로그인 | 기존. 공개 수집품만 반환, `descriptions` 추가 |
+| reward | `GET /api/v1/badges`, `/titles` | 비로그인 | 기존. 공개 수집품만 반환, `descriptions`와 조건·효과의 공개 상태 추가. user와 challenge의 사본 검증에도 쓴다(8.4절) |
 | reward | `GET /api/v1/badges/{id}`, `/titles/{id}` | 비로그인·사용자 | 배지는 계약에 있고 구현이 없다. 공개된 조건과 효과 포함 |
 | reward | `GET /api/v1/collection/me?kind=&owned=&cursor=` | `reward:read` | 보유 + 공개 미보유 |
 | reward | `GET /api/v1/collectible-appearances?ids=` | 사용자 | 카드 렌더링용. 최대 50개, 볼 수 없는 ID는 제외 |
@@ -475,12 +515,22 @@ D-V41-38의 Home "목표 달성률"은 챌린지 통계다. 수집 목표와 분
 
 새 오류 코드 제안: `USER_APPEARANCE_SOURCE_NOT_ELIGIBLE`(409), `USER_APPEARANCE_EFFECT_UNSUPPORTED`(409), `TITLE_NOT_FOUND`(404), `COLLECTION_GOAL_NOT_ALLOWED`(409), `COLLECTION_GOAL_ALREADY_OWNED`(409), `COLLECTION_GOAL_LIMIT_EXCEEDED`(409), `COLLECTION_GOAL_NOT_FOUND`(404).
 
+등록한 목표의 공개 범위가 바뀐 뒤 기존 `goalId`의 응답(제안):
+
+| 상태 | `GET /collection-goals/{goalId}` | `DELETE /collection-goals/{goalId}` |
+| --- | --- | --- |
+| 존재 `HIDDEN`, 본인 미보유 | 404 `COLLECTION_GOAL_NOT_FOUND` | 같은 404. 목표는 바꾸지 않고 `ACTIVE`로 유지한다 |
+| 조건 `PRIVATE`, 존재 `PUBLIC` | 200. 조건과 진행률은 숨긴다 | 정상 해제 |
+| 다시 공개됨 | 200으로 복구 | 정상 해제 |
+
+히든일 때의 404는 없는 `goalId`, 남의 `goalId`와 상태 코드, `code`, 본문이 같다. 목표가 남아 있다는 사실도 알리지 않는다. 다시 공개되면 목록에 복구되므로(D-V41-57) 그때 해제할 수 있다. 히든 수집품을 획득해 완료된 목표는 본인 보유에 해당하므로 계속 조회할 수 있다.
+
 ### 10.3 하위 호환성
 
 - 기존 응답 필드(`themeKey`, `glowStyleKey`, `representativeBadgeId`, `appearance.themeSource` 등)는 유지하고 새 구조에서 값을 만든다.
 - `badge.award.granted.v1`과 `title.award.granted.v1`은 `additionalProperties: false`이므로 필드를 추가하지 않는다. 회수는 별도 이벤트로 낸다.
 - user-service의 장착 `PATCH`는 모르는 필드를 400으로 거부한다(`ProfileEquipment.kt:139-140`). 서버를 먼저 배포하고 클라이언트를 바꾼다.
-- 챌린지 응답에서 배지 보상이 빠질 수 있다. 정책 사본을 채우기 전에 필터를 켜면 공개 배지도 사라지므로 **이벤트 초기 발행 → 사본 확인 → flag ON** 순서로 배포한다.
+- 챌린지 응답에서 배지 보상이 빠질 수 있다. 정책 사본을 채우기 전에 필터를 켜면 공개 배지도 사라지므로 **이벤트 초기 발행 → 사본 검증(8.4절) → flag ON** 순서로 배포한다. user의 타인 카드 필터(A3)도 같은 순서를 따른다.
 - reward가 `badges/me`에 요구하는 scope는 `reward:read`(`RewardSecurity.kt:74-81`)인데 계약에는 `badge.award:read`도 등록돼 있다(D-V41-44). 이 설계에서는 바꾸지 않으며 컬렉션 API 계약 PR에서 하나로 맞춘다.
 
 ### 10.4 AI 연동 준비
@@ -496,11 +546,12 @@ AI가 만든 초안도 사람이 만든 정의와 같은 검증기(5.4절 2·3�
 | 영역 | 필수 시나리오 |
 | --- | --- |
 | 장착 | 소유·미소유·회수 지급 장착, 같은 배지 중복, 슬롯 초과, `If-Match` 불일치, 동시 저장, 칭호와 배지를 함께 저장할 때 원자성, 실제 Kafka로 받은 칭호 장착 |
-| 효과 설정 | 설정이 없을 때 현행 화면과 같은 결과, 모든 효과 OFF에서 배지 전시 유지, 칭호 이름 유지 + 효과 OFF, 전시하지 않은 배지 선택 거부, 미지원 효과 거부, 배지와 칭호가 같은 효과를 지원할 때 하나만 적용, 빈 효과를 다른 자산으로 채우지 않음, 색상·테마 직접 지정 거부, 같은 요청에서 장착 후 선택, 교체·해제 뒤 기본값, 기본값 복원, 채널 카드 상속 |
+| 효과 설정 | 설정이 없을 때 현행 화면과 같은 결과, 모든 효과 OFF에서 배지 전시 유지, 칭호 이름 유지 + 효과 OFF, 전시하지 않은 배지 선택 거부, 미지원 효과 거부, 본인이 보유한 히든 배지·칭호의 효과 선택 성공, 남의 히든 지급과 없는 지급의 409 응답 전체 비교, 배지와 칭호가 같은 효과를 지원할 때 하나만 적용, 빈 효과를 다른 자산으로 채우지 않음, 색상·테마 직접 지정 거부, 같은 요청에서 장착 후 선택, 배지와 칭호 각각의 교체·해제 뒤 `SOURCE` 정리와 기본값, 기본값 복원, 채널 카드 상속 |
 | 자격 상실 | 회수 → 지급 순서, 중복 회수, 종료 뒤 지급 재수신, DLT 재처리, 저장과 회수 동시 실행, 대조 API 장애 때 상태 유지, 근거 ID 없는 회수 거부, 회수 뒤 이력과 "회수됨" 표시, 완료된 목표 유지 |
 | 스키마 | 효과별 정상·경계·추가 필드 예제, HEX·URL·`url(`·HTML·스크립트 문자열 거부, 폐기 키 기본값, 모르는 `schemaVersion` 무시, 24개 계열 × Light·Dark 대비 |
 | 공개 범위 | 세 축 8개 조합 × 열람자(비로그인, 미보유, 보유, 타인 카드, 관리자). 히든 404와 없는 ID 404의 **응답 전체 비교**, 총개수·페이지 경계·커서 비교, 챌린지 응답, 묶음 조회, 정책이 없을 때 숨김, 비공개 효과·히든 칭호의 타인 카드, 타인 컬렉션 기본 비공개와 히든 제외 |
-| 획득 목표 | 원문 §8의 4가지 등록 규칙, 등록과 지급 동시 실행, 지급 시 완료, 중복 등록, 챌린지 참여가 생기지 않음, 6번째 등록 거부와 설정값 변경, 조건 비공개·히든 전환과 재공개 뒤 조회, 하위 서비스 장애 때 `UNAVAILABLE` |
+| 공개 제한 전파 | 제한 이벤트 지연·유실·DLT 이동 때 60초 안에 타인 카드와 챌린지 응답에서 숨김, 유실 뒤 늦게 온 옛 `PUBLIC` 이벤트 무시, 커밋 전에 시작한 확인이 늦게 끝나는 경우, 목록 일부 페이지 실패, reward 장애 때 숨김과 복구, 본인 화면 유지, 같은 `version` 재발행으로 복구, 처음 도착한 사본은 확인 전까지 숨김 |
+| 획득 목표 | 원문 §8의 4가지 등록 규칙, 등록과 지급 동시 실행, **목표가 4개일 때 서로 다른 수집품 2개(배지 2개, 배지와 칭호)를 동시에 등록하면 하나만 성공하고 나머지는 409 `COLLECTION_GOAL_LIMIT_EXCEEDED`**, 히든 전환 뒤 기존 `goalId`의 조회·삭제 404와 재공개 뒤 복구, 지급 시 완료, 중복 등록, 챌린지 참여가 생기지 않음, 6번째 등록 거부와 설정값 변경, 조건 비공개·히든 전환과 재공개 뒤 조회, 하위 서비스 장애 때 `UNAVAILABLE` |
 | 마이그레이션 | 데이터가 있는 현재 버전에서 업그레이드, 초깃값 규칙, 이관 전후 기존 API 응답 비교 |
 | 계약 | OpenAPI와 이벤트 스키마 예제, 봉투 1.5.0, 이전 소비자가 새 타입을 무시하는지 |
 | E2E(MN56) | 챌린지 완료 → 지급 → 목표 완료 → 장착 → 효과 OFF → 타인 카드 조회 |
@@ -515,21 +566,24 @@ AI가 만든 초안도 사람이 만든 정의와 같은 검증기(5.4절 2·3�
 | --- | --- | --- | --- | --- | --- | --- |
 | **A1** ★ | 칭호 이벤트 소비자와 DLT, 지급 tombstone(V11) | user | 병합은 바로 가능. 실제 수신은 reward #10 | B1, C1 | `TitleOwnership.kt`, `BadgeOwnership.kt`, `ProfileKafka.kt`. 열린 PR 없음 | Claude / Codex |
 | **A2** ★ | `title.award.events`의 user 소비자 그룹과 DLT 등록 | infrastructure | 없음. A1과 이름을 맞춘다 | 전부 | `topic-contracts.json`. **infrastructure #22도 이 파일을 수정한다.** 먼저 병합된 쪽에 맞춰 나머지를 갱신한다 | Codex / Claude |
-| **B1** ★ | 배지 존재 공개 정책(V9), 공개 목록 필터, 배지 상세 404, 챌린지 지급의 공개 여부 복사 | reward | 없음 | A1, C1 | 배지 파일과 `reward-service.openapi.yaml`. #10과 겹치지 않는다 | Codex / Claude |
+| **B1** ★ | 배지 공개 정책(V9), 공개 목록 필터와 조건·효과 공개 상태, 배지 상세 404, 챌린지 지급의 공개 여부 복사 | reward | 없음 | A1, C1 | 배지 파일과 `reward-service.openapi.yaml`. #10과 겹치지 않는다 | Codex / Claude |
 | **C1** ★ | `GET /participations?challengeId=` 필터 | challenge | 없음 | A1, B1 | P2-02와 같은 파일(`ChallengeHttp.kt`). 작은 PR로 먼저 처리 | Codex / Claude |
 | **D1** ★ | 공개 범위·정의 변경 이벤트·컬렉션·효과 스키마 v1 계약 초안, scope 2개 등록 | ai-team | 없음. 승인된 scope 2개(D-V41-63)의 등록을 포함한다. 남은 미결 값만 `x-pending-decision` | 전부 | `contracts/common-platform/`의 새 디렉터리와 auth 계약(`scopes.yaml`, `AUTH_INTERFACE.md`) | Claude / Codex |
-| B2 | 칭호 공개 정책, 칭호 상세, 칭호 커서 수정 | reward | B1, reward #10 | C2 | `JdbcTitleCatalog.kt`, `GrantTitle.kt` | Codex / Claude |
-| B3 | `reward.collectible.events` 발행과 초기 발행 | reward | B1, B2, D1, 토픽 등록 | C2 | `RewardOutboxRelay.kt` | Codex / Claude |
-| C2 | 챌린지 보상 노출 필터(flag OFF로 배포) | challenge | B3 | A3 | P2-02와 Flyway 번호 조정 | Claude / Codex |
-| A3 | 수집품 조회 모델, 타인 카드의 히든 칭호 숨김 | user | B3 | C2 | `ProfileEquipment.kt`, `ChannelProfileModels.kt` | Claude / Codex |
+| B2 | 칭호 공개 정책과 목록의 공개 상태, 칭호 상세, 칭호 커서 수정 | reward | B1, reward #10 | C2 | `JdbcTitleCatalog.kt`, `GrantTitle.kt` | Codex / Claude |
+| K1 | 신규 토픽 `reward.collectible.events` 등록. user·challenge 소비자 그룹과 DLT 포함, 배포 환경에 토픽 생성 | infrastructure | D1, A2 | B2 | `topic-contracts.json`. A2, infrastructure #22와 순서대로 병합 | Codex / Claude |
+| H1 | 사용자 scope `reward.collection-goal:write`의 audience 등록과 발급, `reward.award.internal:read`와 user-service 전용 클라이언트 반영 | auth | D1 | B6 | `OAuthConfiguration.kt`의 `userAudiences`, `serviceScopes`. 클라이언트별 허용 scope 설정 포함 | Claude / Codex |
+| B3 | `reward.collectible.events` 발행, 초기 발행, 재발행(8.4절) | reward | B1, B2, D1, **K1** | — | `RewardOutboxRelay.kt` | Codex / Claude |
+| C2 | 공개 범위 사본과 검증(8.4절), 챌린지 보상 노출 필터. flag OFF로 배포하고 G1에서 켠다 | challenge | B3 | A3 | P2-02와 Flyway 번호 조정 | Claude / Codex |
+| A3 | 수집품 조회 모델과 검증(8.4절), 타인 카드·채널 카드의 히든 배지·칭호 숨김. flag OFF로 배포하고 G1에서 켠다 | user | B3 | C2 | `ProfileEquipment.kt`, `ChannelProfileModels.kt` | Claude / Codex |
+| **G1** | A3·C2 필터 활성화와 검증. 아래 히든 활성화 조건을 확인한다 | user, challenge, infrastructure(설정) | A3, C2 | P1, B4 | 운영 배포는 별도 사용자 승인 | Claude / Codex |
 | P1 | 효과 스키마와 GDS 매니페스트(24개 계열부터) | platform-common | D1 | B4 이전 | 열린 PR 없음 | Claude / Codex |
 | B4 | Appearance Definition(V10), 기존 컬럼 이관, 검증기 | reward | P1, B2 | A3 | 배지·칭호 카탈로그 | Codex / Claude |
 | B5 | 관리자 정의·디자인·조건 API와 감사 | reward | B4, B6 일부 | — | `RewardSecurity.kt` | Codex / Claude |
 | A4 | 효과 설정 저장·해석·복구(V13) | user | A3, B4 | B6 | `ProfileEquipment.kt` | Claude / Codex |
 | B6 | 획득 조건(V11), 컬렉션 조회 | reward | B2, D1 | A4 | `reward-service.openapi.yaml` | Codex / Claude |
-| B7 | 획득 목표(V12), 지급 시 완료 | reward | B6, D1(scope) | A4 | `GrantBadge.kt`, `GrantTitle.kt` | Codex / Claude |
-| A5 | 장착 지급 대조 작업 | user + reward | A1, D1(scope), auth-service의 scope·클라이언트 반영 | — | 서비스 토큰 설정 | Claude / Codex |
-| W1 | BFF 장착·컬렉션·목표 중계와 Home 조합 | web-bff | A4, B6, B7, C1 | — | P2-08과 같은 파일(`RelayRoutes.kt`) | Claude / Codex |
+| B7 | 획득 목표(V12), 사용자 단위 등록 잠금, 지급 시 완료 | reward | B6, D1(scope 계약), **H1(사용자 scope 발급)** | A4 | `GrantBadge.kt`, `GrantTitle.kt` | Codex / Claude |
+| A5 | 장착 지급 대조 작업 | user + reward | A1, D1(scope 계약), H1 | — | 서비스 토큰 설정 | Claude / Codex |
+| W1 | BFF 장착·컬렉션·목표 중계와 Home 조합 | web-bff | A4, B6, B7, C1 | — | P2-08과 같은 파일(`RelayRoutes.kt`). 세션 scope(`BFF_SCOPES`)에 `reward.collection-goal:write` 추가 | Claude / Codex |
 | E1 | 통합 E2E | infrastructure | W1 | — | MN56 가드 준수 | Codex / Claude |
 | R1 | 배지·칭호 회수: 이벤트 계약, 관리자 API, 자동 해제, "회수됨" 표시 | ai-team + reward + user (저장소별 PR) | A1, B5, B6, A4, 7.3절의 재획득 규칙 확인 | A6 | 지급 저장소, `BadgeOwnership.kt`, `TitleOwnership.kt` | Claude / Codex |
 | A6 | 타인 컬렉션 공개 설정(기본 본인만) | user | A3, 별도 계약 | R1 | `ProfileFieldVisibility` | Claude / Codex |
@@ -541,7 +595,17 @@ AI가 만든 초안도 사람이 만든 정의와 같은 검증기(5.4절 2·3�
 
 - **같은 저장소의 작업은 순서대로 병합한다.** Flyway 번호 충돌을 막기 위해서다. 번호는 병합 직전에 다시 확인한다.
 - reward #10은 배포 순서를 지켜야 한다. 릴레이는 가장 오래된 미발행 행 하나를 먼저 보낸다(`RewardOutboxRelay.kt` `publish`). `title.award.events` 토픽이 없는 환경에 배포하면 칭호 행에서 실패를 반복해 뒤따르는 배지·경험치 이벤트도 막힌다.
-- 관리자 API(B5)가 없으므로 현재는 DB로만 정의를 넣을 수 있다. **B1·B2·C2를 적용하기 전에는 히든 수집품을 `ACTIVE`로 등록하거나 챌린지 보상에 연결하지 않는다.**
+- 관리자 API(B5)가 없으므로 현재는 DB로만 정의를 넣을 수 있다. 아래 조건을 모두 마치기 전에는 DB로도 넣지 않는다.
+
+**히든 활성화 조건(G1).** 아래를 순서대로 모두 마치기 전에는 히든 수집품을 `ACTIVE`로 등록하거나, 챌린지 보상에 연결하거나, 공개 수집품을 히든으로 바꾸지 않는다. C2를 flag OFF로 배포한 것만으로는 충족하지 않는다.
+
+1. reward에 B1·B2를 적용한다.
+2. K1 뒤에 B3의 초기 발행을 마치고, user와 challenge의 사본이 reward 목록과 일치하는지 확인한다. 지급 때 자동으로 만들어진 정의는 기본값이 `INACTIVE`(reward `V7`)라 공개 목록에 없고 타인 카드에서도 숨겨진다. 장착 중인 배지에 이런 정의가 있는지 미리 확인한다.
+3. user의 A3 필터를 켠다. 타인 카드와 채널 카드에서 히든 배지·칭호가 숨겨지고 공개 자산은 그대로 보이는지 검증한다.
+4. challenge의 C2 필터를 켠다. 목록과 상세에서 히든이거나 조건이 비공개인 보상이 빠지고 공개 보상은 그대로 보이는지 검증한다.
+5. 이벤트를 막은 상태에서도 60초 안에 숨겨지는지 검증한다(8.4절). 3~5번의 히든 예제는 격리된 테스트 환경에서만 쓴다.
+
+활성화 뒤에는 A3·C2 필터를 끄지 않는다. 끄는 순간 이미 장착된 히든 칭호나 연결된 보상이 드러날 수 있다. 문제가 생기면 숨기는 상태로 둔 채 고친다.
 
 ## 12. 정책 질문과 확정 결과
 
