@@ -1,4 +1,4 @@
-# Ggyaal Platform 디자인 개편 P0 갭 분석 (2026-12)
+# Common Platform 디자인 개편 P0 갭 분석 (2026-12)
 
 - **작성일:** 2026-12-14 (KST, 독립 리뷰 반영 갱신 · PR #66/#67 병합 후 후속 PR 상태 반영)
 - **기준 문서:** `Common_Platform_Design_Handoff.md` (2026-12-14) 및 사용자 디자인 개편 지침
