@@ -1,12 +1,12 @@
 # Project-B 로드맵
 
 - 상태: 초안(2026-12-08, 2026-12-09 사용자 결정 PB-D-01·02·07·08 반영). 단계와 순서는 제안이다. 구현 착수와 기술 스택 확정은 사용자와 협의한 뒤에 한다(사용자 지시 4.7).
-- Ggyaal Platform 로드맵(E0~E9, `docs/common-platfom/ROADMAP.md`)과 번호가 겹치지 않도록 Project-B 단계는 `B0`~`B8`로 적는다. Ggyaal Platform ROADMAP에는 행을 추가하지 않았다.
+- Common Platform 로드맵(E0~E9, `docs/common-platfom/ROADMAP.md`)과 번호가 겹치지 않도록 Project-B 단계는 `B0`~`B8`로 적는다. Common Platform ROADMAP에는 행을 추가하지 않았다.
 - 항목 번호: 요구사항은 [REQUIREMENTS](REQUIREMENTS.md)의 FR·NFR, 영향은 [ARCHITECTURE_IMPACT](ARCHITECTURE_IMPACT.md)의 A-1~A-8, 스택 결정은 PR #44 `TECH_STACK_COMPARISON.md`의 UD 번호다.
 
 ## 0. 프론트엔드 Figma 승인 게이트 (필수)
 
-Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승인 게이트**를 따른다([common-platfom/AGENTS](../common-platfom/AGENTS.md) "V4.1 FRONTEND START GATE", "프론트엔드 승인 상태").
+Project-B의 **제품 화면** 구현은 Common Platform과 **같은 Figma 승인 게이트**를 따른다([common-platfom/AGENTS](../common-platfom/AGENTS.md) "V4.1 FRONTEND START GATE", "프론트엔드 승인 상태").
 
 | 항목 | 현재 값 |
 |---|---|
@@ -18,7 +18,7 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 - 승인 전 금지: 사용자용 React UI 구현, 디자인 기반 코드 생성, 화면 구현 Task의 에이전트·워크플로 위임, Figma 편집.
 - 이 문서 작성, 기술 스택 결정, 백엔드 승인, Figma 링크 공유, 시간 경과는 프론트 구현 승인이 아니다.
 - 화면 구현을 시작할 때 Manager는 AGENTS §3.3의 질문을 그대로 하고, 사용자가 승인한 화면 범위와 Figma 프레임 `node-id` 링크만 해제한다.
-- **기술 PoC(B1)는 Figma 게이트에서 제외한다(PB-D-07, 2026-12-09 사용자 결정).** PoC는 기술 동작(트레이, 백그라운드, 알림 팝업 창, SSE, 로그인, 업데이트 등)을 검증하는 시제품이다. PoC 코드와 화면을 제품 화면으로 옮겨 쓰지 않고, 제품 화면은 기존 게이트를 그대로 유지한다. 이 제외는 Project-B PoC에만 적용되며 Ggyaal Platform AGENTS의 게이트 상태 값은 바꾸지 않는다.
+- **기술 PoC(B1)는 Figma 게이트에서 제외한다(PB-D-07, 2026-12-09 사용자 결정).** PoC는 기술 동작(트레이, 백그라운드, 알림 팝업 창, SSE, 로그인, 업데이트 등)을 검증하는 시제품이다. PoC 코드와 화면을 제품 화면으로 옮겨 쓰지 않고, 제품 화면은 기존 게이트를 그대로 유지한다. 이 제외는 Project-B PoC에만 적용되며 Common Platform AGENTS의 게이트 상태 값은 바꾸지 않는다.
 
 ## 1. 단계별 로드맵
 
@@ -26,12 +26,12 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 |---|---|---|---|---|
 | **B0 기획** (진행 중) | 요구사항·영향 검토·로드맵, 스택 비교 | 이 문서 묶음, PR #44 | — | — |
 | **B1 기술 PoC** | Tauri·Electron 병행 실측 비교(UD-1) | PoC 결과 보고서(메모리·CPU, 트레이, 백그라운드, 알림 팝업 창, 다중 창, SSE 상시 연결, 시스템 브라우저 + PKCE 로그인, 토큰 OS 저장소 보관, 자동 업데이트, Linux X11·Wayland) | B0 리뷰 (PB-D-07로 게이트 제외 확정) | 사용자: 스택 확정(UD-2·UD-4·UD-7 포함) |
-| **B2 플랫폼 연동 설계** | Ggyaal Platform 쪽 변경안을 계약 수준으로 확정 | 데스크톱 공개 클라이언트 설계(A-1), web-bff Bearer 경로 계약(쿠키·CSRF 경로와 분리, A-2), SSE 상한과 Bearer 경로 SSE 중계(A-3), 알림 `target`(A-4), 세션 메타데이터(A-6), SECURITY 갱신, ARCHITECTURE·SERVICE_OWNERSHIP의 web-bff 책임 문구 갱신 PR | PB-D-01(ADR 049)·02 확정, PB-D-04, B1의 SAS 확인 결과 | 사용자: 인증/보안·서비스 책임 변경 승인 |
+| **B2 플랫폼 연동 설계** | Common Platform 쪽 변경안을 계약 수준으로 확정 | 데스크톱 공개 클라이언트 설계(A-1), web-bff Bearer 경로 계약(쿠키·CSRF 경로와 분리, A-2), SSE 상한과 Bearer 경로 SSE 중계(A-3), 알림 `target`(A-4), 세션 메타데이터(A-6), SECURITY 갱신, ARCHITECTURE·SERVICE_OWNERSHIP의 web-bff 책임 문구 갱신 PR | PB-D-01(ADR 049)·02 확정, PB-D-04, B1의 SAS 확인 결과 | 사용자: 인증/보안·서비스 책임 변경 승인 |
 | **B3 플랫폼 연동 구현(백엔드)** | 데스크톱이 실제로 붙을 수 있게 백엔드 변경 | auth-service 공개 클라이언트, web-bff Bearer 경로·SSE 중계(PB-D-02), notification 상한·계약 확장. 각 TDD·독립 리뷰·PR | B2 승인 | 백엔드라 Figma 게이트와 무관. 저장소별 병합 규칙 적용 |
 | **B4 앱 골격** | 데스크톱 앱 저장소와 기반 구조 | 저장소 생성, 공유 패키지 구조(A-8), 로그인·토큰 보관·세션, 단일 SSE 연결과 창 간 IPC, 트레이, 백그라운드, 자동 업데이트 파이프라인(GitHub Releases) | 스택 확정, PB-D-03, B3의 인증 부분 | **Figma 게이트**(화면 부분). 디자인 무관 계층만 먼저 할지 사용자 확인 |
 | **B5 알림** | 별도 알림 팝업 창, 소리, 클릭 이동, 창이 닫혀도 수신(트레이 상주까지, PB-D-08) | FR-NOTI-01·03·04·05·07 | B4, 알림 팝업 디자인 승인 | **Figma 게이트** |
 | **B6 데스크톱 고유 기능 확장** | 동의 기반 활동 감지, 위젯, 접속 상태 | FR-DESK-04~06. 서버 저장이 필요하면 소유 서비스 결정 후 | PB-D-05·06 | Figma 게이트, 개인정보 정책 결정 |
-| **B7 게임 연동** | 게임 실행·상태 감지·계정 연동·업적 연동 | FR-GAME-01~07. 구현 방식은 이 단계 기획에서 정한다 | Ggyaal Platform E9-03(Project-C 연동 계약), UD-5 | 추후 기획 |
+| **B7 게임 연동** | 게임 실행·상태 감지·계정 연동·업적 연동 | FR-GAME-01~07. 구현 방식은 이 단계 기획에서 정한다 | Common Platform E9-03(Project-C 연동 계약), UD-5 | 추후 기획 |
 | **B8 외부 배포** | 서명·공증된 공개 배포 | 코드 서명, 배포 저장소 공개 여부 결정, 릴리스 절차 | UD-3(비용), UD-6 잔여, 운영 승인 | 사용자: 비용·배포 승인 |
 
 추후 기획 항목(알림 종류별 설정, 방해 금지 모드, 앱 완전 종료 상태의 알림 수신 — PB-D-08)은 B5 이후 별도 기획으로 다룬다. 단계 번호를 미리 두지 않는다.
@@ -41,11 +41,11 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 - B0 리뷰 동안: PR #44 리뷰, 남은 PB-D 결정 요청은 동시에 진행할 수 있다.
 - B1 동안: B2의 문서 설계(계약 초안 작성)는 PoC 결과 없이도 시작할 수 있다. 단, SAS 동작 확인(A-1의 미확인 3건)이 필요한 부분은 PoC 결과를 기다린다.
 - B3의 auth-service·notification-service 작업은 서로 독립이라 병렬로 할 수 있다. web-bff Bearer 경로 작업(PB-D-02)도 auth의 공개 클라이언트 토큰 형식(`client_id`·`aud`)이 정해지면 병렬로 할 수 있다.
-- Ggyaal Platform의 기존 E1~E9 작업을 Project-B 때문에 멈추지 않는다. Project-B 변경은 기존 작업과 같은 저장소를 건드릴 때만 순서를 조정한다.
+- Common Platform의 기존 E1~E9 작업을 Project-B 때문에 멈추지 않는다. Project-B 변경은 기존 작업과 같은 저장소를 건드릴 때만 순서를 조정한다.
 
 ## 2. 기존 프로젝트와의 의존성
 
-### 2.1 Ggyaal Platform
+### 2.1 Common Platform
 
 | 대상 | Project-B가 필요로 하는 것 | 현재 상태 | 관련 |
 |---|---|---|---|
@@ -58,12 +58,12 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 | Ggyaal Design System(Figma) | 데스크톱 전용 요소(알림 팝업, 트레이, 위젯) 포함 여부 | 작업 중(`IN_PROGRESS`), 미확인 | A-8 |
 | platform-common·contracts | OpenAPI·JSON Schema 산출물로 TypeScript 클라이언트 생성 | 공통 계약 산출물 존재. TS 생성은 아직 없음 | A-8 |
 | infrastructure | 데스크톱이 쓰는 web-bff Bearer 경로 노출 | 라우팅 설정 미확인 | A-2 |
-| Ggyaal Platform 결정 대기 항목 | Q-11(정지 시 세션 폐기), Q-22(외부 메신저), Q-28(배포 자원), Q-34(Admin 앱), Q-36(보존기간 등) | 결정 대기 | A-3·A-4·A-5·A-6·A-7 |
+| Common Platform 결정 대기 항목 | Q-11(정지 시 세션 폐기), Q-22(외부 메신저), Q-28(배포 자원), Q-34(Admin 앱), Q-36(보존기간 등) | 결정 대기 | A-3·A-4·A-5·A-6·A-7 |
 
 ### 2.2 Project-C
 
 - Project-C(Creature World)는 독립 프로젝트로 유지한다. Project-B는 Project-C 코드를 포함하거나 구현하지 않는다.
-- 연동은 Ggyaal Platform의 API·이벤트 계약으로만 한다(PLATFORM_REQUIREMENTS.md:30-32). Ggyaal Platform 쪽 연동 계약은 E9-03(`ResourceRef.namespace = project-c`)이다.
+- 연동은 Common Platform의 API·이벤트 계약으로만 한다(PLATFORM_REQUIREMENTS.md:30-32). Common Platform 쪽 연동 계약은 E9-03(`ResourceRef.namespace = project-c`)이다.
 - 따라서 B7 게임 연동은 E9-03 이후다. Project-C가 Unity 기반인지, 배포 형태가 무엇인지는 이 문서에서 미확인이다.
 
 ### 2.3 AI Team 운영
@@ -90,7 +90,7 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 
 | ID | 결정 | 반영 |
 |---|---|---|
-| PB-D-01 | 웹·데스크톱 동등 원칙을 Ggyaal Platform DECISIONS에 **ADR 049**로 기록한다. 아키텍처 원칙 변경이므로 **수동 승인 대상**이다 | `docs/common-platfom/DECISIONS.md` "Project-B 결정", ARCHITECTURE_IMPACT 1장 |
+| PB-D-01 | 웹·데스크톱 동등 원칙을 Common Platform DECISIONS에 **ADR 049**로 기록한다. 아키텍처 원칙 변경이므로 **수동 승인 대상**이다 | `docs/common-platfom/DECISIONS.md` "Project-B 결정", ARCHITECTURE_IMPACT 1장 |
 | PB-D-02 | 데스크톱 API 진입은 **web-bff에 Bearer 경로를 추가**한다. 이 경로는 **쿠키·CSRF 경로와 분리**한다. desktop-bff는 만들지 않는다 | ARCHITECTURE_IMPACT A-2·A-3, REQUIREMENTS FR-DATA-04, 이 문서 B2·B3 |
 | PB-D-07 | **기술 PoC는 Figma 게이트에서 제외**한다. **제품 화면은 기존 게이트를 유지**한다 | 이 문서 0장, REQUIREMENTS FR-UI-03, ARCHITECTURE_IMPACT A-8 |
 | PB-D-08 | "메인 창이 닫혀도 알림"의 범위는 **트레이 상주까지**다. **앱 완전 종료 상태의 수신은 비범위(추후 기획)**다 | REQUIREMENTS FR-NOTI-05·06, ARCHITECTURE_IMPACT A-4, 이 문서 B5 |
@@ -103,7 +103,7 @@ Project-B의 **제품 화면** 구현은 Ggyaal Platform과 **같은 Figma 승�
 
 | ID | 결정할 것 | 선택지 | 권장(후보) | 필요 시점 |
 |---|---|---|---|---|
-| PB-D-03 | 저장소 구조·이름·카탈로그 등록 | (a) 프론트 모노레포(웹·데스크톱·공유 패키지) (b) 앱별 저장소 + 공유 패키지 저장소. 카탈로그는 Ggyaal Platform과 같은 목록 또는 별도 | (a). platform-web 생성 시점(D-V41-08)과 함께 결정 | B4 전, platform-web 생성 전 |
+| PB-D-03 | 저장소 구조·이름·카탈로그 등록 | (a) 프론트 모노레포(웹·데스크톱·공유 패키지) (b) 앱별 저장소 + 공유 패키지 저장소. 카탈로그는 Common Platform과 같은 목록 또는 별도 | (a). platform-web 생성 시점(D-V41-08)과 함께 결정 | B4 전, platform-web 생성 전 |
 | PB-D-04 | 데스크톱 세션 수명 | Refresh Token 절대 수명(예: 현행 30일 유지 여부), 유휴 기준, 원격 폐기 반영 방식 | 현행 30일 + 회전·재사용 감지 유지, 절대 수명은 PoC 후 | B2 |
 | PB-D-05 | 접속 상태(presence) 제공 여부와 소유 서비스 | 미제공 / activity 모듈 / social 일부 / 신규 서비스 | 1단계 미제공. 필요 시 기존 서비스 모듈 | B6 전 |
 | PB-D-06 | 활동 감지 범위·서버 전송·보존·공개 | 기기 내 처리만 / 본인 기록 저장 / 다른 사용자 공개 | 1단계 기기 내 처리만 | B6 전 |
