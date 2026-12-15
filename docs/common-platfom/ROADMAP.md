@@ -1,5 +1,7 @@
 # Roadmap — 기존 Phase + Expansion Roadmap (v3.0)
 
+[꺌 신규 기획 비교와 단계별 백로그](GGYAAL_EXPANSION.md) — 통합 E2E부터 시작하는 의존 순서와 정책 결정 지점. 기존 Phase 번호와 승인 조건을 유지한다.
+
 이 파일이 v3 지시의 `EXPANSION_ROADMAP.md` 역할을 한다(별도 파일 없음). 1장의 기존 Phase 표는 `scripts/TeamJegl.Progress.psm1`의 `Read-Roadmap`이 읽는다. 이 함수는 `| 두 자리 숫자 이름 |`로 시작하는 행을 Phase로 인식하므로, **다른 표의 행은 두 자리 숫자로 시작하지 않게 한다**(Expansion은 `E0`~`E9`). 이 파일을 바꾸면 해시가 달라진다. 진행 파일이 생긴 뒤에는 `Update-ProgressRoadmap`으로 대조한다(현재 진행 파일은 없음, GAP-19).
 
 V4.1(2026-12-01) 반영: V4.1 실행 로드맵 원문은 6장, V4.1 Phase와 기존 번호의 대응·첫 병렬 묶음·프론트 차단 Task는 7장에 있다. V4.1 Phase는 Phase 행으로 추가하지 않았다(7.1). 1~5장의 v3 내용은 기록으로 남긴다. 2026-12-01 실제 진행 상태는 [ARCHITECTURE_GAP_ANALYSIS 9.4](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. Wave 0, T-0, T-A, T-B, T-C, T-D, T-E, T-H는 병합됐다.
