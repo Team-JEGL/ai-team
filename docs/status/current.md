@@ -13,7 +13,7 @@
 
 | 프로젝트 | 단계 | 근거 |
 | --- | --- | --- |
-| Ggyaal Platform E1 계약 | 설계 병합. E1-D08·E1-D09 미결(4절) | ai-team #53~#55, [E1 DECISIONS_PENDING](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md) |
+| Common Platform E1 계약 | 설계 병합. E1-D08·E1-D09 미결(4절) | ai-team #53~#55, [E1 DECISIONS_PENDING](../../contracts/common-platform/e1-v0.1.0/DECISIONS_PENDING.md) |
 | social-service (E1-02 팔로우) | 병합. 배포 안 함 | social-service #1·#2, main `7471c22` |
 | content-service (E1-04 Category·Catalog) | 병합. 배포 안 함. 검수 대기열은 리뷰 중(#3, 독립 리뷰 run `59a2ff9c` queued) | content-service #1·#2, main `73325f2` |
 | MN56 통합 격리 환경 | 병합(E2E 12개 시나리오, leftover·과부하 가드). janitor 최종 검증 전 | infrastructure #16~#19, main `3779798` |
