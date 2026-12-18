@@ -183,6 +183,19 @@ const pf = eUser.components.schemas.ProfileFieldVisibility;
 check(deepEqual(pf.required, ['nickname', 'image', 'bio', 'level']), 'G Q-04 항목: 닉네임·이미지·자기소개·레벨');
 const getPublic = eUser.paths['/api/v1/profiles/{userId}'].get;
 const search = eUser.paths['/api/v1/profiles'].get;
+const searchBadRequest = search.responses['400'];
+const problem = searchBadRequest.content?.['application/problem+json'];
+check(problem?.schema?.$ref === '#/components/schemas/Problem', 'G 프로필 검색 400 Problem 스키마');
+for (const field of ['cursor', 'query', 'limit']) {
+  const code = field === 'cursor' ? 'PAGINATION_CURSOR_INVALID' : 'VALIDATION_FAILED';
+  const pointer = `#/query/${field}`;
+  const value = problem?.examples?.[field]?.value;
+  check(searchBadRequest.description?.includes(code) && searchBadRequest.description.includes(pointer)
+    && value?.status === 400 && value.instance === '/api/v1/profiles' && value.code === code
+    && value.type === `urn:team-jegl:problem:${code.toLowerCase().replaceAll('_', '-')}`
+    && deepEqual(value.errors, [{ pointer, code: 'INVALID_VALUE' }]),
+  `G 프로필 검색 400 ${field} 설명 및 예시: ${code} ${pointer}`);
+}
 const anon = (op) => (op.security || eUser.security).some((r) => Object.keys(r).length === 0);
 check(!anon(getPublic) && !anon(search), 'G Q-04 비로그인 노출 없음(타인 조회·검색에 익명 security 없음)');
 const nick = eUser.components.schemas.Nickname;
