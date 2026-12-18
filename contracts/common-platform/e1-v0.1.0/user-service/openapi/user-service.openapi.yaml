@@ -1,12 +1,12 @@
-# user-service OpenAPI 3.1 계약 초안 — E1 확장(e1-v0.1.0, info.version 0.2.0-draft).
+# user-service OpenAPI 3.1 계약 초안 — E1 확장(e1-v0.1.0, info.version 0.2.1-draft).
 # 기준: contracts/common-platform/v0.1.0-draft/user-service/openapi/user-service.openapi.yaml (0.1.0-draft) + 구현(user-service 7534006).
 # components 중 platform-common/openapi/common-components.yaml 과 같은 이름의 항목은 공통 원본의 복사본이다(직접 수정 금지).
 # PrincipalRef 등 x-schema-id 가 있는 스키마는 platform-common common-contracts 1.0.0 의 사본이다(tools/check-e1.mjs 가 검사).
-# 기존 operation(getMyProfile·updateMyProfile)과 Profile·Preferences·Growth 스키마는 0.1.0-draft 와 같다. 차이는 ../../COMPATIBILITY.md.
+# 기존 operation(getMyProfile·updateMyProfile)과 Profile·Preferences·Growth 스키마는 Profile.imageUrl 형식·경로를 제외하고 0.1.0-draft 와 같다. 차이는 ../../COMPATIBILITY.md.
 openapi: 3.1.0
 info:
   title: user-service API
-  version: 0.2.0-draft
+  version: 0.2.1-draft
   description: |
     프로필·환경설정·공개 범위·타인 프로필 조회·사용자 검색(E1-01).
     공개 범위는 **Q-04 확정값**을 따른다: 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개(PUBLIC)이고,
@@ -362,7 +362,7 @@ paths:
                   value:
                     userId: 01a22161-fe80-7000-8000-00000000a002
                     nickname: 산책러
-                    imageUrl: https://api.platform.invalid/api/v1/profiles/01a22161-fe80-7000-8000-00000000a002/image
+                    imageUrl: /api/v1/profiles/01a22161-fe80-7000-8000-00000000a002/image
                     bio: 주말마다 등산합니다
                     level: 3
                 bioAndLevelHidden:
@@ -603,7 +603,8 @@ components:
           type:
             - string
             - "null"
-          format: uri
+          format: uri-reference
+          pattern: ^/api/v1/profiles/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/image$
         preferences:
           $ref: "#/components/schemas/Preferences"
         representativeBadgeId:
@@ -742,7 +743,8 @@ components:
           type:
             - string
             - "null"
-          format: uri
+          format: uri-reference
+          pattern: ^/api/v1/profiles/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/image$
         bio:
           type:
             - string

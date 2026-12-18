@@ -114,7 +114,22 @@ for (const [p, item] of Object.entries(dUser.paths)) for (const m of METHODS) {
   check(deepEqual(gm(dUser).get.security, gm(eUser).get.security) && deepEqual(gm(dUser).patch.security, gm(eUser).patch.security), 'D /profiles/me scope 유지');
   check(deepEqual(gm(dUser).get.responses['200'].content['application/json'].schema, gm(eUser).get.responses['200'].content['application/json'].schema), 'D getMyProfile 200 스키마 참조 유지');
 }
-for (const k of ['Profile', 'Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+for (const k of ['Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+{
+  const { Profile, PublicProfile, Uuid7 } = eUser.components.schemas;
+  const expected = structuredClone(dUser.components.schemas.Profile);
+  const image = expected.properties.imageUrl;
+  image.format = 'uri-reference';
+  image.pattern = `^/api/v1/profiles/${Uuid7.pattern.slice(1, -1)}/image$`;
+  check(deepEqual(Profile, expected), 'D Profile: imageUrl 형식·경로 외 변경 없음');
+  check(deepEqual(PublicProfile.properties.imageUrl, image) && !PublicProfile.required.includes('imageUrl'),
+    'D PublicProfile.imageUrl 동일 제약 및 비공개 생략');
+  const examples = eUser.paths['/api/v1/profiles/{userId}'].get.responses['200'].content['application/json'].examples;
+  const { userId, imageUrl } = examples.allPublic.value;
+  check(imageUrl === `/api/v1/profiles/${userId}/image` && new RegExp(image.pattern).test(imageUrl),
+    'D imageUrl 공개 예시와 userId 일치');
+}
+
 {
   const a = structuredClone(dUser.components.schemas.ProfilePatch), b = structuredClone(eUser.components.schemas.ProfilePatch);
   delete a.properties.nickname; delete b.properties.nickname;
