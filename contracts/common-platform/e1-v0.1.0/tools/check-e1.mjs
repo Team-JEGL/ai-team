@@ -114,7 +114,22 @@ for (const [p, item] of Object.entries(dUser.paths)) for (const m of METHODS) {
   check(deepEqual(gm(dUser).get.security, gm(eUser).get.security) && deepEqual(gm(dUser).patch.security, gm(eUser).patch.security), 'D /profiles/me scope 유지');
   check(deepEqual(gm(dUser).get.responses['200'].content['application/json'].schema, gm(eUser).get.responses['200'].content['application/json'].schema), 'D getMyProfile 200 스키마 참조 유지');
 }
-for (const k of ['Profile', 'Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+for (const k of ['Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+{
+  const { Profile, PublicProfile, Uuid7 } = eUser.components.schemas;
+  const expected = structuredClone(dUser.components.schemas.Profile);
+  const image = expected.properties.imageUrl;
+  image.format = 'uri-reference';
+  image.pattern = `^/api/v1/profiles/${Uuid7.pattern.slice(1, -1)}/image$`;
+  check(deepEqual(Profile, expected), 'D Profile: imageUrl 형식·경로 외 변경 없음');
+  check(deepEqual(PublicProfile.properties.imageUrl, image) && !PublicProfile.required.includes('imageUrl'),
+    'D PublicProfile.imageUrl 동일 제약 및 비공개 생략');
+  const examples = eUser.paths['/api/v1/profiles/{userId}'].get.responses['200'].content['application/json'].examples;
+  const { userId, imageUrl } = examples.allPublic.value;
+  check(imageUrl === `/api/v1/profiles/${userId}/image` && new RegExp(image.pattern).test(imageUrl),
+    'D imageUrl 공개 예시와 userId 일치');
+}
+
 {
   const a = structuredClone(dUser.components.schemas.ProfilePatch), b = structuredClone(eUser.components.schemas.ProfilePatch);
   delete a.properties.nickname; delete b.properties.nickname;
@@ -168,6 +183,19 @@ const pf = eUser.components.schemas.ProfileFieldVisibility;
 check(deepEqual(pf.required, ['nickname', 'image', 'bio', 'level']), 'G Q-04 항목: 닉네임·이미지·자기소개·레벨');
 const getPublic = eUser.paths['/api/v1/profiles/{userId}'].get;
 const search = eUser.paths['/api/v1/profiles'].get;
+const searchBadRequest = search.responses['400'];
+const problem = searchBadRequest.content?.['application/problem+json'];
+check(problem?.schema?.$ref === '#/components/schemas/Problem', 'G 프로필 검색 400 Problem 스키마');
+for (const field of ['cursor', 'query', 'limit']) {
+  const code = field === 'cursor' ? 'PAGINATION_CURSOR_INVALID' : 'VALIDATION_FAILED';
+  const pointer = `#/query/${field}`;
+  const value = problem?.examples?.[field]?.value;
+  check(searchBadRequest.description?.includes(code) && searchBadRequest.description.includes(pointer)
+    && value?.status === 400 && value.instance === '/api/v1/profiles' && value.code === code
+    && value.type === `urn:team-jegl:problem:${code.toLowerCase().replaceAll('_', '-')}`
+    && deepEqual(value.errors, [{ pointer, code: 'INVALID_VALUE' }]),
+  `G 프로필 검색 400 ${field} 설명 및 예시: ${code} ${pointer}`);
+}
 const anon = (op) => (op.security || eUser.security).some((r) => Object.keys(r).length === 0);
 check(!anon(getPublic) && !anon(search), 'G Q-04 비로그인 노출 없음(타인 조회·검색에 익명 security 없음)');
 const nick = eUser.components.schemas.Nickname;

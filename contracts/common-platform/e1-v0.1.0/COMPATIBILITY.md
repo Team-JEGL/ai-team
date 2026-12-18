@@ -6,11 +6,11 @@
 
 기계 검사는 `tools/check-e1.mjs`의 D·E 항목이다. 아래 표의 "의도된 차이"만 허용하고 나머지 차이는 FAIL로 잡는다.
 
-## 1. 구현된 API — 변경 없음
+## 1. 구현된 API
 
 | API | 상태 | e1 계약 |
 |---|---|---|
-| `GET /api/v1/profiles/me` (`getMyProfile`) | 구현됨 | operation·scope·응답 코드·`Profile`·`Preferences`·`Growth` 스키마 동일 |
+| `GET /api/v1/profiles/me` (`getMyProfile`) | 구현됨 | operation·scope·응답 코드·`Preferences`·`Growth` 동일. `Profile`은 `imageUrl` 형식·경로만 정정 |
 | `PATCH /api/v1/profiles/me` (`updateMyProfile`) | 구현됨 | operation·scope·응답 코드 동일. 요청 `nickname`에만 Q-05 규칙 적용(아래 2). 200 응답의 `ETag` 선언 |
 | `PUT /api/v1/profiles/me/image` | 구현됨(PR #4, `docs/profile-images.openapi.yaml`) | 처음으로 공통 계약에 옮김. 경로·scope·상태 코드는 구현 그대로 |
 | `GET /api/v1/profiles/{userId}/image` | 구현됨(PR #4) | 경로·scope·응답 형식 그대로. 200 응답 헤더 `Cache-Control: no-store` 및 `X-Content-Type-Options: nosniff` 선언. Q-04 적용으로 숨긴 이미지는 이미 정의된 404로 응답(아래 2) |
@@ -19,6 +19,7 @@
 
 | 대상 | v0.1.0-draft / 구현 | e1-v0.1.0 | 근거·호환성 판단 |
 |---|---|---|---|
+| `Profile.imageUrl`·`PublicProfile.imageUrl` | 초안의 `uri` 및 E1 0.2.0-draft의 절대 URL 예시 | 0.2.1-draft부터 `uri-reference`와 패턴으로 응답의 `userId`를 넣은 루트 상대 경로 `/api/v1/profiles/{userId}/image`만 허용 | 기존 응답 경로 유지. 이미지가 없으면 `null`, 공개 프로필에서 볼 권한이 없으면 키 생략. 이미지 조회에는 기존 `user.profile:read` 필요 |
 | `ProfilePatch.nickname` | 1~64자(기술 상한, D-B15 미확정) | 2~20자, 한글(완성형)·영문·숫자·밑줄 | Q-05 확정. 초안이 "값은 D-B15 결정 후"로 예약한 자리를 채운 것. 응답 `Profile.nickname`은 1~64자 유지(자동 생성 닉네임 E1-D01) |
 | `updateMyProfile` 409 | 대표 배지 미보유 또는 "닉네임 중복(D-B15)" | 대표 배지 미보유 또는 `USER_NICKNAME_CHANGE_TOO_SOON` | Q-05: 중복 허용, 30일 제한. 409 코드는 이미 선언돼 있어 상태 코드 추가 없음 |
 | `GET /api/v1/profiles/{userId}` (`getPublicProfile`) | 비로그인 허용(`security: {}`), `nickname` 필수 | 로그인 필수(`user.profile.public:read`), `userId`만 필수·숨긴 항목은 키 생략 | Q-04 확정(비로그인 노출 없음, 항목별 공개 범위). **구현된 적이 없는 초안 operation**이라 실제 소비자가 없다 |
