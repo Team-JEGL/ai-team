@@ -220,7 +220,7 @@ PostgreSQL 단일 인스턴스에 서비스별 DB와 접근 계정을 분리한�
 
 ```mermaid
 flowchart TB
-  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
+  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI & MEDIA[media]
   AUTH[auth] -. account .-> USER
   USER -. profile .-> SOCIAL
   CONTENT -. catalog .-> ACT
@@ -240,6 +240,8 @@ flowchart TB
 ```
 
 V4.1 갱신(2026-12-02, D-V41-07): 그룹(공간)·멤버십 이벤트의 발행자는 Social이 아니라 Community다(`community.space.events`, `community.membership.events`). Social은 관계(`social.relationship.events`)와 추천서만 발행한다. `social.group.events`는 superseded다.
+
+2026-12-22 추가(D-V41-82·89): web-bff → media-service는 비공개·승인 대기 그림 조회 경로다. 공개 사본은 `img.ggyaal.com`에서 바로 제공되므로 이 경로를 거치지 않는다.
 
 순환 구조는 두 곳이다. 각 방향의 통신 수단을 다르게 정해 결합을 끊는다.
 

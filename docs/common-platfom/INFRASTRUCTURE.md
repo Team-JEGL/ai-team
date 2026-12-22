@@ -20,6 +20,7 @@ Nginx 외부 진입점, HTTPS, 내부 서비스 및 Kafka/PostgreSQL/Redis 포�
 - 저장소: Cloudflare R2. 공개 사본 버킷과 비공개 버킷을 나눈다. LoRA, 학습 데이터, 원본 그림은 비공개 버킷에만 둔다.
 - 공개 제공: `img.ggyaal.com` R2 커스텀 도메인 + Cloudflare 캐시. `r2.dev` 공개 주소는 쓰지 않는다. Nginx 외부 진입점을 거치지 않는다. 핫링크 방지는 `Cross-Origin-Resource-Policy: same-site`만 쓰고 Referer 차단은 하지 않는다.
 - 공개 사본: WebP 1024·512·256. 메타데이터 제거 후 재인코딩하고 AI 생성 표시 XMP를 넣는다. 원본 PNG는 공개하지 않는다. 객체 키는 추측할 수 없는 무작위 토큰이다.
+- 비공개 사본: 생성 원본의 caBX(C2PA로 보이는) 청크를 보존한다. 메타데이터 제거와 XMP 재삽입은 공개 사본에만 적용한다(D-V41-88).
 - 비공개·승인 대기 그림: 브라우저 → web-bff → media-service. media-service가 권한을 확인한 뒤 비공개 버킷에서 읽어 `no-store`로 응답한다.
 - 내부 경로: 생성 측 이미지 API의 서명 URL은 300초이며 media-service의 수집에만 쓴다. media-service → MN56 연결은 Cloudflare Tunnel과 Access로 보호한다. 내부 포트는 인터넷에 열지 않는다.
 - 추론: 생성은 외부 생성 서비스에서만 하고 MN56에서는 추론하지 않는다.

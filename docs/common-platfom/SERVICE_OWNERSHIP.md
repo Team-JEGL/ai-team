@@ -213,7 +213,6 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 | Deliberation | deliberation-service(신규, 미착수) | — | 토론·재판·의결·제안·모집 | Q-19, Q-20 |
 | Moderation | moderation-service(신규, 미착수) | — | 신고·조사·제재·항소 | Q-14 |
 | Asset | asset-service(신규, 미착수) | — | Wallet → **다중 재화**, 아이템/인벤토리, **귀속·잠금, 권한 아이템(Entitlement)**, 원장 | D-V3-12, Q-26, Q-36 |
-| Media | `media-service`(신규, 미착수. 2026-12-22 추가) | — | AI 생성 그림 수집·검수·공개, 공개 사본 생성, 비공개·승인 대기 그림 제공. 재화·아이템(asset)과 분리 | D-V41-79~90 |
 | Commerce | commerce-service(신규, 미착수) | — | 상점·판매·거래·교환·선물·경매·정산 요청 | Q-23 |
 | Reward | reward-service | 구현(XP·레벨·POINT 원장, XP·레벨 이벤트 발행) | 배지 + **칭호**(사용자 간 부여 flag OFF). POINT는 Asset으로 이관 | Q-01, Q-12 |
 | Notification | notification-service | 구현(이메일·웹 알림·SSE) | 예약·수신 정책·외부 메시지 | Q-22 |
@@ -222,6 +221,12 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 | Web BFF | web-bff | 구현(OIDC 로그인·세션·본인 프로필 프록시) | 화면별 API 통합 + **Admin API 모듈**(별도 Admin 앱은 FE 게이트 차단) | Q-34 |
 
 **v3 서비스 중 이름이 그대로인 15개**는 위 표의 Community, Adventure, AI Agent를 뺀 나머지다. badge-service는 계속 만들지 않는다(Q-01). infrastructure, platform-common, ai-team은 V4.1에서도 별도 저장소다. 프론트엔드 저장소(사용자 앱·Admin 앱)는 V4.1 §3 게이트 승인 전에는 만들지 않는다.
+
+**V4.1 밖의 신설 서비스.** 아래 서비스는 V4.1의 18개 논리 서비스와 v3의 15개 서비스에 포함되지 않는다. 2026-12-22 사용자 결정으로 따로 추가했다. 위 표와 개수 문장은 V4.1 기준 그대로 둔다.
+
+| 논리 서비스 | 저장소 / 서비스 | 상태(2026-12-22) | 책임 | 관련 결정 |
+|---|---|---|---|---|
+| Media | `media-service`(신규, 미착수) | — | AI 생성 그림 수집·검수·공개, 공개 사본 생성, 비공개·승인 대기 그림 제공. 재화·아이템(asset)과 분리 | D-V41-79~90 |
 
 **데이터 소유권 변경 요약(1장 표 대비).**
 - Group·Membership·Invitation은 community 소유로 확정됐다(Q-27, 사용자 결정 2026-12-02, DECISIONS D-V41-07). social에는 Group을 구현하지 않는다. 1장 표는 v3 기록으로 남기고, 소유는 이 장을 따른다.
