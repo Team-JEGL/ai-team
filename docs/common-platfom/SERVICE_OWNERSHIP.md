@@ -131,6 +131,15 @@ v3 §8 표에 없는 항목(Block/Mute, Achievement, Reservation, 수신 정책)
 - 포인트 원장 이관은 [MIGRATION_PLAN 3장](MIGRATION_PLAN.md#3-포인트-원장-reward--asset-이관)을 따른다.
 - 권장 에이전트: Codex / Claude. 동시성·원장 검증은 QA를 Antigravity에 추가 배정한다.
 
+### `media-service` — New (2026-12-22 추가)
+- 책임: AI 생성 그림의 수집·검수·공개. 재화·아이템 도메인인 asset-service와 분리한다(D-V41-82).
+- 수집: 생성 측 이미지 API의 300초 서명 URL로 새 그림을 가져온다. MN56 연결은 Cloudflare Tunnel과 Access를 쓴다(D-V41-86).
+- 검수: 자동 검사(금지 요청 검사 등)를 통과한 그림만 관리자 승인 후 공개한다(D-V41-83).
+- 공개: WebP 1024·512·256 사본을 메타데이터 제거·재인코딩·AI 표시 XMP 삽입 후 무작위 토큰 키로 R2 공개 버킷에 올린다. 제공 도메인은 `img.ggyaal.com`이다(D-V41-80·81·84·88).
+- 비공개·승인 대기 그림: web-bff를 거친 요청만 받아 소유·검수 권한을 확인하고 `no-store`로 응답한다(D-V41-89).
+- 보관: 반려 그림 30일 후 삭제, 생성 원본은 자동 삭제하지 않는다(D-V41-87).
+- 저장소 생성 시점은 Q-02 방식(착수 때 공개 생성)을 따른다.
+
 ### commerce-service — New
 - 모듈: Shop, Marketplace, Exchange, Auction, Gift, Transfer, Order, Settlement, Price History, Transaction History.
 - 수수료·경매 기간·입찰 단위·종료 연장은 설정 데이터로 둔다(값은 Q-23).
@@ -204,6 +213,7 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 | Deliberation | deliberation-service(신규, 미착수) | — | 토론·재판·의결·제안·모집 | Q-19, Q-20 |
 | Moderation | moderation-service(신규, 미착수) | — | 신고·조사·제재·항소 | Q-14 |
 | Asset | asset-service(신규, 미착수) | — | Wallet → **다중 재화**, 아이템/인벤토리, **귀속·잠금, 권한 아이템(Entitlement)**, 원장 | D-V3-12, Q-26, Q-36 |
+| Media | `media-service`(신규, 미착수. 2026-12-22 추가) | — | AI 생성 그림 수집·검수·공개, 공개 사본 생성, 비공개·승인 대기 그림 제공. 재화·아이템(asset)과 분리 | D-V41-79~90 |
 | Commerce | commerce-service(신규, 미착수) | — | 상점·판매·거래·교환·선물·경매·정산 요청 | Q-23 |
 | Reward | reward-service | 구현(XP·레벨·POINT 원장, XP·레벨 이벤트 발행) | 배지 + **칭호**(사용자 간 부여 flag OFF). POINT는 Asset으로 이관 | Q-01, Q-12 |
 | Notification | notification-service | 구현(이메일·웹 알림·SSE) | 예약·수신 정책·외부 메시지 | Q-22 |
@@ -220,5 +230,6 @@ V4.1의 18개 논리 서비스를 현재 저장소와 v3 서비스에 대응시�
 - 문제은행·평가·능력 추정은 activity가 소유한다.
 - 일정 중요도 override는 schedule이 소유한다.
 - AI 사용량·예산은 ai-agent가 소유한다.
+- AI 생성 그림(원본·공개 사본·검수 상태)은 media가 소유한다(D-V41-82, 2026-12-22). asset은 재화·아이템만 소유하며 그림을 소유하지 않는다. 사용자 프로필 이미지는 계속 user가 소유한다.
 - 이벤트·퀘스트 정의와 인스턴스는 adventure가 소유한다.
 - 공개 정책 검사는 데이터를 소유한 각 서비스가 한다(V4.1 §5, BFF·UI 숨김으로 대체 금지).
