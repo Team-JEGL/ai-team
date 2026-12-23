@@ -1,0 +1,15 @@
+{
+  "specversion": "1.0",
+  "id": "01a22161-fe80-7000-8000-0000000ee401",
+  "source": "/community-service",
+  "type": "community.space.created.v1",
+  "subject": "space/01a22161-fe80-7000-8000-00000000f201",
+  "time": "2026-12-04T01:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.created.v1",
+  "partitionkey": "01a22161-fe80-7000-8000-00000000f201",
+  "correlationid": "01a22161-fe80-7000-8000-0000000ee401",
+  "data": {
+    "spaceId": "01a22161-fe80-7000-8000-00000000f201"
+  }
+}

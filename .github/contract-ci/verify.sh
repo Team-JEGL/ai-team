@@ -13,6 +13,7 @@ git init --quiet --template= "$PLATFORM_COMMON_REPO"
 for pin in \
   d59dc3452fad529c2739974792672ba3f9cb6f4b \
   a90da950a1ac7048fe0bc532a5cb6ef4711a0c49 \
+  c51cb9c7b9bd37e046975cb049c665ed2a9455bb \
   00acb0329a3ebe0de375d39c2b87ab29e7a492d2
 do
   timeout 60 git -C "$PLATFORM_COMMON_REPO" fetch --no-tags --depth=1 \

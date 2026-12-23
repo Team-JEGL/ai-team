@@ -1,0 +1,255 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.membership.invitation-created.v1",
+  "title": "community.membership.invitation-created.v1 — 공간 초대 발송",
+  "description": "공간 명의로 초대를 보냈다(초대 ≠ 추천서). CREW·TEAM이면 issuedBy.principal은 이 공간(GROUP)이며 authority가 필수다. CHANNEL은 PrincipalRef에 대응 유형이 없어 principal이 요청 사용자(USER)이고 authority에 채널 역할을 기록한다. 수락 시 member-joined.v1(joinedVia INVITATION)이 나간다. 만료 기간은 E1-D04(미확정, 확정 전 null).",
+  "x-topic": "community.membership.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "notification-service (계획)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-supersedes": [
+    "social.group.invitation-created.v1"
+  ],
+  "x-envelope-note": "platform-common common-contracts 1.5.0 배포본 봉투(main c51cb9c)를 참조한다. 1.2.0부터 source /community-service와 community type을 받으며 1.5.0도 같다. 스키마의 common-contracts 승격은 2차(D-V41-97)",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.5.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.membership.invitation-created.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.membership.invitation-created.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "spaceId",
+        "spaceType",
+        "invitationId",
+        "inviteeId",
+        "issuedBy",
+        "expiresAt",
+        "createdAt"
+      ],
+      "properties": {
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceType": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "invitationId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "inviteeId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "issuedBy": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/actorContext"
+            },
+            {
+              "type": "object",
+              "required": [
+                "authority"
+              ],
+              "properties": {
+                "authority": {
+                  "type": "object"
+                }
+              }
+            }
+          ]
+        },
+        "expiresAt": {
+          "$ref": "#/$defs/instant",
+          "description": "초대 만료 시각 = createdAt + 서버 설정 community.invitation.ttl(기본 P7D). 만료 뒤 수락은 409 COMMUNITY_INVITATION_NOT_PENDING(D-V41-96)",
+          "x-decision": [
+            "D-V41-96"
+          ]
+        },
+        "createdAt": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "spaceType": {
+                "enum": [
+                  "CREW",
+                  "TEAM"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "issuedBy": {
+                "properties": {
+                  "principal": {
+                    "properties": {
+                      "type": {
+                        "const": "GROUP"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "spaceType": {
+                "const": "CHANNEL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "issuedBy": {
+                "properties": {
+                  "principal": {
+                    "properties": {
+                      "type": {
+                        "const": "USER"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "roleKey": {
+      "enum": [
+        "OWNER",
+        "ADMIN",
+        "MEMBER"
+      ],
+      "description": "SpaceRole(Q-08 확정, D-V41-17). 역할→권한 매핑은 D-V41-93(OpenAPI SpaceRole·ROLES.md)",
+      "x-decision": [
+        "Q-08",
+        "D-V41-93"
+      ]
+    },
+    "actorContext": {
+      "type": "object",
+      "description": "행위의 명의(principal)와 실제 실행자(executedBy, USER 또는 SYSTEM). principal이 GROUP(= CREW/TEAM 공간)이면 authority(실행 시점 공간 역할) 필수. principal이 USER이면 executedBy와 같은 사용자(생산자 검증). actorKind는 Q-29 세부 결정 후 선택 필드로 추가",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "spaceId",
+                "role"
+              ],
+              "properties": {
+                "spaceId": {
+                  "$ref": "#/$defs/uuidV7"
+                },
+                "role": {
+                  "$ref": "#/$defs/roleKey"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "principal": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "authority"
+        ],
+        "properties": {
+          "authority": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  },
+  "x-decision": [
+    "Q-08",
+    "D-V41-93",
+    "D-V41-96"
+  ]
+}
