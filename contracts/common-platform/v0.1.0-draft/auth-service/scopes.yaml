@@ -31,6 +31,9 @@ clients:
   - clientId: svc-activity
     grantTypes: [client_credentials]
     description: activity-service 서비스 클라이언트(D-V41-50). social 내부 관계 조회에만 쓴다.
+  - clientId: svc-user
+    grantTypes: [client_credentials]
+    description: user-service 서비스 클라이언트(D-V41-91). FOLLOWERS 공개 범위 판정을 위한 social 내부 관계 조회에만 쓴다.
 scopes:
   - { name: openid, kind: oidc }
   - { name: profile, kind: oidc }
