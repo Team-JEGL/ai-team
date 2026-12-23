@@ -101,7 +101,7 @@
 
 ### 2.7 그 밖의 병합
 
-- ai-team #57~#88(문서): 상태 스냅샷(#57), 계약·scope 결정 D-V41-42~50(#70·#72~#76), 디자인 개편 정책 U-01~U-09와 P0 갭 분석(#66·#67·#68), 프로필 꾸미기·컬렉션 D-V41-52~66(#80), 배지 희귀도·개별 지급(#83), 운영·사용량 최적화(#69·#71·#79), Common Platform 명칭 유지 D-V41-51(#78), 그 밖의 결정 기록(#77·#81·#82·#87·#88).
+- ai-team #57~#88(문서. #84·#86은 작성 중 12-23 17:33~17:35에 병합): 상태 스냅샷(#57), 계약·scope 결정 D-V41-42~50(#70·#72~#76), 디자인 개편 정책 U-01~U-09와 P0 갭 분석(#66·#67·#68), 프로필 꾸미기·컬렉션 D-V41-52~66(#80), 배지 희귀도·개별 지급(#83), 운영·사용량 최적화(#69·#71·#79), Common Platform 명칭 유지 D-V41-51(#78), 그 밖의 결정 기록(#77·#81·#82·#87·#88).
 - auth-service #18~#30: D-B16 콘텐츠 관리자 scope(#18), P1-06 AI 계정(#23), 관련 scope(#24~#26), Dependabot(#11·#20~#22·#28~#30).
 - infrastructure: MN56 Social/Content E2E(#20~#22·#32·#33), Kafka 계약 반영(#27~#29), CI 보강(#30·#31·#55), Dependabot(#12·#23~#26·#40~#43).
 - ai-team-discord-bot, community-service, asset-service, activity-service: 병합 없음.
@@ -112,11 +112,11 @@
 
 | 대상 | 상태 | HEAD | CI | 대기 내용 · 다음 결정자 |
 | --- | --- | --- | --- | --- |
-| ai-team #84 | open, MERGEABLE/CLEAN | `f48962b` | SUCCESS 1 | Gateway Mock 1차 구현 범위·실행 허가 한계 문서. 독립 리뷰 결과 미확인 → 리뷰 후 사용자 병합 |
+| ai-team #84 | **병합 12-23 17:35** | `ab0c7c8` | SUCCESS 1 | Gateway Mock 1차 구현 범위·실행 허가 한계 문서. 더는 대기 아님 |
 | ai-team #85 | open, MERGEABLE/CLEAN | `c08a400` | SUCCESS 1 | AI 설계·백로그 제안. 본문에 "별도 검토 필요"(기존 결정 D-V41-62와의 관계, 보상 공개·보존 기준, 서비스 경계·신규 권한·외부 비용 승인) → **사용자 결정** |
-| ai-team #86 | open, MERGEABLE/CLEAN | `1e6ddd3` | SUCCESS 1 | E1 프로필 `imageUrl` 상대 경로 정정, 검색 커서 400 구분. user-service #10 종결 조건 → 리뷰 후 사용자 병합 |
+| ai-team #86 | **병합 12-23 17:33** | `cb3ad0d` | SUCCESS 1 | E1 프로필 `imageUrl` 상대 경로 정정, 검색 커서 400 구분. user-service #10 종결 조건 중 계약 쪽 충족 |
 | web-bff #9 | **draft**, MERGEABLE/CLEAN | `5b93505` | SUCCESS 2 | 세션 위임 프로필 이미지 GET 중계. user-service #10 종결 조건. 마무리 run `b8eeafd3` queued → 완료 후 리뷰 |
-| user-service #10 (이슈) | open | — | — | `imageUrl` 형식 불일치. ai-team #86과 web-bff #9 병합 시 닫는다(이슈 본문) |
+| user-service #10 (이슈) | open | — | — | `imageUrl` 형식 불일치. ai-team #86(병합됨)과 web-bff #9가 병합되면 닫는다(이슈 본문). 남은 조건은 web-bff #9 |
 | infrastructure #11 | open, MERGEABLE/CLEAN | `c68d835` | SUCCESS 6 | Dependabot postgres 18.7 → **19.0(major)**. #34 검증과 전환 절차서(run `631725f1` queued) 후 **사용자 수동 승인** |
 | infrastructure #34 | open, MERGEABLE/CLEAN | `330ce9f` | SUCCESS 4 | PostgreSQL 19.0 격리 복구·원본 복귀 검증. #45 CI에서 같은 스크립트 통과(코멘트 12-23). 독립 검토 run `91fe3581` queued |
 | infrastructure #44 | **closed 12-23 17:33** | `5f46b8a` | SUCCESS 5 | 검증 전용. 4.58 업그레이드는 #43으로 병합됨, restore job 통과 후 닫음(브랜치 유지) |
@@ -150,7 +150,7 @@
 
 | 우선 | 작업 | 선행·비고 |
 | --- | --- | --- |
-| P0 | 프로필 이미지 경로 정리: ai-team #86 리뷰, web-bff #9 마무리 → user-service #10 종결 | run `b8eeafd3` queued |
+| P0 | 프로필 이미지 경로 정리: web-bff #9 마무리·리뷰 → user-service #10 종결(ai-team #86은 병합됨) | run `b8eeafd3` queued |
 | P0 | PostgreSQL 19 전환 준비: #34 독립 검토, 전환 절차서 | run `91fe3581`·`631725f1` queued. 전환은 사용자 승인 |
 | P0 | 칭호 회수 후속: 운영자 회수 API(권한 매트릭스 의존), user 소비자 활성화 시점 | D-B16, 운영 승인 |
 | P1 | P1 착수 계획 | run `34024fa8` queued |
@@ -182,7 +182,7 @@
 
 | 저장소 | main HEAD | 결과 |
 | --- | --- | --- |
-| ai-team | `da65685` | main push CI 없음(`pull_request` 전용). #88 PR 검사 SUCCESS |
+| ai-team | `ab0c7c8` | main push CI 없음(`pull_request` 전용). #84·#86 PR 검사 SUCCESS |
 | infrastructure | `b5f23d1` | Infrastructure checks·Illustrator offline checks·Phase 04 and 05 checks SUCCESS. MN56 image API offline tests는 `323b95b` 기준 SUCCESS(이후 해당 경로 변경 없음 여부 미확인) |
 | platform-common | `2d45bcc` | Foundation CI SUCCESS |
 | auth-service | `559dbc1` | Auth service CI SUCCESS |
@@ -201,7 +201,7 @@
 
 - 운영 서비스 상태: Discord 봇·Cezar·Cloudflare Tunnel·Docker(이번 작업에서 조회하지 않음), 배포 릴리스 SHA
 - Docker 컨테이너 상태, 외부 공개 엔드포인트
-- ai-team #84·#86, web-bff #9의 독립 리뷰 결과(GitHub `reviewDecision` 없음)
+- ai-team #85, web-bff #9의 독립 리뷰 결과(GitHub `reviewDecision` 없음)
 - 운영 Kafka 브로커의 인가 상태·SASL 메커니즘(infrastructure #71 본문의 확인 필요 목록)
 - 진행 파일(`.ai/team-jegl/progress/common-platform.json`) 존재 여부
 - 로컬 브랜치·worktree 정리 대상(run `2b82fdf0` 결과 대기)
