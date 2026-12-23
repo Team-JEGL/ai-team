@@ -1,6 +1,6 @@
 # social 내부 관계 일괄 조회 계약 (D-V41-46~48·50·91·94·95·104)
 
-기준: 사용자 결정 2026-12-15, Q-07(D-V41-16). 소비자는 [content-service 후기 조회](../content-service/REVIEW_VISIBILITY.md), [activity-service 감상 기록 조회](../../activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성), user-service 프로필의 FOLLOWERS 판정과 차단 확인([user OpenAPI](../user-service/openapi/user-service.openapi.yaml), D-V41-91·104), community-service 공간 초대·가입 승인의 차단 확인(D-V41-94·95)이다.
+기준: 사용자 결정 2026-12-15, Q-07(D-V41-16). 소비자는 [content-service 후기 조회](../content-service/REVIEW_VISIBILITY.md), [activity-service 감상 기록 조회](../../activity-v0.1.0-draft/README.md#e2-01-감상-기록-조회-가시성), user-service 프로필의 FOLLOWERS 판정과 차단 확인([user OpenAPI](../user-service/openapi/user-service.openapi.yaml), D-V41-91·104), community-service 공간 초대·가입 승인의 차단 확인(D-V41-94·95)이다. 단, `svc-community`는 아직 §3 허용 클라이언트가 아니며 auth C3 PR에서 추가할 예정이다(D-V41-95).
 OpenAPI: `social-service/openapi/social-service.openapi.yaml`의 `lookupRelationshipsInternal`. 이 문서는 OpenAPI가 담지 못하는 규칙을 적는다.
 
 ## 1. 결정 요약
