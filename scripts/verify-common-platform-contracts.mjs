@@ -8,12 +8,14 @@ const contractRoot = fileURLToPath(new URL('../contracts/common-platform/', impo
 const draft = 'v0.1.0-draft';
 const e1 = 'e1-v0.1.0';
 const community = 'community-v0.1.0';
+const community2 = 'community-v0.2.0';
 const asset = 'asset-opening-v0.1.0';
 const activity = 'activity-v0.1.0-draft';
 const audit = 'admin-audit-v0.1.0';
 const pins = {
   [e1]: 'd59dc3452fad529c2739974792672ba3f9cb6f4b',
   [community]: 'a90da950a1ac7048fe0bc532a5cb6ef4711a0c49',
+  [community2]: 'c51cb9c7b9bd37e046975cb049c665ed2a9455bb',
   [asset]: '00acb0329a3ebe0de375d39c2b87ab29e7a492d2',
 };
 const schemaTree = 'common-contracts/src/main/resources/schemas';
@@ -77,6 +79,7 @@ function main() {
     }
     const e1Schemas = exportSchemas(repo, temp, e1);
     const communitySchemas = exportSchemas(repo, temp, community);
+    const community2Schemas = exportSchemas(repo, temp, community2);
     const node = (name, ...args) => [name, process.execPath, [...args, '--yaml', yaml]];
     const generic = (...args) => node('T-0', t0, '.', ...args);
     const results = [
@@ -88,6 +91,11 @@ function main() {
       runPackage(community, [
         generic(),
         node('check-community', 'tools/check-community.mjs', '.', '--e1', `../${e1}`, '--platform-common', communitySchemas),
+        ['check-opening-matrix', communityPython, ['-I', 'tools/check-opening-matrix.py', '.']],
+      ]),
+      runPackage(community2, [
+        generic(),
+        node('check-community', 'tools/check-community.mjs', '.', '--e1', `../${e1}`, '--platform-common', community2Schemas),
         ['check-opening-matrix', communityPython, ['-I', 'tools/check-opening-matrix.py', '.']],
       ]),
       runPackage(asset, [
