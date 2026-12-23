@@ -75,8 +75,12 @@ Agent에서 Gateway로 `POST /api/v1/internal/ai/inferences`(`createAiInference`
 
 ## 7. 첫 구현 PR과 저장소 구조
 
-계약·설계 PR에서 내부 추론 OpenAPI와 성공·오류 예시를 먼저 검증한다. 첫 구현 PR은 AMC-G1의 공급자 인터페이스, Mock, 내부 추론 진입점, 호출 쿼터와 비용 0 계측, 감사 접점에 집중한다. Agent 쪽에는 같은 계약을 사용하는 얇은 클라이언트와 격리된 생명주기·실행 픽스처를 둔다. 실제 Auth/User 프로비저닝과 외부 쓰기는 승인된 계약을 확보한 후 AMC-U1/U2에서 연결한다. 보상 경로는 E2E 전용 가상 원장으로 검증한다.
+계약·설계 PR에서 내부 추론 OpenAPI와 성공·오류 예시를 먼저 검증한다. [ai-agent-service PR #1](https://github.com/Team-JEGL/ai-agent-service/pull/1)으로 [main에 병합된 1차 구현](https://github.com/Team-JEGL/ai-agent-service/commit/f63f5cde5113278df6a0eb0037cd049304759094)은 Gateway의 내부 추론 API, 결정적 Mock Provider, 호출 한도, 토큰 사용량과 0원 비용 계측, 감사 로그와 멱등 처리, Agent의 생명주기 관리, Kill Switch, 실행 허가 API와 Gateway 클라이언트를 포함한다.
+
+Gateway는 공급자 호출 직전에 최초 허가와 재조회한 허가의 유효기간(`permitExpiresAt`, 최대 5초)을 모두 확인한다. 호출이 시작된 뒤 허가가 만료되거나 Kill Switch가 작동해도 진행 중인 호출의 취소를 보장하지 않는다.
+
+실제 SAS 서비스 토큰 발급은 미연동 상태이며 기본 설정에서는 Agent와 Gateway 간 호출이 차단된다. 실제 Auth/User 프로비저닝과 외부 쓰기는 승인된 계약을 확보한 후 AMC-U1/U2에서 연결한다. 0원 가상 지급과 중복 방지는 E2E 전용 가상 원장에서만 검증하며 실제 Reward 지급과 Asset 발행은 구현 범위에서 제외했다.
 
 완료 기준은 기존 계약 검사와 mock 성공·결정성·오류·기한·동시 한도 검증, 공급자 외부 호출 0건, 중복 작업·만료 offline 이후 새 효과 차단 및 원장 대역의 중복 지급 방지다. 운영 권한·배포, 실제 공급자, 결제, 관리자 UI는 별도 작업으로 관리한다. [ROADMAP AMC-G1·AMC-U1/U2](ROADMAP.md)
 
-확정된 단일 저장소 구조에서 모듈·실행 진입점과 내부 HTTP 계약으로 두 서비스를 구분한다. 계약 변경과 통합 테스트를 한 PR에서 검증할 수 있다. 이번 PR은 기존 `ai-team` 저장소의 문서와 계약만 변경한다. [ADR 048·D-V41-26](DECISIONS.md)
+확정된 단일 저장소 구조에서 모듈·실행 진입점과 내부 HTTP 계약으로 두 서비스를 구분한다. 계약 변경과 통합 테스트를 한 PR에서 검증할 수 있다. [ADR 048·D-V41-26](DECISIONS.md)

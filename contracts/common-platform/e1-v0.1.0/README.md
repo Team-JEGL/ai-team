@@ -23,7 +23,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `user-service/openapi/user-service.openapi.yaml` | 0.2.0-draft. 기존 `/profiles/me` 유지 + 공개 범위 설정, 타인 조회, 검색, 이미지 API(구현 이관) |
+| `user-service/openapi/user-service.openapi.yaml` | 0.2.1-draft. 프로필 `imageUrl`을 루트 상대 경로로 정정. 기존 `/profiles/me` 유지 + 공개 범위 설정, 타인 조회, 검색, 이미지 API(구현 이관) |
 | `user-service/events/` | `user.profile.created.v1`(PR #5 형식으로 재정의), `user.profile.updated.v1` |
 | `social-service/openapi/social-service.openapi.yaml` | 0.1.0-draft. Relationship·Group·Invitation(가입 신청 포함), 추천서 예약 스키마. Group·Invitation 부분은 D-V41-07에 따라 superseded 예정(본문 무변경) |
 | `social-service/events/` | `social.relationship.events` 5종, `social.group.events` 5종(superseded 예정, D-V41-07) |
