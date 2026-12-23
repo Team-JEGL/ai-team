@@ -288,12 +288,18 @@ paths:
         플랫폼 관리자가 USER에게 아이템 개체 1개를 발급한다. feature flag `asset.admin-item-grant`(기본 OFF)는 MN56에서만 켠다. OFF이면 409 `ASSET_FEATURE_DISABLED`이며 효과·감사·멱등 결과를 남기지 않는다.
         1차에 발급할 수 있는 정의는 서버 허용 목록의 개설권 정의뿐이다. 그 밖의 정의는 409 `ASSET_ITEM_DEFINITION_NOT_GRANTABLE`이다.
         `Idempotency-Key`(UUID v7)는 발급 ID(`grantId`)가 된다. 같은 키와 같은 본문은 최초 201을 재현하고, 다른 본문은 422 `IDEMPOTENCY_KEY_MISMATCH`다.
+        멱등 결과는 인증된 관리자(actor)·행위(발급)·키에 귀속한다. 다른 관리자의 같은 키는 별개 요청이다.
+        판정 순서는 인증·scope(401·403) → flag(409) → 멱등 조회 → 업무 판정이다.
         사유 코드(`reasonCode`)는 필수이며 `note`는 감사에 복사하지 않는다. 발급 효과, 원장 GRANT 항목, V41-C2 감사 기록, 멱등 결과를 한 트랜잭션에서 커밋한다.
         수령자 계정의 존재는 1차에 검증하지 않는다(user-service 의존 없음). 발행 권한·쿼터의 운영 정책은 Q-36, 관리자 역할 매핑은 D-B16이다.
         `asset.item.granted.v1` 이벤트는 1차에 발행하지 않는다.
       x-pending-decision:
         - Q-36
         - D-B16
+      x-idempotency-scope:
+        - actor
+        - operation
+        - Idempotency-Key
       x-feature-flags:
         - name: asset.admin-item-grant
           default: false
@@ -389,14 +395,20 @@ paths:
       summary: (서비스 전용) 재화 발행
       description: |
         서비스 토큰(client_credentials) 전용이다. 사용자 토큰은 scope와 토큰 종류 검사에서 403이다. 허용 클라이언트는 아직 없다.
-        feature flag `asset.wallet.internal-api`(기본 OFF). OFF이면 409 `ASSET_FEATURE_DISABLED`이며 효과·감사·멱등 결과를 남기지 않는다. Q-36이 결정되기 전에는 운영에서 켜지 않는다.
+        feature flag `asset.wallet.internal-api`(기본 OFF). OFF이면 409 `ASSET_FEATURE_DISABLED`이며 효과·감사·멱등 결과를 남기지 않는다. Q-26·Q-36이 결정되기 전에는 운영에서 켜지 않는다.
         `Idempotency-Key`(UUID v7)는 발행 ID(`issuanceId`)가 된다. 최초 커밋된 성공과 확정 거부(`ASSET_CURRENCY_NOT_ACTIVE`, `ASSET_BALANCE_LIMIT_EXCEEDED`)를 같은 키·본문에 재현한다. 다른 본문은 422 `IDEMPOTENCY_KEY_MISMATCH`다.
+        멱등 결과는 호출 client_id·행위(발행)·키에 귀속한다. 다른 클라이언트의 같은 키는 별개 요청이고, 같은 클라이언트가 같은 키로 차감을 보내도 이 발행과 독립이다.
+        판정 순서는 인증·토큰 종류·scope(401·403) → flag(409) → 허용 목록(403) → 멱등 조회 → 업무 판정이다.
         호출 클라이언트·재화·사유 코드 조합이 서버 허용 목록에 없으면 403 `ASSET_ISSUANCE_NOT_PERMITTED`다. 0.1.0의 허용 목록은 비어 있다(Q-36 발행 권한 미결).
         쿼터 초과 코드 `ASSET_ISSUANCE_QUOTA_EXCEEDED`는 Q-36 쿼터 결정 전까지 반환하지 않는 예약 코드다.
-        가용 잔액 증가, 원장 ISSUE 항목, 감사 기록, 멱등 결과를 한 트랜잭션에서 커밋한다. 지갑 이벤트는 1차에 발행하지 않는다.
+        가용 잔액 증가, 원장 ISSUE 항목, 지갑 원장 감사 기록(V41-C2와 별개, README 참조), 멱등 결과를 한 트랜잭션에서 커밋한다. 지갑 이벤트는 1차에 발행하지 않는다.
       x-pending-decision:
         - Q-26
         - Q-36
+      x-idempotency-scope:
+        - client_id
+        - operation
+        - Idempotency-Key
       x-feature-flags:
         - name: asset.wallet.internal-api
           default: false
@@ -528,9 +540,15 @@ paths:
         동시 차감 경합에서 성립한 차감의 합은 차감 직전 가용 잔액을 넘지 않는다. 진 요청은 409 `ASSET_INSUFFICIENT_BALANCE`이며 잔액·원장·감사 성공 기록을 남기지 않는다.
         `ASSET_INSUFFICIENT_BALANCE`는 확정 거부다. 같은 키·본문은 같은 거부를 재현하므로, 잔액이 생긴 뒤 다시 시도하려면 새 키를 쓴다.
         `Idempotency-Key`(UUID v7)는 차감 ID(`debitId`)가 된다. 다른 본문은 422 `IDEMPOTENCY_KEY_MISMATCH`다. 허용 목록·사유 코드 규칙은 발행과 같고 코드만 `ASSET_DEBIT_NOT_PERMITTED`다.
+        멱등 결과는 호출 client_id·행위(차감)·키에 귀속한다. 다른 클라이언트의 같은 키는 별개 요청이고, 같은 클라이언트의 같은 키 발행과도 독립이다. 판정 순서는 발행과 같다.
+        잔액 감소, 원장 DEBIT 항목, 지갑 원장 감사 기록, 멱등 결과를 한 트랜잭션에서 커밋한다.
       x-pending-decision:
         - Q-26
         - Q-36
+      x-idempotency-scope:
+        - client_id
+        - operation
+        - Idempotency-Key
       x-feature-flags:
         - name: asset.wallet.internal-api
           default: false
@@ -659,7 +677,7 @@ paths:
       description: |
         서비스 토큰 전용이며 허용 클라이언트는 아직 없다. flag `asset.wallet.internal-api`가 OFF이면 409 `ASSET_FEATURE_DISABLED`다.
         재화별 가용·예약 잔액을 돌려준다. 잔액 행이 없는 재화는 목록에 나오지 않는다. `currencyId`로 한 재화만 볼 수 있다.
-        사용자 계정 존재 여부는 판정하지 않으며, 잔액이 없으면 빈 목록이다.
+        사용자 계정 존재 여부는 판정하지 않으며, 잔액이 없으면 빈 목록이다. 판정 순서는 인증·토큰 종류·scope(401·403) → flag(409)다.
       x-pending-decision:
         - Q-26
       x-feature-flags:
@@ -982,8 +1000,10 @@ components:
           enum:
             - COMMUNITY_SPACE_OPENING
         expiresAt:
-          type: 'null'
-          description: 1차는 예약 만료가 없다(D-V41-100). 만료 값과 자동 해제는 Q-36에서 정하며 그때 Instant를 허용한다.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Instant'
+          description: null 또는 date-time. 1차는 예약 만료가 없어 항상 null이다(D-V41-100). 만료 값과 자동 해제는 Q-36에서 정하며, 그때 스키마는 바꾸지 않고 값만 채운다.
           x-pending-decision:
             - Q-36
     EntitlementView:
@@ -1149,7 +1169,7 @@ components:
           $ref: '#/components/schemas/WalletReasonCode'
         causeRef:
           $ref: '#/components/schemas/ResourceRef'
-          description: 원장 원인 참조(호출 서비스의 업무 ID). 감사 `target` 보조 정보로 남긴다.
+          description: 원장 원인 참조(호출 서비스의 업무 ID). 원장 항목과 지갑 원장 감사 기록의 `causeRef`로 남긴다.
     WalletDebitRequest:
       type: object
       additionalProperties: false
@@ -1210,6 +1230,7 @@ components:
           const: ISSUED
         issuanceId:
           $ref: '#/components/schemas/Uuid7'
+          description: 요청의 Idempotency-Key. 호출 client_id·발행 범위 안에서만 유일하다. 전역 식별자는 entryId다.
         entryId:
           $ref: '#/components/schemas/Uuid7'
           description: 원장 항목 ID
@@ -1229,6 +1250,7 @@ components:
           const: DEBITED
         debitId:
           $ref: '#/components/schemas/Uuid7'
+          description: 요청의 Idempotency-Key. 호출 client_id·차감 범위 안에서만 유일하다. 전역 식별자는 entryId다.
         entryId:
           $ref: '#/components/schemas/Uuid7'
         balance:

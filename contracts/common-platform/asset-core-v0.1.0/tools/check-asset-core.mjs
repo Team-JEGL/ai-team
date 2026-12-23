@@ -87,6 +87,9 @@ for (const { path: p, method, op, params } of coreOps) {
   if (privileged && method === 'post') {
     check(params.some((x) => x.$ref === '#/components/parameters/IdempotencyKey'), `${where}: Idempotency-Key 필수`);
     check(Boolean(op.responses['422']) && problemCodes(core, op, '409').includes('IDEMPOTENCY_REQUEST_IN_PROGRESS'), `${where}: 422 키 불일치와 409 처리 중 구분`);
+    // 멱등 결과는 (호출 주체, operation, 키)에 귀속한다. 다른 호출 주체의 같은 키는 별개 요청이고, 같은 주체라도 operation이 다르면 독립이다.
+    const caller = p.startsWith('/api/v1/internal/') ? 'client_id' : 'actor';
+    check(deepEqual(op['x-idempotency-scope'], [caller, 'operation', 'Idempotency-Key']), `${where}: 멱등 귀속 범위 ${caller} × operation × 키`);
   }
   if (p.startsWith('/api/v1/me/')) check(flags.length === 0, `${where}: 사용자 경로는 flag 없이 포함(D-V41-102·103)`);
 }
@@ -112,7 +115,13 @@ check(S.ItemGrantRequest.required.includes('reasonCode'), '관리자 발급 사�
 // 6. 개체형만(Stack 제외), 예약 만료 없음, 보상 202.
 const text = JSON.stringify(core.components.schemas);
 check(S.InventoryItem.properties.instanceType.const === 'INSTANCE' && !/"quantity"/.test(text), 'Stack 없음: 개체형만, quantity 필드 없음(D-V41-102)');
-check(deepEqual(S.ItemReservationView.properties.expiresAt.type, 'null'), '예약 만료 null, 구조만(D-V41-100)');
+// expiresAt은 "null 또는 date-time"으로 선언해 Q-36 확정 때 스키마를 넓히지 않는다. 1차 값은 항상 null이다.
+const exp = S.ItemReservationView.properties.expiresAt;
+check(Array.isArray(exp.oneOf) && exp.oneOf.length === 2 && exp.oneOf.some((x) => x.type === 'null') && exp.oneOf.some((x) => x.$ref === '#/components/schemas/Instant'), '예약 만료 스키마는 null 또는 Instant(D-V41-100)');
+const expValues = [];
+const walk = (o) => { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (k === 'expiresAt') expValues.push(v); walk(v); } };
+for (const { op } of coreOps) for (const r of Object.values(op.responses)) for (const c of Object.values(r.content || {})) walk(Object.values(c.examples || {}).map((e) => e.value));
+check(expValues.length > 0 && expValues.every((v) => v === null), '1차 예시의 예약 만료는 모두 null');
 const comp = opening.paths['/api/v1/opening-reservations/{reservationId}/compensate'].post;
 check(comp.responses['202'] && deref(opening, comp.responses['202'].content['application/json'].schema).properties.result.const === 'APPROVAL_PENDING', 'asset-opening 보상에 202 APPROVAL_PENDING 존재(D-V41-101 근거)');
 

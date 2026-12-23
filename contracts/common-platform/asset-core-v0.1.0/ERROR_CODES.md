@@ -2,6 +2,8 @@
 
 모든 오류 응답은 `application/problem+json`(RFC 9457 + `code`·`traceId`)이다. `type`은 `urn:team-jegl:problem:<code를 소문자·하이픈으로>`, `title`은 `code`와 같다. 공통 응답(400 `VALIDATION_FAILED`, 401 `AUTH_UNAUTHENTICATED`, 404, 422 `IDEMPOTENCY_KEY_MISMATCH`, 503 `DEPENDENCY_UNAVAILABLE`)은 [asset-opening-v0.1.0](../asset-opening-v0.1.0/README.md)과 같은 공통 컴포넌트를 쓴다.
 
+**판정 순서.** 인증·토큰 종류·scope(401·403) → flag(409 `ASSET_FEATURE_DISABLED`) → 허용 목록(403 `ASSET_*_NOT_PERMITTED`) → 멱등 조회(재현·422·409 처리 중) → 업무 판정. 앞 단계에서 거부된 요청은 뒤 단계의 코드를 받지 않는다. 멱등 결과는 호출 client_id(관리자 발급은 관리자)·행위·키에 귀속한다.
+
 **멱등 재현 열.** "재현"은 같은 `Idempotency-Key`와 같은 본문에 최초 결과를 다시 돌려준다는 뜻이다(확정 거부). "저장 안 함"은 결과를 멱등 기록으로 남기지 않으므로 같은 키로 다시 시도하면 새로 판정한다.
 
 아래 표의 코드 목록은 `tools/check-asset-core.mjs`가 OpenAPI 응답 enum과 양방향으로 대조한다.
@@ -18,8 +20,8 @@
 | `ASSET_ISSUANCE_QUOTA_EXCEEDED` | 409 | `issueWalletCurrency` | **예약 코드.** 쿼터(Q-36)가 정해지기 전에는 반환하지 않는다 | 재현(사용 시작 후) |
 | `ASSET_INSUFFICIENT_BALANCE` | 409 | `debitWalletCurrency` | 가용 잔액 < 차감액. 동시 차감에서 진 요청도 이 코드다. 예약 잔액은 차감에 쓰지 않는다 | 재현 |
 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | 409 | 관리자 발급, 발행·차감 | 같은 키의 요청이 처리 중. 같은 키·본문으로 재시도한다 | 저장 안 함 |
-| `AUTH_INSUFFICIENT_SCOPE` | 403 | 발행·차감 | scope 없음. 사용자 토큰도 여기에 해당한다 | 저장 안 함 |
-| `AUTH_FORBIDDEN` | 403 | 발행·차감 | 서비스 토큰 종류·허용 client_id 검사 실패 | 저장 안 함 |
+| `AUTH_INSUFFICIENT_SCOPE` | 403 | 발행·차감, 잔액 조회(공통 403 응답) | scope 없음. 사용자 토큰도 여기에 해당한다 | 저장 안 함(잔액 조회는 멱등 없음) |
+| `AUTH_FORBIDDEN` | 403 | 발행·차감, 잔액 조회(공통 403 응답) | 서비스 토큰 종류·허용 client_id 검사 실패 | 저장 안 함(잔액 조회는 멱등 없음) |
 
 ## 기존 개설권 계약의 코드와 관계
 
