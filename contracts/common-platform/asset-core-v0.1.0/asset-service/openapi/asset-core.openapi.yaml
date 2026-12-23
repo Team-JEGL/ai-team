@@ -1114,6 +1114,7 @@ components:
           const: GRANTED
         grantId:
           $ref: '#/components/schemas/Uuid7'
+          description: 요청의 Idempotency-Key. 인증된 관리자(actor)·발급 범위 안에서만 유일하다. 전역 식별자는 itemId다.
         recipientRef:
           $ref: '#/components/schemas/UserPrincipalRef'
         itemId:

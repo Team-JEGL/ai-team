@@ -37,7 +37,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 ## 관리자 발급
 
 - 1차에 발급할 수 있는 정의는 서버 허용 목록의 개설권 정의뿐이다. 요청 1건에 개체 1개를 발급한다.
-- `Idempotency-Key`가 `grantId`가 된다. 멱등 결과는 "인증된 관리자(actor) × 행위(발급) × 키"에 귀속한다. 다른 관리자가 같은 키를 보내면 별개 요청으로 판정한다. 사유 코드는 `E2E_TEST_SETUP`·`OPERATIONS_SUPPORT` 중 하나이며 필수다. `note`는 감사에 복사하지 않는다.
+- `Idempotency-Key`가 `grantId`가 된다. 멱등 결과는 "인증된 관리자(actor) × 행위(발급) × 키"에 귀속한다. 다른 관리자가 같은 키를 보내면 별개 요청으로 판정한다. 따라서 `grantId`는 이 범위 안에서만 유일하며(지갑의 `issuanceId`·`debitId`와 같은 규칙), 전역에서 유일한 식별자는 발급된 아이템 개체 ID(`itemId`)다. 사유 코드는 `E2E_TEST_SETUP`·`OPERATIONS_SUPPORT` 중 하나이며 필수다. `note`는 감사에 복사하지 않는다.
 - 발급 효과, 원장 GRANT 항목, [V41-C2 감사](../admin-audit-v0.1.0/README.md) 기록(actor=관리자, action, target=아이템, reason=사유 코드, before·after, requestId, correlationid), 멱등 결과를 한 트랜잭션에서 커밋한다. 커밋 전에 실패하면 어느 것도 남기지 않는다.
 - 수령자 계정이 있는지는 1차에 확인하지 않는다. 운영 flag가 꺼져 있고 MN56 테스트 준비용이기 때문이다.
 - `asset.item:grant`의 발급 조건 후보는 D-V41-42 관리자 scope와 같은 HUMAN+ADMIN+MFA+재조회다. 역할 매핑(D-B16)과 운영 발행 권한(Q-36)은 미결이다.
@@ -55,7 +55,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 | 잔액 | `available`(가용)과 `reserved`(예약)을 분리. 둘 다 0 이상(DB CHECK). 차감은 available에서만. reserved를 바꾸는 API는 이 버전에 없어 1차 구현에서 0이다 |
 | 멱등 | `Idempotency-Key`(UUID v7)가 `issuanceId`·`debitId`가 된다. 최초 성공과 확정 거부를 재현하고, 다른 본문은 422, 처리 중은 409 `IDEMPOTENCY_REQUEST_IN_PROGRESS`. flag OFF·권한 거부·503은 저장하지 않는다 |
 | 멱등 키 귀속 | 결과는 검증한 "호출 client_id × 행위(발행·차감) × 키"에 연결한다(asset-opening의 "호출 서비스·행위·도메인 키"와 같은 규칙). 다른 클라이언트가 같은 키를 보내면 별개 요청으로 새로 판정하며 남의 결과를 재현하지 않는다. 같은 클라이언트가 같은 키로 발행과 차감을 보내도 서로 독립이다. 따라서 `issuanceId`·`debitId`는 이 범위 안에서만 유일하며, 전역에서 유일한 식별자는 원장 항목 ID(`entryId`)다 |
-| 판정 순서 | 인증·토큰 종류·scope(401·403) → flag(409 `ASSET_FEATURE_DISABLED`) → 허용 목록(403 `ASSET_*_NOT_PERMITTED`) → 멱등 조회(재현·422·409 처리 중) → 업무 판정. 권한 없는 호출자에게는 flag 상태가 드러나지 않는다. 잔액 조회는 멱등 조회 없이 인증 → flag 순이다. 관리자 발급은 허용 목록 단계 없이 인증 → flag → 멱등 조회 → 업무 판정이다 |
+| 판정 순서 | 인증·토큰 종류·scope(401·403) → flag(409 `ASSET_FEATURE_DISABLED`) → 허용 목록(403 `ASSET_*_NOT_PERMITTED`) → 멱등 조회(재현·422·409 처리 중) → 업무 판정. 권한 없는 호출자에게는 flag 상태가 드러나지 않는다. 허용 목록을 멱등 조회보다 먼저 보는 이유는 허용 목록에서 빠진 호출자가 예전 키로 결과를 재현하거나 처리 중 상태를 확인하지 못하게 하고, 권한 거부를 멱등 기록에 남기지 않기 위해서다. 잔액 조회는 멱등 조회 없이 인증 → flag 순이다. 관리자 발급은 허용 목록 단계 없이 인증 → flag → 멱등 조회 → 업무 판정이다 |
 | 사유 코드 | 필수. `UPPER_SNAKE` 형식, 호출 클라이언트·재화별 서버 허용 목록으로 검사. 0.1.0 허용 목록은 비어 있다. 자유 입력 사유는 받지 않는다 |
 | 원인 참조 | `causeRef`(ResourceRef) 필수. 원장 항목과 지갑 원장 감사 기록에 남겨 대사에 쓴다 |
 | 발행 권한·쿼터 | **Q-36 미결.** 허용 목록 밖은 403 `ASSET_ISSUANCE_NOT_PERMITTED`·`ASSET_DEBIT_NOT_PERMITTED`. `ASSET_ISSUANCE_QUOTA_EXCEEDED`는 쿼터가 정해지기 전에는 반환하지 않는 예약 코드다 |
@@ -65,7 +65,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 
 ### 지갑 원장 감사 기록
 
-서비스 호출자는 문자열 `client_id`로 식별되고, 한 효과가 소유자·재화 두 대상과 원인 참조를 함께 가진다. V41-C2 레코드의 `actor`(`PrincipalRef`, UUID v7)와 단일 `target`(`additionalProperties: false`)에는 이를 손실 없이 담을 수 없으므로 지갑 원장 감사는 V41-C2와 별개 형식으로 둔다. 원장 항목과 1:1이며, 아래 필드는 모두 필수다.
+서비스 호출자는 문자열 `client_id`로 식별되고, 한 효과가 소유자·재화 두 대상과 원인 참조를 함께 가진다. V41-C2 레코드의 `actor`(`PrincipalRef`, UUID v7)와 단일 `target`(`additionalProperties: false`)에는 이를 손실 없이 담을 수 없으므로 지갑 원장 감사는 V41-C2와 별개 형식으로 둔다. 원장 항목과 1:1이며, 아래 필드는 모두 필수다. 이 패키지에는 지갑 원장 감사 기록의 JSON 스키마 파일이 없다. 외부로 발행하거나 다른 서비스가 읽는 형식이 아니라 asset-service 내부 저장 형식이므로 아래 표가 0.1.0의 규범 정의이며, `check-asset-core.mjs`도 이 표를 검사하지 않는다. 다른 서비스가 읽게 되면 그때 새 계약 버전에 스키마를 추가한다.
 
 | 필드 | 작성 규칙 |
 |---|---|
@@ -80,7 +80,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 | `idempotencyKey` | `issuanceId`·`debitId`. `clientId`·`action`과 함께 멱등 귀속 범위를 이룬다 |
 | `before`, `after` | 효과 직전·직후의 `available`·`reserved` |
 | `requestId`, `correlationid` | V41-C2와 같은 작성 규칙의 UUID v7 |
-| `time` | 효과를 커밋한 서버 시각(RFC 3339 UTC) |
+| `time` | 효과를 확정한 시각. 효과·원장 항목·감사 기록을 커밋하는 트랜잭션 안에서 서버가 한 번 정한 값이며, 같은 원장 항목의 생성 시각과 같다. 요청 수신 시각이나 클라이언트가 보낸 값이 아니다. 형식은 V41-C2 `time`과 같은 RFC 3339 UTC(`Z`) |
 
 거부(확정 거부 포함)는 성공 감사 기록을 남기지 않는다. 자유 입력 원문·토큰·자격 증명을 복사하지 않는 규칙은 V41-C2와 같다.
 
@@ -105,7 +105,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 
 | ID | 계약에서의 처리 |
 |---|---|
-| Q-26 재화 정식 명칭 | `CurrencyId`는 `tmp-` 임시 식별자. `x-pending-decision: [Q-26]`. 정식 ID로 바꾸는 것은 요청·응답 패턴이 바뀌는 breaking 변경이다. **운영 flag를 켜기 전에 Q-26을 확정**하고, 그때 MN56에 `tmp-` ID로 쌓인 원장·잔액·감사 데이터를 이관할지 폐기할지 함께 정한다 |
+| Q-26 재화 정식 명칭 | D-V41-98의 조건. `CurrencyId`는 `tmp-` 임시 식별자. `x-pending-decision: [Q-26]`. 정식 ID로 바꾸는 것은 요청·응답 패턴이 바뀌는 breaking 변경이다. **운영 flag를 켜기 전에 Q-26을 확정**하고, 그때 MN56에 `tmp-` ID로 쌓인 원장·잔액·감사 데이터를 이관할지 폐기할지 함께 정한다 |
 | Q-36 발행 권한·쿼터, 예약 만료, 보상 승인 | 허용 목록 비움, 쿼터 코드 예약, flag OFF, `expiresAt` null, 보상 202 |
 | D-B16 관리자 역할 매핑 | `asset.item:grant` 발급 조건은 후보만 적음 |
 | AD7 이벤트 승격 | 승격 예정, 미결 |
