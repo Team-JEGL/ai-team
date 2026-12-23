@@ -122,10 +122,13 @@ check(groupOps.length === 18, 'D #11 그룹 operation 18개 식별', groupOps.le
 for (const id of groupOps) check(superseded.has(`social-service#${id}`), `D #11 ${id} → community ${superseded.get(`social-service#${id}`) || '(없음)'}`);
 const allE1Ops = new Set(ops(e1Social).map((o) => o.op.operationId));
 check([...superseded.keys()].every((s) => s.startsWith('social-service#') && allE1Ops.has(s.split('#')[1]) && groupOps.includes(s.split('#')[1])), 'D x-supersedes 가 실제 #11 그룹 operation 만 가리킴(오타·relationship 오대응 없음)');
-const e1GroupEvents = walk(path.join(e1Dir, 'social-service', 'events', 'schemas')).map((f) => readJson(f).properties.type.const).filter((t) => t.startsWith('social.group.'));
+// #11 tracks the original v1 mappings. E1-D09 v2 is checked in check-e1.mjs.
+const e1GroupEvents = walk(path.join(e1Dir, 'social-service', 'events', 'schemas'))
+  .map((f) => readJson(f).properties.type.const)
+  .filter((type) => type.startsWith('social.group.') && type.endsWith('.v1'));
 const evSup = new Map();
 for (const [, s] of events) for (const t of s['x-supersedes'] || []) evSup.set(t, s.properties.type.const);
-check(e1GroupEvents.length === 5, 'D #11 social.group.events 5종 식별', e1GroupEvents.length);
+check(e1GroupEvents.length === 5, 'D #11 social.group.events v1 5종 식별', e1GroupEvents.length);
 for (const t of e1GroupEvents) check(evSup.has(t), `D #11 이벤트 ${t} → ${evSup.get(t) || '(없음)'}`);
 const eS = e1Social.components.schemas;
 const sup = (a, b) => a.every((x) => b.includes(x));

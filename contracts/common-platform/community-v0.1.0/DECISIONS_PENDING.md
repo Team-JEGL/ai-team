@@ -1,6 +1,6 @@
 # 결정 반영·예약 목록 (community 계약 초안 community-v0.1.0)
 
-기준: `docs/common-platfom/DECISIONS.md`(2026-12-02 갱신), `e1-v0.1.0/DECISIONS_PENDING.md`.
+기준: `docs/common-platfom/DECISIONS.md`(2026-12-10 갱신), `e1-v0.1.0/DECISIONS_PENDING.md`.
 `tools/check-community.mjs`(F)는 계약 파일의 `x-pending-decision`·`x-decision` 값이 모두 아래 표의 첫 열에 있는지, AC 5의 미결 정책 4종(C1-P01~P04)이 실제로 예약됐는지, 미결 값 자리에 enum이 없는지 검사한다.
 
 **원칙.** 미결 정책은 값 없이 구조만 둔다(`x-pending-decision`). 값 자리는 `PolicyKey` 문자열 패턴(`^[A-Z][A-Z0-9_]{1,39}$`)이나 null이다. 예시의 `Q08_*`·`C1P0n_*`는 자리표시자 픽스처다. 추천 기본값을 운영 확정 정책으로 쓰지 않는다(V4.1 §14).
@@ -29,6 +29,12 @@
 
 근거와 검증 시나리오는 [상태 흐름과 정산 행렬](OPENING_FLOW.md#1-상태-흐름), [Asset HTTP 계약](../asset-opening-v0.1.0/README.md#http-명령과-결과), [통합 검증 인계](../../../docs/common-platfom/ASSET_COMMUNITY_INTEGRATION_HANDOFF.md#취소-접수와-통지-검증)에 있다.
 
+### 1.2 Q-08 정책 확정 — 후속 계약 반영
+
+2026-12-10 확정(D-V41-17). SpaceRole은 OWNER·ADMIN·MEMBER다. 공간별 가입 방식은 자유 가입·신청 후 승인·초대 전용 중 선택하고 인원 상한은 설정값으로 둔다. #11 그룹 계약과 대응한다.
+
+이 버전의 `SpaceRoleKey`, `SpacePolicy.joinPolicy`·`memberLimit`은 예약 구조이며, 확정된 값과 동작은 후속 계약에 반영한다.
+
 ## 2. 미확정 결정 — 값 없이 구조만 예약함
 
 ### 2.1 ROADMAP 7.3 B-3 AC 5가 지정한 미결 정책 (V4.1 §14 → Q-36)
@@ -46,7 +52,7 @@
 
 | ID | 결정할 것 | 예약한 구조 (값 없음) | 확정 전 동작 (계약) |
 |---|---|---|---|
-| Q-08 | SpaceRole 기본값: 공간 유형별 역할 목록, 역할→권한 매핑, 가입 방식, 인원 상한, 마지막 관리자 처리, GLOBAL 아래 CREW 개설 허용 대상 | `SpaceRoleKey`, `SpaceRole.permissions`, `Membership.permissions`, `SpacePolicy.joinPolicy`·`memberLimit`, 권한이 필요한 operation 전부, `ActorContext.authority.role`, 이벤트의 role·joinPolicy | 권한은 역할에 부여된 `PermissionKey`로만 판정. 마지막 관리 역할 탈퇴는 409. GLOBAL 아래 CREW 개설은 #11 `createGroup`과 같이 허용(기존 계약 기능 유지) |
+| Q-08 | 잔여 세부 정책: 공간 유형별 역할 적용, 역할→권한 매핑, 마지막 관리자 처리, GLOBAL 아래 CREW 개설 허용 대상 | `SpaceRole.permissions`, `Membership.permissions`, 권한이 필요한 operation, `ActorContext.authority.role` | 권한은 역할에 부여된 `PermissionKey`로만 판정. 마지막 관리 역할 탈퇴는 409. GLOBAL 아래 CREW 개설은 #11 `createGroup`과 같이 허용(기존 계약 기능 유지) |
 | C1-P05 | 개설권 소모·거래·양도, 공간 유형별 허용 개설 경로 | `OpeningMethod`, `SpaceOpeningCreate.entitlementItemRef`, `opening-settled.v1` | CREW·TEAM은 PERMISSION만. CHANNEL은 PERMISSION(관리자 위임) 또는 ENTITLEMENT_ITEM. 소모는 확정 시 1회 |
 | C1-P06 | 승인된 AI 이벤트의 공간 개설 승인 범위(관리자 승인 범위) | `OpeningMethod.AI_EVENT`, `SpaceOpeningCreate.aiEventRef`, scope `community.opening:system`(허용 클라이언트 없음), feature flag `community.opening.ai-event`(기본 OFF) | 409 `COMMUNITY_OPENING_METHOD_NOT_ALLOWED` |
 | Q-14 | 계정 탈퇴 반영(V4.1 §13 "탈퇴 반영" 중 계정 탈퇴, C-06c) | `MembershipEndReason`(LEFT·REMOVED만), `member-left.v1` reason | 계정 탈퇴 사유 없음(보류). 공간 탈퇴·내보내기·권한 변경은 지금 반영 |

@@ -26,12 +26,12 @@
 | 모듈 Invitation | 계약 | `/groups/{id}/invitations`, `/groups/{id}/join-requests`, `/me/invitations`, `social.group.invitation-created.v1` |
 | 모듈 Recommendation Letter | 범위 밖(E4-02), 구분용 예약 | `RecommendationLetterReserved` 스키마만 |
 | 모듈 Social Feed | 범위 밖(E4 이후) | — |
-| 모듈 Privacy | 예약(Q-07) | `SocialSettings.followApproval`; 프로필 공개 범위 자체는 user 소유(Q-04) |
+| 모듈 Privacy | 값·기본값 명시(D-V41-11·D-V41-23), `PRIVATE`에서 `PUBLIC`으로 전환해도 기존 대기 요청 유지 및 계정 주인의 수동 승인·거절(D-V41-24, Q-37) | `SocialSettings.followApproval`(`PUBLIC` 기본, `PRIVATE`); 프로필 공개 범위 자체는 user 소유(Q-04) |
 | 팔로우 및 언팔로우 | 계약 | `followUser`, `unfollowUser`, `follow-created.v1`, `follow-deleted.v1` |
 | 팔로워 및 팔로잉 목록 | 계약(내 목록) / 예약(타인 목록 E1-D03) | `listMyFollowing`, `listMyFollowers` |
 | 맞팔로우 | 계약 | `Follow.mutual`, `RelationshipStatus.mutual`, `follow-created.v1.mutual` |
 | 팔로우 요청 | 계약(적용 기준 Q-07 예약) | `FollowState.REQUESTED`, `listReceivedFollowRequests`, `approveFollowRequest`, `rejectFollowRequest`, `follow-requested.v1` |
-| 차단 및 뮤트 | 계약(효과 범위 Q-07 예약) | `blockUser`(두 사용자 사이 관계 해제, E1-02 완료 기준), `muteUser`, `block-created/deleted.v1`(뮤트는 비발행) |
+| 차단 및 뮤트 | 계약(차단 효과: 관계 해제·통지 없음은 D-V41-16, content 후기 조회는 D-V41-47로 확정. 그 밖의 차단·뮤트 효과는 예약) | `blockUser`(두 사용자 사이 관계 해제, E1-02 완료 기준), `muteUser`, `block-created/deleted.v1`(뮤트는 비발행). content 후기 차단 효과·내부 조회: `lookupRelationshipsInternal`, [INTERNAL_RELATIONSHIP_LOOKUP](social-service/INTERNAL_RELATIONSHIP_LOOKUP.md), [REVIEW_VISIBILITY](content-service/REVIEW_VISIBILITY.md)(D-V41-46~48) |
 | 그룹 생성 및 관리 | 계약 | `createGroup`, `getGroup`, `updateGroup`, `social.group.created.v1` |
 | 그룹 구성원 및 역할 | 계약(역할 값 Q-08 예약) | `listGroupMembers`, `getGroupMembership`(서비스 조회 포함), `changeGroupMemberRole`, `removeGroupMember`, `member-joined/left.v1`, `role-changed.v1` |
 | 그룹 가입 및 초대 | 계약(가입 방식 Q-08 예약) | `createJoinRequest`, `approveJoinRequest`, `closeJoinRequest`, `createGroupInvitation`, `acceptInvitation`, `declineInvitation`, `revokeGroupInvitation` |

@@ -105,14 +105,14 @@ V4.1 지침 3절 원문이다. 제목 수준만 낮췄다. 현재 승인 상태 
 
 #### 3.3 Manager가 실제 프론트 시작 시 반드시 할 질문
 
-> 프론트엔드 구현을 시작할 준비가 되었습니다. 현재 Figma 디자인 작업이 완료되었나요? 구현을 시작해도 되는지, 승인할 화면 범위와 Figma 프레임/버전 링크를 알려주세요. Common Design System 라이브러리 게시 및 접근 상태도 확인하겠습니다.
+> 프론트엔드 구현을 시작할 준비가 되었습니다. 현재 Figma 디자인 작업이 완료되었나요? 구현을 시작해도 되는지, 승인할 화면 범위와 Figma 프레임/버전 링크를 알려주세요. Ggyaal Design System 라이브러리 게시 및 접근 상태도 확인하겠습니다.
 
 사용자가 전체 또는 일부 화면의 구현 시작을 명시적으로 승인하면 해당 범위만 해제한다. 승인 범위, 승인 시점, Figma 파일/프레임 링크, 디자인 기준 버전을 기록한다. 승인이 없으면 추측·자동 승인·시간 경과로 해제하지 않는다. 신규 화면 또는 변경된 디자인이 승인 범위를 벗어나면 추가 승인 요청. 기존 승인 범위의 세부 구현에는 불필요한 반복 질문을 하지 않는다.
 
 #### 3.4 Figma 인계 자료
 
 - Common Platform Client: https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg
-- Common Design System: https://www.figma.com/design/jZtrjRWTaVPMJJLrWI72qL
+- Ggyaal Design System: https://www.figma.com/design/jZtrjRWTaVPMJJLrWI72qL
 - 현 링크는 참조용이며 Ready for dev / 구현 승인 상태를 뜻하지 않는다. Admin Console 디자인 파일/프레임은 사용자 인계 시 확인한다.
 - 승인 시 파일 링크뿐 아니라 각 구현 대상 프레임의 `node-id`가 포함된 selection 링크와 승인 범위를 받는다. 필요하면 이름 있는 버전, Ready for dev 상태, 변경 이력, 화면별 반응형/상태/인터랙션 요구사항을 함께 기록한다.
 - 프론트 담당 runner의 Figma MCP 접근을 검증한다. Figma Remote MCP(https://mcp.figma.com/mcp)를 지원하는 실제 runner(Codex/Claude Code 등)에 인증한다. Cezar Manager의 접근과 하위 runner의 접근은 별도로 검증한다. 토큰/인증 정보는 저장소에 커밋하지 않는다.

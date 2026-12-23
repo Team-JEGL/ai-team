@@ -39,8 +39,16 @@
 | `reward.experience.events` | reward-service | `experience-account/<userId>` | **`reward.experience.granted.v1`**, `reward.experience.corrected.v1`(예약, 정정 정책 D-B11) | user-service |
 | `reward.point.events` | reward-service | `point-account/<userId>` | **`reward.point.credited.v1`**, `reward.point.debited.v1`(예약) | (notification-service: 선택) |
 | `reward.level.events` | reward-service | `user-level/<userId>` | **`reward.level.increased.v1`** | badge-service, notification-service, user-service |
-| `badge.award.events` | badge-service | `award/<awardId>` | **`badge.award.granted.v1`**, `badge.award.revoked.v1`(예약) | user-service, notification-service |
+| `badge.award.events` | reward-service (봉투 `/badge-service`) | `award/<awardId>` | **`badge.award.granted.v1`**, `badge.award.revoked.v1`(예약) | user-service, notification-service |
+| `title.award.events` | reward-service | `title-award/<awardId>` | **`title.award.granted.v1`** (발행 보류) | user-service (칭호 장착 시 소유권 확인) |
 | `notification.delivery.events` | notification-service | `delivery/<deliveryId>` | **`notification.delivery.sent.v1`**, `notification.delivery.failed.v1`(예약) | (운영 관측용, 필수 소비자 없음) |
+
+### 지급 이벤트 발행과 순서 (D-V41-45)
+
+- **칭호**. [스키마](../reward-service/events/schemas/title.award.granted.v1.schema.json)는 reward-service #9의 outbox 형식이다. Kafka record key와 봉투 `partitionkey`는 `data.awardId`(UUID v7), `subject`는 `title-award/<awardId>`다. [E1-D09 v2 순서 규칙](../../e1-v0.1.0/README.md#이벤트-일반-규칙)을 따라 `data.version`은 지급 ID별 단조 증가 순번이다. 불변 지급의 최초 이벤트는 버전 1이며, 재발행은 동일한 이벤트 ID와 버전을 유지한다. user-service는 이벤트 ID로 중복 제거하고 같은 지급 ID에 이미 적용한 버전 이하의 이벤트로 소유권 상태를 갱신하지 않는다.
+- **배지**. [기존 v1 스키마](../badge-service/events/schemas/badge.award.granted.v1.schema.json)와 운영 발행 경로를 사용한다. reward-service #8은 기존 `source=/badge-service`, 스키마 URN, `subject=award/<awardId>`와 Kafka key 및 `partitionkey=data.awardId`를 유지한다. v1의 `awardSequence`는 사용자·배지 조합의 획득 횟수다. v1은 `data.version`이 없으므로 소비자는 이벤트 ID로 중복 제거한다.
+- **칭호 릴레이**. **needs platform-common 1.5.0**. common-contracts 1.4.0은 `/reward-service`를 허용하지만 `title.*` 타입을 허용하지 않는다. `ai.*` 봉투 작업도 1.5.0 예정이며 ai-agent-service #1을 기다린다. 칭호 발행 전 배포 봉투로 계약을 검증하고, infrastructure의 `config/kafka/topic-contracts.json`에 `title.award.events`를 등록해 프로비저닝한 뒤 릴레이 보류를 해제한다.
+- 배지 소비자는 user-service와 notification-service다. 칭호의 현재 계약에 등록된 소비자는 user-service다. 지급 회수, 만료, 장착 슬롯 확장은 미결 사항이다.
 
 ## 3. 핵심 흐름
 
@@ -62,12 +70,12 @@ sequenceDiagram
   U-->>U: 프로필 생성 → user.profile.created.v1
   B->>C: POST /challenges/{id}/participations, POST /participations/{id}/completions (사용자 토큰)
   C-->>R: challenge.participation.completed.v1 (rewards 스냅샷)
-  C-->>G: 〃 (BADGE 보상)
   C-->>N: 〃 (완료 알림)
   R-->>U: reward.experience.granted.v1 / reward.point.credited.v1
   R-->>G: reward.level.increased.v1 (임계 통과 시, 같은 트랜잭션 Outbox)
-  G-->>U: badge.award.granted.v1
-  G-->>N: badge.award.granted.v1
+  R-->>U: badge.award.granted.v1
+  R-->>N: badge.award.granted.v1
+  R-->>U: title.award.granted.v1 (릴레이 활성화 후)
   R-->>N: reward.level.increased.v1
   N-->>N: 웹 알림 저장 + SSE 푸시 → notification.delivery.sent.v1
   B->>U: GET /api/v1/profiles/me (레벨·XP·배지 수 반영, 최종 일관성)
@@ -87,7 +95,7 @@ sequenceDiagram
 ## 4. 스키마 작성 규칙
 
 - JSON Schema 2020-12, 파일명 `<type>.schema.json`, `$id` = `urn:team-jegl:contracts:<service>:event:<type>`.
-- 각 이벤트 스키마는 `allOf`로 봉투를 참조하고 `type`·`source`·`subject`·`dataschema`를 `const`/`pattern`으로 고정한다.
+- 각 이벤트 스키마는 `allOf`로 봉투를 참조하고 `type`·`source`·`subject`·`dataschema`를 `const`/`pattern`으로 고정한다. 칭호 초안은 배포 봉투에서 타입을 허용할 때까지 outbox 형식을 자체 검증한다.
 - 비표준 주석 키워드: `x-topic`, `x-producer`, `x-consumers`, `x-partition-key`(data 내 JSON Pointer; 검증 스크립트가 `partitionkey`와 일치 여부 확인).
 - 예시: `events/examples/<type>/valid-*.json`(통과해야 함), `invalid-*.json`(실패해야 함). 예시의 수치(XP 10 등)는 **테스트 픽스처이며 정책 값이 아니다**.
 - 서비스 저장소로 옮길 때 봉투 `$ref`(`urn:…:cloudevent-envelope:1`)는 platform-common이 배포하는 스키마로 해석한다(D-C11).

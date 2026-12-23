@@ -30,7 +30,7 @@
 | 참조 | 확정 후 적용할 사항 |
 | --- | --- |
 | D-B13 · Q-36 | 감사 데이터 보존 기간 및 삭제·익명화 정책 |
-| D-B16 · Q-13 · Q-36 | 변경·조회·승인 권한과 역할 매트릭스, 고위험 승인 범위. [기존 권한 초안 §6](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스--미확정-d-b16)과 관리자 MFA 요구를 따른다. |
+| D-B16 · Q-13 · Q-36 | 변경·조회·승인 권한과 역할 매트릭스, 고위험 승인 범위. [기존 권한 초안 §6](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md#6-권한-매트릭스-d-b16)과 관리자 MFA 요구를 따른다. |
 | Q-36 | 환경별 사용 승인, 배포 순서·시점, 점진 적용 범위와 롤백 정책 |
 
 결정 출처는 [V4.1 §14 Decision Log](../../../docs/common-platfom/DECISIONS.md#14-decision-log--확정-방향과-미결-상세-정책)와 [기존 계약의 미결 목록](../v0.1.0-draft/DECISIONS_PENDING.md)이다.

@@ -17,7 +17,7 @@
 |---|---|---|
 | Authorization Server / OpenID Provider | auth-service | 토큰 발급, JWKS 공개, 세션·로그아웃 |
 | 기밀 클라이언트 (사용자 위임) | web-bff | Authorization Code + PKCE(S256), Refresh Token Rotation. 토큰은 BFF 서버 측에만 보관 |
-| 기밀 클라이언트 (서비스 자체) | web-bff, `svc-<service>` | Client Credentials |
+| 기밀 클라이언트 (서비스 자체) | web-bff, `svc-<service>` (`svc-auth-service`, `svc-notification-service`, `svc-ai-agent`, `svc-ai-gateway`) | Client Credentials |
 | Resource Server | 각 서비스 `/api/v1/**` | Bearer JWT 검증 |
 | 브라우저 | platform-web | **토큰을 받지 않는다.** BFF 세션 쿠키만 보유 |
 
@@ -63,7 +63,7 @@
 | `jti` | MUST | MUST | 토큰 고유 ID. 향후 폐기 목록·재사용 탐지 대비 |
 | `client_id` | MUST | MUST | 토큰을 받은 클라이언트 |
 | `scope` | MUST | MUST | 공백 구분 문자열(RFC 9068/8693). §5 카탈로그 값만 |
-| `roles` | MUST | 금지 | 배열. `USER`, `MODERATOR`, `ADMIN`, `SUPER_ADMIN`(SECURITY 초기 역할). 세부 권한은 §6(미확정) |
+| `roles` | MUST | 금지 | 배열. `USER`, `MODERATOR`, `ADMIN`, `SUPER_ADMIN`(SECURITY 초기 역할). 세부 권한은 §6 |
 | `auth_time` | MUST | 금지 | 사용자 인증 시각 |
 | `amr` | MUST | 금지 | RFC 8176 값. MFA 완료 시 `mfa` 포함(TOTP는 `otp`도 포함). 관리자 작업 MFA 판정 근거 |
 | `acr` | MAY | 금지 | 사용 시 값 목록 D-C22 |
@@ -96,38 +96,51 @@ UI 숨김으로 권한을 대신하지 않는다(SECURITY). 2~7 중 하나라도
 - 명명: OIDC 표준(`openid`, `profile`, `email`, `offline_access`) + `<domain>[.<resource>]:<action>`.
 - 전체 목록·audience·허용 클라이언트: [`scopes.yaml`](scopes.yaml). OpenAPI 각 operation의 `security`에 필요한 scope가 명시되며, 검증 스크립트가 미등록 scope를 실패로 처리한다.
 - web-bff 사용자 토큰은 `kind: user` scope 묶음을, 각 서비스는 자기 `kind: service` scope만 받는다(최소 권한). 서비스별 Client ID·자격 증명 분리(SECURITY).
-- `kind: admin` scope(`challenge:manage`, `badge:manage`)는 **존재만 예약**한다. 어떤 역할이 받는지는 §6과 함께 결정한다.
+- `auth.ai-account:provision`(`kind: service`, `aud: auth-service`, `svc-ai-agent` 전용)은 내부 AI 계정 프로비저닝·조회 API에 사용한다(D-V41-42).
+- `user.ai-profile:write`(`kind: service`, `aud: user-service`, `svc-ai-agent` 전용)은 내부 AI 프로필 API(`PUT`·`GET /api/v1/internal/ai-profiles/{userId}`)에 단일 scope로 사용한다. 별도의 read scope는 만들지 않는다(D-V41-43).
+- `social.relationship.internal:read`(`kind: service`, `aud: social-service`, 허용 클라이언트 `svc-content`·`svc-activity`)은 `client_credentials`로 발급하며 social 내부 관계 일괄 조회 API(`POST /api/v1/internal/relationships/lookup`)에만 쓴다. 사용자 scope `social.relationship:read`(내 관계 조회)와 다른 scope이며, 사용자 토큰으로는 호출할 수 없다. scope 등록은 `e1-v0.1.0`·`community-v0.1.0`의 `scopes.yaml`에 있다(draft에는 `social-service` audience가 없어 클라이언트 `svc-content`·`svc-activity`만 등록한다)(D-V41-46~48·50).
+- `badge:manage`(D-V41-42)와 `badge.award:read`(D-V41-44)의 `audience`는 `reward-service`다(배지 소유: reward-service, #8). `scopes.yaml`의 `audiences`에서 더 이상 참조되지 않는 `badge-service` 항목을 제거했다.
+- E2-01 감상 기록 API는 `aud`에 `activity-service`가 포함된 사용자 Access Token을 요구한다(D-V41-49). 조회(GET)에는 `activity.record:read`, 생성·정정(POST)에는 `activity.record:write`가 필요하다. 두 scope는 Authorization Code + PKCE 사용자 위임으로 `web-bff`에만 부여한다. Project-B 데스크톱 클라이언트에 부여하려면 등록 시 별도 승인을 받아야 한다.
+- `kind: admin` scope 중 콘텐츠(`content.review:manage`, `content.category:manage`), 챌린지·배지(`challenge:manage`, `badge:manage`), AI 관리·Kill Switch(`ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)의 발급 조건은 §6을 따른다(D-B16, D-V41-42). 나머지 관리자 scope 역할 매핑은 §6과 함께 결정한다.
 
-## 6. 권한 매트릭스 — **미확정 (D-B16)**
+## 6. 권한 매트릭스 (D-B16)
 
-SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매트릭스 미확정". 이 초안은 값을 채우지 않는다.
+SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매트릭스 미확정". 콘텐츠 관리자 scope 2종은 2026-12-11 사용자 결정(D-B16)으로, 챌린지·배지 및 AI 관리·Kill Switch scope 5종(`challenge:manage`, `badge:manage`, `ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)은 2026-12-14 사용자 결정(D-V41-42)으로 동일한 발급 조건을 확정했다. 세부 역할 분리(`MODERATOR`·`SUPER_ADMIN`, Kill Switch 승인자/해제자 분리 등)와 나머지 권한 매핑은 필요할 때 별도로 결정한다.
 
 | 권한(작업) | USER | MODERATOR | ADMIN | SUPER_ADMIN |
 |---|---|---|---|---|
-| 챌린지 생성·수정·게시 (`challenge:manage`) | | | | |
-| 배지 정의 생성·수정 (`badge:manage`) | | | | |
-| 배지 수동 지급·회수 | | | | |
+| 챌린지 생성·수정·게시 (`challenge:manage`) | — | — | 조건부 발급(아래 참조) | — |
+| 배지 정의 생성·수정·수동 지급·회수 (`badge:manage`, `aud: reward-service`) | — | — | 조건부 발급(아래 참조) | — |
 | XP 지급·정정 | | | | |
 | 재화 조정 | | | | |
 | 레벨 정책(표) 변경 | | | | |
 | 계정 상태 변경(비활성화 등) | | | | |
 | 역할 부여·회수 | | | | |
 | 감사 기록 조회 | | | | |
+| 콘텐츠 검수 결정 (`content.review:manage`) | — | — | 조건부 발급(아래 참조) | — |
+| 카테고리 추가·수정 (`content.category:manage`) | — | — | 조건부 발급(아래 참조) | — |
+| AI 에이전트 관리 (`ai.agent:admin`) | — | — | 조건부 발급(아래 참조) | — |
+| AI Kill Switch 승인 (`ai.kill-switch:approve`) | — | — | 조건부 발급(아래 참조) | — |
+| AI Kill Switch 해제 (`ai.kill-switch:release`) | — | — | 조건부 발급(아래 참조) | — |
+| 확정 관리자 scope 발급 제한(D-B16, D-V41-42) | — | — | 위 발급 조건 적용 | `ADMIN` 역할 없이 `SUPER_ADMIN`만 있으면 위 확정 scope 모두 미발급 |
 
-확정 시: (a) 표 채움 → (b) `scopes.yaml`의 admin scope와 역할 매핑 → (c) 각 OpenAPI의 `x-pending-decision: [D-B16]` 제거.
+확정된 관리자 scope 7종(`content.review:manage`, `content.category:manage`, `challenge:manage`, `badge:manage`, `ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)은 **`HUMAN` 계정(`account_type = 'HUMAN'`)** 이 `ADMIN` 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 `administrator` 값을 재조회한 결과가 `true`일 때만 발급한다. 하나라도 충족하지 않으면 해당 scope를 빼고 토큰을 발급한다. `AI_AGENT` 계정은 일반 로그인·OAuth 인가·관리자 MFA 대상이 아니므로 어떤 관리자 scope도 발급받지 못한다. 역할 분리는 나중에 필요할 때 결정한다.
+
+나머지 권한 매핑 확정 시: (a) 표 채움 → (b) `scopes.yaml`의 admin scope와 역할 매핑 → (c) 각 OpenAPI의 `x-pending-decision: [D-B16]` 제거.
 관리자 MFA 필수(SECURITY)는 권한 매트릭스와 무관하게 이미 확정된 규칙이므로 §4.2-7에 반영했다.
 
 ## 7. 서비스 간 인증
 
 | 경우 | 방식 |
 |---|---|
-| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
+| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회, `svc-ai-agent`→auth AI 계정 프로비저닝, `svc-ai-agent`→user AI 프로필 등록·조회) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
 | 사용자 대리 호출 (web-bff → 내부 서비스) | BFF가 보유한 사용자 Access Token을 그대로 `Authorization`에 전달. `aud`에 대상 서비스 포함 필요(D-C01) |
 | 내부 서비스 → 다른 내부 서비스로 **사용자 토큰 재전달** | 금지(제안). 필요해지면 Token Exchange(RFC 8693) 도입을 별도 승인 |
 | 비동기(Kafka) | 토큰을 이벤트에 넣지 않는다. 생산자 인증은 Kafka SASL/ACL(운영, DEVELOPMENT_STANDARDS) |
 
 클라이언트 인증 방식(토큰 엔드포인트): `private_key_jwt`(RFC 7523) 권장 vs `client_secret_basic` — **D-C02**. 어떤 방식이든 비밀은 Secret 저장소로만 주입하고 로그 금지.
 Timeout·Retry·Circuit Breaker 수치는 기술 검증 항목(DECISIONS). 토큰 엔드포인트 호출은 멱등이 아니므로 자동 재시도는 네트워크 연결 실패에 한해 1회(제안).
+AI 계정 프로비저닝(`POST /api/v1/internal/ai-accounts`)은 `svc-ai-agent` 전용 동기 흐름으로 처리하며 `auth.account.activated.v1` 이벤트를 발행하지 않는다(`AI_PROVISIONED` 이벤트 확장 없음, D-V41-42).
 
 ## 8. 브라우저·BFF 세션 (요약, 상세는 web-bff 계약)
 
@@ -143,7 +156,7 @@ Timeout·Retry·Circuit Breaker 수치는 기술 검증 항목(DECISIONS). 토�
 | Resource Server 401 | `WWW-Authenticate: Bearer error="invalid_token"` (RFC 6750) + Problem `AUTH_UNAUTHENTICATED` | 서명·만료·issuer·audience 실패 |
 | Resource Server 403 scope | `WWW-Authenticate: Bearer error="insufficient_scope", scope="<필요 scope>"` + Problem `AUTH_INSUFFICIENT_SCOPE` | |
 | Resource Server 403 권한 | Problem `AUTH_FORBIDDEN` / `AUTH_MFA_REQUIRED` / `AUTH_ACCOUNT_INACTIVE` | |
-| 계정 REST API | Problem Details (CONVENTIONS §1) | `AUTH_VERIFICATION_TOKEN_INVALID` |
+| 계정 REST API | Problem Details (CONVENTIONS §1) | `AUTH_VERIFICATION_TOKEN_INVALID`, `AUTH_ACCOUNT_NOT_FOUND` |
 
 `error_description`·`detail`에 검증 실패의 구체 원인(어느 claim이 틀렸는지)을 노출하지 않는다. 원인은 서버 로그(민감정보 제외)에만 남긴다.
 

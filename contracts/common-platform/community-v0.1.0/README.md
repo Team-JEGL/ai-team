@@ -9,7 +9,7 @@
   - Asset 실제 연동: V41-C1 병합 시점에는 Asset 계약과 서비스가 없었다. 이후 Asset HTTP·이벤트 계약이 #31·#32로 병합됐다. CT-20·21·23·24·27~29의 서비스 검증은 [Asset·Community 통합 검증 인계](../../../docs/common-platfom/ASSET_COMMUNITY_INTEGRATION_HANDOFF.md)의 선행 조건을 충족한 뒤 실행한다.
   - 공통 계약: 봉투 1.2.0과 `resource-publication` 1.0.0은 제안 사본이다. platform-common에 반영·배포되지 않았다(main `a90da95` 기준).
   - 연결 작업: community-service 저장소, community DB, infrastructure Topic 선언이 없다. 저장소는 Q-32 community 부분이 확정됐다(2026-12-07, D-V41-13). Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성하며, 아직 만들지 않았다.
-- 그대로 두는 것: Q-08과 C1-P01~P06 등 미결 정책값은 값 없이 예약된 상태다(DECISIONS_PENDING).
+- Q-08 확정(D-V41-17, 2026-12-10): SpaceRole은 OWNER·ADMIN·MEMBER이며, 가입 방식은 공간별 자유 가입·신청 후 승인·초대 전용 중 선택한다. 인원 상한은 설정값이다. #11 그룹 계약과 대응하며, 확정 정책은 후속 계약에 반영한다. C1-P01~P06 등 미결 정책은 구조를 예약했다(DECISIONS_PENDING).
 요구: `docs/common-platfom/ROADMAP.md` 7.3 B-3, `PLATFORM_REQUIREMENTS.md` V4.1 §5, `ARCHITECTURE_GAP_ANALYSIS.md` C-02·C-06a·G41-04·G41-17, `MIGRATION_PLAN.md` 5장 G1.
 확정 결정: Q-27(Group은 Community로 시작, D-V41-07), Q-30(공개 모델은 Q-04 값 유지 + 매핑, D-V41-09), Q-29(CloudEvents 유지, D-V41-10).
 
@@ -41,7 +41,7 @@
 | [OPENING_FLOW](OPENING_FLOW.md) | 개설권 흐름(Asset 예약 → 생성 대기 → Asset 확정 → 활성화, 실패 시 해제·보상 확인 후 종결, 예약 결과 미확인 `UNKNOWN` 표현과 재시도, 예약 없음 종결 근거 `notReservedBasis`, Asset 의존 계약(예약 키 단일 성립·차단)) 상태별 필드 조합 표 O1~O14(1.1)) (AC 2) |
 | [ACCESS_DECISION](ACCESS_DECISION.md) | 승인된 노출 근거 E1~E7, 접근 판정 순서(앞 단계 DENY 우선), 미결 정책과의 관계 (AC 2·3·5) |
 | [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) | 공통 공개 계약과 Q-04 매핑(C-06a), 봉투 1.2.0 변경 요청 (AC 4) |
-| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08, Q-14 등), 기술 선택 (AC 5) |
+| [DECISIONS_PENDING](DECISIONS_PENDING.md) | 확정 반영, Q-08 확정 정책의 후속 계약 반영, `x-pending-decision` 예약(C1-P01~P06, Q-08 잔여 세부, Q-14 등), 기술 선택 (AC 5) |
 | [CONTRACT_TESTS](CONTRACT_TESTS.md) | V4.1 §13 첫 항목 계약 테스트 목록 CT-01~CT-22, 개설권 정산·#11 호환·하위 공간 보류 CT-23~CT-26, 예약 응답 유실·지연 요청·최종 확인 CT-27~CT-29 (AC 6) |
 | [VERIFICATION](VERIFICATION.md) | 검증 명령과 결과 (AC 1) |
 

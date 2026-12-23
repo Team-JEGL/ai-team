@@ -160,7 +160,7 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 
 ## 3. 저장소 및 책임
 
-이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/project-automation.test.mjs`(Node)와 `tests/Test-ProjectAutomation.ps1`(Windows PowerShell)이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. E1 착수 준비로 `social-service`와 `content-service`를 추가했다. 두 저장소는 E1 착수 시 42jeelee로 비공개 생성할 계획이다. `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
+이 표는 global-instructions의 P1-b 판정에 쓰이고, `tests/project-automation.test.mjs`(Node)와 `tests/Test-ProjectAutomation.ps1`(Windows PowerShell)이 `config/repositories.psd1`의 저장소 목록과 **정확히 일치하는지** 검사한다. 마일스톤 2 착수 준비로 `social-service`, `content-service`, `community-service`, `asset-service`에 공개 생성(`Visibility = Public`)을 명시했다. 실제 생성은 사용자가 42jeelee 계정으로 실행하며, 필수 CI에 비밀정보 스캔을 포함한다(Q-02 변경, 2026-12-10). `platform-web`(ggyaal)은 V4.1 §3 프론트 게이트에 따라 **프론트 시작 사용자 승인(`FRONTEND_IMPLEMENTATION_APPROVED = true`) 때 생성하며, 승인 전에는 생성하지 않는다**(Q-31 확정 2026-12-02, DECISIONS D-V41-08. 기존 Q-03 "E1과 함께 생성"을 대체).
 
 | Team-JEGL 저장소 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
@@ -175,19 +175,22 @@ MSA, Polyrepo, Hexagonal Architecture, 서비스별 데이터 소유권, REST �
 | web-bff | 웹 세션, OAuth 클라이언트, API 조합 | Extend | 있음 |
 | social-service | 관계, 추천서, 소셜 피드, 프라이버시 (그룹·초대는 community-service로 이동, D-V41-07) | New | 없음 |
 | content-service | 콘텐츠 카탈로그, 평점, 개인 순위, 컬렉션 | New | 없음 |
+| community-service | 커뮤니티 공간, 멤버십, 가입, 초대 | New | 없음 |
+| asset-service | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
+| activity-service | 활동 기록과 인증 | New | 없음 |
+| ai-agent-service | Agent와 AI Gateway를 별도 모듈과 실행 진입점으로 운영 (D-V41-26) | New | 없음 |
 | platform-web | 사용자 및 관리자 UI (프론트엔드 저장소) | 유지 | 없음 |
 
-**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 7개는 v3 §5로 확정된 서비스다. Q-02(2026-11-30 확정)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소만 비공개로 만든다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
+**v3 계획 서비스 (저장소 생성 전, 카탈로그 미등록).** 아래 5개는 v3 §5로 확정된 서비스이고, `media-service`는 2026-12-22 사용자 결정(D-V41-82)으로 추가했다. Q-02(2026-12-10 변경)에 따라 해당 Expansion Phase 착수 때 그 서비스 저장소의 공개 생성을 카탈로그에 명시한다. 생성에 앞서 `config/repositories.psd1` 항목과 위 저장소 표의 행을 같은 PR에서 함께 추가한다. 그때까지는 이름을 백틱으로 표기해 P1-b 판정과 `tests/project-automation.test.mjs`·`tests/Test-ProjectAutomation.ps1`의 카탈로그 대조 대상에서 뺀다.
 
 | 계획 서비스 | 책임 | v3 상태 | 저장소 현황 (2026-11-30) |
 |---|---|---|---|
 | `recommendation-service` | 시스템 추천 | New | 없음 |
-| `activity-service` | 활동 기록과 인증 | New | 없음 |
 | `schedule-service` | 통합 일정과 참석 | New | 없음 |
 | `deliberation-service` | 범용 절차·숙의·재판·거버넌스 | New | 없음 |
 | `moderation-service` | 신고, 조사, 제재 결정 | New | 없음 |
-| `asset-service` | 아이템, 인벤토리, 지갑, 포인트 원장 | New | 없음 |
 | `commerce-service` | 상점, 거래, 경매, 정산 | New | 없음 |
+| `media-service` | AI 생성 그림 수집·검수·공개 (D-V41-82, 2026-12-22 추가) | New | 없음 |
 
 `badge-service`는 v1.0 표에 있었지만 v3 §5에 없다. v3 §8이 Badge를 Reward 소유로 정했으므로 이 표에서 뺐다. 저장소는 만들어진 적이 없다. Q-01(2026-11-30 확정)에 따라 PR #10에서 카탈로그 항목을 제거했으며 `badge_db`는 보존한다([DECISIONS](DECISIONS.md)).
 
@@ -217,7 +220,7 @@ PostgreSQL 단일 인스턴스에 서비스별 DB와 접근 계정을 분리한�
 
 ```mermaid
 flowchart TB
-  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI
+  BFF[web-bff] --> USER & SOCIAL & COMMU[community] & CONTENT & REC & ACT & CHAL & SCHED & DELIB & MOD & ASSET & COM & REW & NOTI & MEDIA[media]
   AUTH[auth] -. account .-> USER
   USER -. profile .-> SOCIAL
   CONTENT -. catalog .-> ACT
@@ -238,6 +241,8 @@ flowchart TB
 
 V4.1 갱신(2026-12-02, D-V41-07): 그룹(공간)·멤버십 이벤트의 발행자는 Social이 아니라 Community다(`community.space.events`, `community.membership.events`). Social은 관계(`social.relationship.events`)와 추천서만 발행한다. `social.group.events`는 superseded다.
 
+2026-12-22 추가(D-V41-82·89): web-bff → media-service는 비공개·승인 대기 그림 조회 경로다. 공개 사본은 `img.ggyaal.com`에서 바로 제공되므로 이 경로를 거치지 않는다.
+
 순환 구조는 두 곳이다. 각 방향의 통신 수단을 다르게 정해 결합을 끊는다.
 
 - commerce ↔ asset: commerce → asset은 예약·확정·해제를 동기 REST로 호출한다. 즉시 결과가 필요하기 때문이다. asset → commerce는 `asset.transaction.events`로만 알린다.
@@ -257,6 +262,7 @@ V4.1 갱신(2026-12-02, D-V41-07): 그룹(공간)·멤버십 이벤트의 발행
 | asset-service 신설 (Item·Inventory·Wallet 단일 서비스) | 포인트와 아이템 교환을 하나의 ACID 트랜잭션으로 처리해야 한다(트랜잭션 일관성, v3 §6.11) |
 | commerce-service 신설 | 주문·입찰·정산 상태는 자산 이동과 수명이 다르다. 최종 이동은 asset 트랜잭션에 위임한다 |
 | badge-service 미생성, reward 흡수 | v3 §8이 Badge를 Reward 소유로 정했다. 저장소가 없어 이관 비용이 없다. v3 지시로 확정됐고 ADR 028을 대체한다. Q-01로 확정됐다. 남은 일은 카탈로그 정리 PR이다 |
+| media-service 신설 (2026-12-22, D-V41-82) | 그림 수집·검수·공개는 재화·아이템 원장과 트랜잭션을 공유하지 않고 수명 주기(검수 대기·반려 삭제)와 저장소(R2)가 다르다(도메인 책임, 독립 확장). asset-service는 재화·아이템만 맡는다 |
 | 포인트 원장 reward → asset 이관 | v3 §8이 Point Balance를 Asset 소유로 정했다. 절차는 [MIGRATION_PLAN 3장](MIGRATION_PLAN.md#3-포인트-원장-reward--asset-이관) |
 | AI Gateway 미분리 | v3 §12에 따라 deliberation 내부 모듈(AI Agent)과 공통 인터페이스로 시작한다 |
 
@@ -274,6 +280,7 @@ v3 §10에 따라 저장소 설정의 실제 버전을 기준으로 유지한다
 | Kafka | 4.3.1 KRaft 단일 브로커 | infrastructure `compose.yaml`, PR #2·#6 |
 | PostgreSQL / Redis | 18.7 / 8.10.3 | infrastructure `compose.data.yaml` |
 | Object Storage (로컬·CI) | SeaweedFS 4.55 (MinIO 아님) | infrastructure PR #5 → GAP-12 |
+| Object Storage (운영, 생성 이미지) | Cloudflare R2, 공개 도메인 `img.ggyaal.com` (그 밖의 운영 저장은 OCI 계획 유지) | DECISIONS D-V41-80·81 (2026-12-22) |
 | 메일 (로컬·CI / 운영) | Mailpit / Resend | infrastructure PR #5, notification-service README |
 
 프론트엔드 스택(React, TypeScript, Vite 등)은 v1.0 기준을 유지한다. platform-web 저장소가 없어 실제 버전은 미확인이다.

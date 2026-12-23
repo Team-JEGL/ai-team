@@ -411,7 +411,7 @@ ADR 037은 "platform-web 내부 관리자"다. V4.1 §4는 "Admin frontend는 �
 |---|---|---|
 | T-G platform-web, E1-06·E2-05·E3-05·E4-04·E5-05·E6-04·E7-04·E8-04의 화면 부분, Admin Console UI | `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(V4.1 §3) | 사용자 명시 승인. AGENTS "프론트엔드 승인 상태" |
 | E1-03 그룹(→ community), community-service 저장소, community DB·Topic | Q-27 확정(2026-12-02, Community로 시작). V41-C1 승인은 충족됐다(2026-12-07, #24 `840ef90`). 저장소는 Q-32 community 부분이 확정됐다(2026-12-07, D-V41-13). Community 개발 착수 때 `Team-JEGL/community-service`를 공개로 생성하며, 아직 만들지 않았다. 역할 실제 값(Q-08, ROADMAP 4.2 E1-03 선행)은 미결이고, 계약에는 구조만 있다 | Community 개발 착수(저장소 생성·카탈로그·DB·Topic 연결). E1-03 완료에는 Q-08도 필요하다 |
-| E1-02 social Relationship | Q-07 팔로우 부분 확정(2026-12-02, 공개 즉시·비공개 승인). 차단·뮤트 세부 효과는 미확정. social 저장소 생성은 Q-02로 승인된 범위지만 이번 작업은 만들지 않는다 | Q-07 차단·뮤트 세부 결정(또는 해당 부분 예약 후 착수) |
+| E1-02 social Relationship | Q-07 팔로우 부분 확정(2026-12-02, 공개 즉시·비공개 승인). 차단·뮤트 세부 효과는 확정(D-V41-16). social 저장소 생성은 Q-02로 승인된 범위지만 이번 작업은 만들지 않는다 | Q-07 차단·뮤트 세부 효과는 D-V41-16 참조 |
 | E1-04·E1-05 content | content 저장소 생성(Q-02 승인 범위). E1-05는 Q-09가 필요. 공개 계약은 Q-30 확정(기존 값 유지 + 매핑) | 저장소 생성 착수, Q-09 결정 |
 | E3-01 challenge 그룹·전체 참여, E2-02 schedule, E4-02, E5-01 | E1-03(→ community, Q-27 확정) | community 계약(V41-C1) 승인은 충족됐다(2026-12-07). 남은 조건은 community 멤버십 조회 API 구현(E1-03, 착수 때 저장소 생성)이다 |
 | E7-00 auth 역할·roles claim(V4.1 Phase 1 Admin 인증) | D-B16 권한 매트릭스, Q-13 | 결정 후 |

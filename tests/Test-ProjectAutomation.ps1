@@ -116,6 +116,25 @@ exit 0
         & $initializer -Repository $rejected @parameters | Out-Null
         Assert ($LASTEXITCODE -eq 2 -and !(Test-Path "$fixture/github.log")) "허용 목록/계정 차단: $rejected"
     }
+    $infrastructureEntry = "(?m)^([ \t]*'infrastructure'[ \t]*=[ \t]*@\{[^\r\n}]*)(\})"
+    Assert ([regex]::IsMatch($catalog, $infrastructureEntry)) '공개 범위 테스트용 infrastructure 카탈로그 항목'
+    try {
+        Set-Content $catalogPath ($catalog -replace $infrastructureEntry, ('$1' + "; Visibility = 'Internal' " + '$2'))
+        $invalid = & $initializer -Repository infrastructure -Apply @parameters
+        Assert ($LASTEXITCODE -eq 2 -and
+            ($invalid | Where-Object { $_.Step -eq 'catalog' -and $_.Detail -like '*Visibility*' }) -and
+            !(Test-Path "$fixture/github.log")) '잘못된 공개 범위는 GitHub 호출 전에 거절'
+
+        Set-Content $catalogPath ($catalog -replace $infrastructureEntry, ('$1' + "; Visibility = 'Public' " + '$2'))
+        $publicPreview = & $initializer -Repository infrastructure @parameters
+        $publicRemote = $publicPreview | Where-Object Step -eq remote
+        Assert ($LASTEXITCODE -eq 0 -and $publicRemote.Status -eq 'planned' -and
+            $publicRemote.Command -ceq 'repo create Team-JEGL/infrastructure --public --add-readme') '공개 저장소 dry-run 생성 명령'
+        Assert (!(Get-Content "$fixture/github.log" | Where-Object { $_ -like 'repo create *' })) '공개 저장소 dry-run은 GitHub 생성 미호출'
+    } finally {
+        Set-Content $catalogPath $catalog
+    }
+    Write-Host 'PASS: 잘못된 공개 범위 사전 차단 및 공개 저장소 생성 계획'
     $preview = & $initializer -Repository infrastructure @parameters
     Assert ($LASTEXITCODE -eq 0) "dry-run 실패: $($preview.Detail -join ' | ')"
     Assert (($preview | Where-Object Step -eq remote).Status -eq 'planned') 'dry-run 생성 계획'

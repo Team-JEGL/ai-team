@@ -17,8 +17,9 @@ const EXPECTED = 'node {{ root_path }}/../../ai-team/scripts/configure-worktree.
 const NOREPLY = '108860070+42jeelee@users.noreply.github.com';
 const SSH = process.platform === 'win32' ? 'C:/Windows/System32/OpenSSH/ssh.exe' : 'ssh';
 const sshCommand = key => `${SSH} -F none -o HostName=github.com -o User=git -o IdentitiesOnly=yes -o BatchMode=yes -i "${key.replaceAll('\\', '/')}"`;
-// The key the shipped catalog selects on this OS (darwin: ~/.ssh/jeelee_github, otherwise legacy name).
-const catalogKey = home => (process.platform === 'darwin' ? path.join(home, '.ssh/jeelee_github') : path.join(home, '.ssh/id_ed25519_jeelee'));
+const backendKeyNames = { darwin: 'jeelee_github', linux: 'github_backend' };
+const catalogKey = home => path.join(home, '.ssh', backendKeyNames[process.platform] ?? 'id_ed25519_jeelee');
+const fixtureKeys = [...Object.values(backendKeyNames), 'id_ed25519_jeelee'];
 
 function sh(cmd, args, opts = {}) {
     const r = spawnSync(cmd, args, { encoding: 'utf8', ...opts });
@@ -90,8 +91,8 @@ test('catalog: psd1 parses nested Identities; Windows roots fall back to the che
     assert.equal(catalog.Repositories['web-bff'].Login, '42jeelee');
     assert.equal(catalog.Repositories['web-bff'].Create, true);
     assert.equal(catalog.Repositories['platform-web'].Login, 'ggyaal');
-    assert.deepEqual(catalog.Identities.jeelee, { Name: '42jeelee', Email: NOREPLY, SshKey: { darwin: '~/.ssh/jeelee_github' } });
-    assert.deepEqual(catalog.Identities.ggyaal, { Name: 'ggyaal', Email: '72740806+ggyaal@users.noreply.github.com', SshKey: { darwin: '~/.ssh/ggyaal_github' } });
+    assert.deepEqual(catalog.Identities.jeelee, { Name: '42jeelee', Email: NOREPLY, SshKey: { darwin: '~/.ssh/jeelee_github', linux: '~/.ssh/github_backend' } });
+    assert.deepEqual(catalog.Identities.ggyaal, { Name: 'ggyaal', Email: '72740806+ggyaal@users.noreply.github.com', SshKey: { darwin: '~/.ssh/ggyaal_github', linux: '~/.ssh/github_frontend' } });
     assert.ok(path.isAbsolute(catalog.TeamRoot) && path.isAbsolute(catalog.ProjectsRoot));
     if (process.platform !== 'win32') assert.ok(!catalog.TeamRoot.includes('C:'));
     assert.deepEqual(lib.parsePsd1("@{ A = 'it''s'; B = @{ 'x-y' = $true; n = 3 } # c\n}"), { A: "it's", B: { 'x-y': true, n: 3 } });
@@ -114,7 +115,7 @@ test('expandKeyPath: ~ expansion, Windows paths, relative and foreign paths reje
 });
 
 test('catalog identity without ~/.gitconfig-<profile>: update dry-run/apply, then the hook runs through bash', async t => {
-    const f = fixture(t, { keys: ['jeelee_github', 'id_ed25519_jeelee'] });
+    const f = fixture(t, { keys: fixtureKeys });
     assert.ok(!fs.existsSync(path.join(f.home, '.gitconfig-jeelee')));
     const updater = path.join(f.team, 'scripts/update-worktree-hooks.mjs');
     const original = fs.readFileSync(f.configFile, 'utf8');
@@ -177,12 +178,12 @@ test('fails before writing anything when the key or identity values are missing'
     const missingKey = fixture(t, { gitconfig: true });
     let r = missingKey.runHook();
     assert.equal(r.code, 1);
-    assert.match(r.out, /SSH 키 파일을 찾을 수 없습니다: .*(jeelee_github|id_ed25519_jeelee)/);
+    assert.match(r.out, /SSH 키 파일을 찾을 수 없습니다: .*(jeelee_github|github_backend|id_ed25519_jeelee)/);
     noWrites(missingKey);
 
     const catalog = lib.parsePsd1(fs.readFileSync(path.join(repo, 'config/repositories.psd1'), 'utf8'));
     delete catalog.Identities.jeelee.Email;
-    const noEmail = fixture(t, { keys: ['jeelee_github', 'id_ed25519_jeelee'], catalog });
+    const noEmail = fixture(t, { keys: fixtureKeys, catalog });
     r = noEmail.runHook();
     assert.equal(r.code, 1);
     assert.match(r.out, /Name\/Email이 없고/);
@@ -190,7 +191,7 @@ test('fails before writing anything when the key or identity values are missing'
 
     const wrongName = lib.parsePsd1(fs.readFileSync(path.join(repo, 'config/repositories.psd1'), 'utf8'));
     wrongName.Identities.jeelee.Name = 'someone-else';
-    const mismatch = fixture(t, { keys: ['jeelee_github', 'id_ed25519_jeelee'], catalog: wrongName });
+    const mismatch = fixture(t, { keys: fixtureKeys, catalog: wrongName });
     r = mismatch.runHook();
     assert.equal(r.code, 1);
     assert.match(r.out, /배정 계정과 다릅니다/);
@@ -198,7 +199,7 @@ test('fails before writing anything when the key or identity values are missing'
 });
 
 test('hook refuses a worktree of another project and an uncatalogued path', t => {
-    const f = fixture(t, { keys: ['jeelee_github', 'id_ed25519_jeelee'] });
+    const f = fixture(t, { keys: fixtureKeys });
     const script = path.join(f.team, 'scripts/configure-worktree.mjs');
     const other = path.join(f.tmp, 'AI/projects/auth-service');
     fs.mkdirSync(other, { recursive: true });
@@ -249,7 +250,7 @@ test('only exact legacy single commands are replaced; compound commands are kept
     assert.deepEqual(mixed.next.worktreeLifecycle.afterCreate, [{ id: 'c', command: compound }, { id: 'l', command: EXPECTED }]);
     assert.equal(mixed.warnings.length, 1);
 
-    const f = fixture(t, { keys: ['jeelee_github', 'id_ed25519_jeelee'] });
+    const f = fixture(t, { keys: fixtureKeys });
     const config = JSON.parse(fs.readFileSync(f.configFile, 'utf8'));
     config.worktreeLifecycle.afterCreate = [{ id: 'c', command: compound }];
     fs.writeFileSync(f.configFile, JSON.stringify(config, null, 2) + '\n');

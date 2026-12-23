@@ -55,7 +55,7 @@ Project-B의 **제품 화면** 구현은 Common Platform과 **같은 Figma 승�
 | user-service 등 도메인 서비스 | Bearer JWT로 같은 API 사용 | 클라이언트 중립(확인한 범위: user, notification) | A-2 |
 | activity-service(계획) 등 | 접속·활동 상태 저장(필요 시) | 설계 없음 | A-5, PB-D-05 |
 | platform-web(미생성) | 공유 패키지·디자인 토큰을 함께 쓸 구조 | 저장소 없음(D-V41-08, 프론트 승인 때 생성) | A-8, PB-D-03 |
-| Common Design System(Figma) | 데스크톱 전용 요소(알림 팝업, 트레이, 위젯) 포함 여부 | 작업 중(`IN_PROGRESS`), 미확인 | A-8 |
+| Ggyaal Design System(Figma) | 데스크톱 전용 요소(알림 팝업, 트레이, 위젯) 포함 여부 | 작업 중(`IN_PROGRESS`), 미확인 | A-8 |
 | platform-common·contracts | OpenAPI·JSON Schema 산출물로 TypeScript 클라이언트 생성 | 공통 계약 산출물 존재. TS 생성은 아직 없음 | A-8 |
 | infrastructure | 데스크톱이 쓰는 web-bff Bearer 경로 노출 | 라우팅 설정 미확인 | A-2 |
 | Common Platform 결정 대기 항목 | Q-11(정지 시 세션 폐기), Q-22(외부 메신저), Q-28(배포 자원), Q-34(Admin 앱), Q-36(보존기간 등) | 결정 대기 | A-3·A-4·A-5·A-6·A-7 |

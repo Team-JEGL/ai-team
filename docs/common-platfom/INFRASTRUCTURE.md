@@ -5,13 +5,26 @@ v3.0 갱신(2026-11-30): 로컬 Object Storage 표기를 실제 구현(SeaweedFS
 Local 및 Development는 Windows 11 (i9-14900K, DDR5 64GB, RTX 5080, 990 PRO 2TB), Production은 기존 OCI Linux ARM64 서버. 자원 및 이미지 호환성 검증 필요. Docker Compose, GHCR, 서비스별 Dockerfile/개발 Compose 및 infrastructure 중앙 통합 Compose(local/development/production). Kubernetes 제외.
 
 ## 인프라
-Kafka KRaft 단일 브로커, Kafka UI, 영속 볼륨, Health Check, 내부/로컬 호스트 연결, 환경별 설정. ZooKeeper, Connect, Schema Registry, 다중 브로커 초기 제외. 단일 브로커는 HA가 아니다. PostgreSQL 및 Redis 영속 데이터 관리. Object Storage: Local/CI는 SeaweedFS 4.55(infrastructure PR #5로 구현, v1.0의 MinIO 계획 대체), Production은 OCI S3 호환 API; 비용·호환성 검증 필요. 메일: Local/CI Mailpit, 운영 Resend.
+Kafka KRaft 단일 브로커, Kafka UI, 영속 볼륨, Health Check, 내부/로컬 호스트 연결, 환경별 설정. ZooKeeper, Connect, Schema Registry, 다중 브로커 초기 제외. 단일 브로커는 HA가 아니다. PostgreSQL 및 Redis 영속 데이터 관리. Object Storage: Local/CI는 SeaweedFS 4.55(infrastructure PR #5로 구현, v1.0의 MinIO 계획 대체), Production은 OCI S3 호환 API; 비용·호환성 검증 필요. **단, AI 생성 이미지의 운영 저장은 Cloudflare R2를 쓴다(D-V41-80, 2026-12-22).** 그 밖의 운영 객체 저장은 OCI 계획을 유지한다. 아래 "생성 이미지 저장·전달" 절을 본다. 메일: Local/CI Mailpit, 운영 Resend.
 
 ## CI/CD
 PR → Build/Test/Quality/Security → 독립 리뷰 → main → 이미지 빌드/GHCR → Development 자동 배포 → 통합 검증 → 사용자 Production 승인 → OCI 배포 → Health Check. SemVer + SHA 태그, latest 금지. Development에서 검증한 동일 이미지 Digest를 운영에 배포한다(아키텍처 차이 검증 필요). Recreate 방식, 실패 시 이전 정상 이미지 복구. DB 마이그레이션은 별도 복구 계획 및 이전 버전 호환성 고려.
 
 ## 네트워크 및 Secret
-Nginx 외부 진입점, HTTPS, 내부 서비스 및 Kafka/PostgreSQL/Redis 포트 인터넷 공개 금지, SSH 관리 접근 제한. Let's Encrypt + Certbot 자동 갱신, 만료 모니터링. 도메인/DNS 미결정. Local .env, CI GitHub Secrets, Dev/Prod 접근 제한 Secret 파일, .env.example만 Git에 포함. 이미지·로그·테스트 결과에 비밀 정보 금지.
+Nginx 외부 진입점, HTTPS, 내부 서비스 및 Kafka/PostgreSQL/Redis 포트 인터넷 공개 금지, SSH 관리 접근 제한. Let's Encrypt + Certbot 자동 갱신, 만료 모니터링. 도메인/DNS 미결정(공개 이미지 도메인 `img.ggyaal.com`만 확정, D-V41-81). Local .env, CI GitHub Secrets, Dev/Prod 접근 제한 Secret 파일, .env.example만 Git에 포함. 이미지·로그·테스트 결과에 비밀 정보 금지.
+
+## 생성 이미지 저장·전달 (2026-12-22)
+
+[DECISIONS D-V41-79~90](DECISIONS.md#생성-이미지-전달-방식-2026-12-22)의 인프라 원칙이다. 실제 리소스(버킷, 토큰, DNS, 수명 주기 규칙)는 단계마다 사용자 승인을 받고 만든다. 이 문서에는 버킷 이름, 계정 식별자, 토큰, 내부 호스트와 경로를 적지 않는다.
+
+- 저장소: Cloudflare R2. 공개 사본 버킷과 비공개 버킷을 나눈다. LoRA, 학습 데이터, 원본 그림은 비공개 버킷에만 둔다.
+- 공개 제공: `img.ggyaal.com` R2 커스텀 도메인 + Cloudflare 캐시. `r2.dev` 공개 주소는 쓰지 않는다. Nginx 외부 진입점을 거치지 않는다. 핫링크 방지는 `Cross-Origin-Resource-Policy: same-site`만 쓰고 Referer 차단은 하지 않는다.
+- 공개 사본: WebP 1024·512·256. 메타데이터 제거 후 재인코딩하고 AI 생성 표시 XMP를 넣는다. 원본 PNG는 공개하지 않는다. 객체 키는 추측할 수 없는 무작위 토큰이다.
+- 비공개 사본: 생성 원본의 caBX(C2PA로 보이는) 청크를 보존한다. 메타데이터 제거와 XMP 재삽입은 공개 사본에만 적용한다(D-V41-88).
+- 비공개·승인 대기 그림: 브라우저 → web-bff → media-service. media-service가 권한을 확인한 뒤 비공개 버킷에서 읽어 `no-store`로 응답한다.
+- 내부 경로: 생성 측 이미지 API의 서명 URL은 300초이며 media-service의 수집에만 쓴다. media-service → MN56 연결은 Cloudflare Tunnel과 Access로 보호한다. 내부 포트는 인터넷에 열지 않는다.
+- 추론: 생성은 외부 생성 서비스에서만 하고 MN56에서는 추론하지 않는다.
+- 보관: 반려 그림은 30일 뒤 삭제한다. 생성 원본은 자동 삭제하지 않는다. 삭제 규칙은 적용 직전에 다시 승인받는다.
 
 ## 운영
 Actuator, Micrometer, Prometheus, Grafana, Alertmanager, Discord 장애 알림, Structured JSON Logging(timestamp, level, service, traceId, message). Loki, Alloy, OpenTelemetry, Tempo는 추후. 서비스 상태, HTTP 오류/지연, JVM, CPU/디스크, DB/Redis, Kafka Lag, 인증서, 보상 실패 관측.
@@ -93,6 +106,7 @@ v3 §13의 규칙 17·18에 따른 추정이다. **아래 서비스 수치는 �
 | 카카오 알림톡·비즈메시지 | Q-22 |
 | 콘텐츠 외부 API 유료 요금제 | Q-09 |
 | GitHub Team(보호 규칙·필수 리뷰) | Q-24 |
+| Cloudflare R2 무료 한도를 넘는 저장·요청 | D-V41-79·80(리소스 생성 단계별 승인) |
 | 관리형 Kafka·DB 등 매니지드 서비스 | 현재 계획 없음 |
 
 ### V4.1 자원 기준 (2026-12-01)

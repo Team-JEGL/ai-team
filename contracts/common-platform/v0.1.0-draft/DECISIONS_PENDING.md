@@ -15,13 +15,13 @@
 | D-B04 † | 레벨업 보상의 내용·종류 및 순환 보상 차단 규칙 | PLATFORM_REQUIREMENTS "선택적 레벨업 보상", "순환 보상 방지" | 레벨업·배지 → XP 지급 경로를 **계약에 두지 않음**. `causationid` 체인만 준비 | WU-07 레벨업 보상 |
 | D-B05 | 레벨별 필요 XP, 시작 레벨(0/1), 초기 최대 레벨 | DECISIONS | `LevelPolicy` 구조와 `levelPolicyVersion`만 정의, 값 없음 | WU-07 운영 값 |
 | D-B06 | 재화 소비처 | DECISIONS | `POST /point-debits` 예약, 허용 클라이언트 없음 | 차감 기능 |
-| D-B07 | 배지 등급 명칭·단계 | DECISIONS | `tier`는 kebab-case 키 또는 null | WU-09 표시 |
+| D-B07 | 배지 등급 명칭·단계. **출시부터 배지 희귀도 표시 확정(D-V41-76, 2026-12-16)** | DECISIONS | `tier`는 kebab-case 키 또는 null | WU-09 표시 |
 | D-B08 | 도메인 | DECISIONS | `*.invalid` 자리표시자, URN 식별자 | WU-12 HTTPS, D-C05 |
 | D-B09 | 반복 챌린지 초기화 시각/시간대 | DECISIONS | `recurrence` 구조 예약(`type: object|null`), RECURRING 생성 거부 허용 | WU-08 반복형 |
-| D-B10 | 보상 회수 정책(배지 회수 포함) | DECISIONS "보상 회수·정정" | `badge.award.revoked.v1` 예약만 | WU-09 회수, WU-11 |
+| D-B10 | 보상 회수 정책(배지 회수 포함). **배지·칭호 회수 확정(D-V41-59, 2026-12-15), XP·포인트 회수는 미결** | DECISIONS "보상 회수·정정" | `badge.award.revoked.v1` 예약만 | WU-09 회수, WU-11 |
 | D-B11 | XP·재화 정정 및 레벨 재산정(하락 허용 여부) | DECISIONS "보상 회수·정정", PLATFORM_REQUIREMENTS | 원장 `amount ≥ 1`만, `reward.experience.corrected.v1` 예약 | WU-07 관리자 조정, WU-11 |
-| D-B12 | 프로필 공개 범위(비로그인 노출, 타인 배지/완료 이력 공개) | DECISIONS | 공개 프로필 최소 필드, 타인 배지 이력 403(제안) | WU-05 공개 프로필, WU-09 |
-| D-B13 | 개인정보 보존 기간·탈퇴 후 처리 | DECISIONS | `auth.account.withdrawn.v1`만, 서비스별 처리 미정 | WU-05/탈퇴 연동 |
+| D-B12 | 프로필 공개 범위(비로그인 노출, 타인 배지/완료 이력 공개). **타인 배지·칭호 컬렉션은 사용자 선택, 기본 본인만으로 확정(D-V41-64, 2026-12-15). 완료 이력은 미결** | DECISIONS | 공개 프로필 최소 필드, 타인 배지 이력 403(제안) | WU-05 공개 프로필, WU-09 |
+| D-B13 | 개인정보 보존 기간·탈퇴 후 처리. **보류 유지(D-V41-66, 2026-12-15)** | DECISIONS | `auth.account.withdrawn.v1`만, 서비스별 처리 미정 | WU-05/탈퇴 연동 |
 | D-B14 † | 비밀번호 정책(최소 길이·구성·유출 비밀번호 차단) | SECURITY에 값 없음 | `password` 1~256자 기술 상한만 | WU-04a |
 | D-B15 † | 닉네임 규칙(길이·허용 문자·중복 허용·변경 빈도) | PLATFORM_REQUIREMENTS에 값 없음 | 1~64자 기술 상한만 | WU-05 |
 | D-B16 | 관리자 권한 매트릭스(역할 × 작업) | DECISIONS, SECURITY | AUTH_INTERFACE §6 표 **빈칸**, admin scope 존재만 예약 | WU-11 전체, 관리자 API |
@@ -54,7 +54,7 @@
 | D-C22 | `acr` 사용 | 사용 안 함(MFA는 `amr`) | 단계별 `acr` 값 정의 |
 | D-C23 | BFF 세션 쿠키 SameSite | `Lax` + CSRF 토큰 | `Strict`(외부 링크 진입 UX 저하) |
 | D-C24 | 프로필 조회 모델 범위 | user-service는 레벨·누적 XP·배지 수·완료 수 요약만, 목록은 소유 서비스 API를 BFF가 조합 | user-service가 목록까지 복제 |
-| D-C25 | 시스템 이벤트 기반 챌린지 진행 입력 | 다음 초안에서 입력 이벤트 목록 정의(현재 미포함) | — |
+| D-C25 | 시스템 이벤트 기반 챌린지 진행 입력 | [Activity 계약 제안의 SYSTEM_EVENT 입력 목록](../activity-v0.1.0-draft/README.md#challenge-system_event-입력) (E3-02) | — |
 | D-C26 | UUID 대문자 입력 | 거부(400) | 정규화 후 수용 |
 | D-C27 | BFF CSRF 방식 | 세션에 묶인 동기화 토큰(`GET /session` 본문 → `X-CSRF-Token`) + Origin/Sec-Fetch-Site 확인 | Double-submit 쿠키 / SameSite=Strict 단독 |
 | D-C28 | 조합 응답(`GET /me`) 부분 실패 | 필드 null + `degraded[]`, 계정 실패만 503 | 하나라도 실패하면 전체 503 |

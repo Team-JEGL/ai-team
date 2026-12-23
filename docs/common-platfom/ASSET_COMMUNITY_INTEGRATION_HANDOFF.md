@@ -52,7 +52,7 @@ CT-27의 두 변형은 [Community CT-27](../../contracts/common-platform/communi
 
 | 담당 | 확인할 선행 조건 |
 |---|---|
-| Asset·Community | Asset E6-01/V41-A1 및 Community V41-CM1의 대상 저장소·리비전, 테스트 실행 권한과 서비스 CI 확보. Community 저장소는 D-V41-13에 따라 개발 착수 때 `Team-JEGL/community-service`로 공개 생성한다. ROADMAP §4 E1-03과 [§7.5 V41-CM1](ROADMAP.md#75-v41로-새로-생기는-task-계획-미착수)은 이 예외를 명시하며, §7.5 표 아래 비공개 생성 문장은 Q-02 일반 방침이다. D-V41-13 적용 범위는 Community 한 곳이며 adventure·ai-agent의 Q-32는 미결이다. |
+| Asset·Community | Asset E6-01/V41-A1 및 Community V41-CM1의 대상 저장소·리비전, 테스트 실행 권한과 서비스 CI 확보. Community 저장소는 D-V41-13에 따라 개발 착수 때 `Team-JEGL/community-service`로 공개 생성한다. ROADMAP §4 E1-03과 [§7.5 V41-CM1](ROADMAP.md#75-v41로-새로-생기는-task-계획-미착수)에 착수 조건이 있다. 신규 저장소의 공개 생성과 필수 Secret scan CI는 Q-02(D-V41-15)를 따른다. adventure·ai-agent의 생성 시점과 이름(Q-32)은 미결이다. |
 | infrastructure·platform-common | 격리 DB·브로커, 서비스 카탈로그·토픽·브로커 권한, 재현 가능한 테스트 데이터와 결함 주입 수단 확보. 배포 산출물과 테스트 서비스가 실제 소비하는 봉투 버전을 확인한다. |
 | auth-service·Asset·Community | Client Credentials 테스트 클라이언트와 audience·허용 `client_id`·scope 승인. Asset에서 서명·issuer·시각·audience·토큰 종류·scope·허용 호출자 및 자산 소유권 확인. 계약의 scope 허용 목록은 비어 있으며 정산·보상 scope를 분리한다. 보상 호출 권한과 운영 승인 권한은 별개다. |
 | 운영 정책·감사 권한 담당 | 승인 주체·범위·단계, 거부·만료 후 재승인, 보상 형태(Q-36·C1-P05), 감사 조회 권한·범위와 보존·삭제(D-B13·D-B16·Q-13·Q-36)는 미결이다. 격리 환경에서 대기·재시도 불변식을 검증하고, 실제 승인 권한 판정과 감사 조회는 정책 결정 및 접근 승인 뒤 검증한다. |

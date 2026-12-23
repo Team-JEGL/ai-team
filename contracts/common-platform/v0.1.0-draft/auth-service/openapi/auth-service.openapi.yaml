@@ -249,6 +249,234 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+  /api/v1/internal/ai-accounts:
+    post:
+      tags:
+        - internal
+      operationId: provisionAiAccount
+      summary: (서비스 전용) AI 에이전트 계정 멱등 프로비저닝
+      description: |
+        `svc-ai-agent` 서비스 토큰(`client_credentials`, `aud: auth-service`, `scope: auth.ai-account:provision`,
+        `sub == client_id == svc-ai-agent`, `roles`·`sid` 없음) 전용이다.
+        `provisioningKey` 기준으로 멱등 생성한다: 최초 생성 시 UUID v7 계정 ID를 발급하고 즉시 `ACTIVE` 상태의
+        `AI_AGENT` 계정을 만들어 `201 Created`를 반환하며, 같은 `provisioningKey` 재요청 시 기존 계정을 `200 OK`로 반환한다.
+        `auth.account.activated.v1` 이벤트를 발행하지 않고 동기 흐름으로 처리한다(`AI_PROVISIONED` 이벤트 확장 없음, D-V41-42).
+        `AI_AGENT` 계정은 일반 로그인·OAuth 인가·관리자 MFA·비밀번호 재설정·소셜 로그인을 허용하지 않는다.
+      security:
+        - platformOidc:
+            - auth.ai-account:provision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvisionAiAccountRequest"
+            examples:
+              basic:
+                value:
+                  provisioningKey: svc-ai-agent:runner-01
+      responses:
+        "201":
+          description: AI 에이전트 계정 신규 생성됨 (즉시 ACTIVE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAccount"
+              examples:
+                created:
+                  value:
+                    accountId: 019b1e7b-7000-7000-8000-00000000a001
+                    accountType: AI_AGENT
+                    provisioningKey: svc-ai-agent:runner-01
+                    status: ACTIVE
+                    createdAt: 2026-12-14T04:00:00Z
+                    activatedAt: 2026-12-14T04:00:00Z
+        "200":
+          description: 동일 provisioningKey 재요청 — 기존 AI 에이전트 계정 반환 (멱등)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAccount"
+              examples:
+                existing:
+                  value:
+                    accountId: 019b1e7b-7000-7000-8000-00000000a001
+                    accountType: AI_AGENT
+                    provisioningKey: svc-ai-agent:runner-01
+                    status: ACTIVE
+                    createdAt: 2026-12-14T04:00:00Z
+                    activatedAt: 2026-12-14T04:00:00Z
+        "400":
+          description: 입력 검증 또는 JSON 파싱 실패 (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                validationFailed:
+                  value:
+                    type: urn:team-jegl:problem:validation-failed
+                    title: Bad Request
+                    status: 400
+                    instance: /api/v1/internal/ai-accounts
+                    code: VALIDATION_FAILED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "401":
+          description: 토큰 없음, 검증 실패 또는 auth-service audience 누락 (AUTH_UNAUTHENTICATED)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unauthenticated:
+                  value:
+                    type: urn:team-jegl:problem:auth-unauthenticated
+                    title: Unauthorized
+                    status: 401
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_UNAUTHENTICATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "403":
+          description: scope 부족(AUTH_INSUFFICIENT_SCOPE) 또는 svc-ai-agent 전용 서비스 토큰 조건 불충족(AUTH_FORBIDDEN)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                insufficientScope:
+                  value:
+                    type: urn:team-jegl:problem:auth-insufficient-scope
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_INSUFFICIENT_SCOPE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                forbidden:
+                  value:
+                    type: urn:team-jegl:problem:auth-forbidden
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts
+                    code: AUTH_FORBIDDEN
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+  /api/v1/internal/ai-accounts/{accountId}:
+    parameters:
+      - name: accountId
+        in: path
+        required: true
+        description: 조회할 계정 ID(버전 제한 없이 대소문자 구분 없는 정규형 UUID. 미존재 정규형 UUID 또는 HUMAN 계정은 404 AUTH_ACCOUNT_NOT_FOUND, 비정규형 값은 400 VALIDATION_FAILED)
+        schema:
+          type: string
+          format: uuid
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+    get:
+      tags:
+        - internal
+      operationId: getAiAccount
+      summary: (서비스 전용) AI 에이전트 계정 조회
+      description: |
+        `svc-ai-agent` 서비스 토큰(`client_credentials`, `aud: auth-service`, `scope: auth.ai-account:provision`) 전용이다.
+        `AI_AGENT` 계정만 조회한다. 존재하지 않는 계정 ID이거나 `HUMAN` 계정 ID이면 존재 여부를 은닉하기 위해
+        동일하게 `404 AUTH_ACCOUNT_NOT_FOUND`를 반환한다(D-V41-42).
+      security:
+        - platformOidc:
+            - auth.ai-account:provision
+      responses:
+        "200":
+          description: AI 에이전트 계정
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiAccount"
+              examples:
+                found:
+                  value:
+                    accountId: 019b1e7b-7000-7000-8000-00000000a001
+                    accountType: AI_AGENT
+                    provisioningKey: svc-ai-agent:runner-01
+                    status: ACTIVE
+                    createdAt: 2026-12-14T04:00:00Z
+                    activatedAt: 2026-12-14T04:00:00Z
+        "400":
+          description: accountId 경로 파라미터 정규형 UUID 형식 검증 실패 (VALIDATION_FAILED)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                validationFailed:
+                  value:
+                    type: urn:team-jegl:problem:validation-failed
+                    title: Bad Request
+                    status: 400
+                    instance: /api/v1/internal/ai-accounts/not-a-uuid
+                    code: VALIDATION_FAILED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "401":
+          description: 토큰 없음, 검증 실패 또는 auth-service audience 누락 (AUTH_UNAUTHENTICATED)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unauthenticated:
+                  value:
+                    type: urn:team-jegl:problem:auth-unauthenticated
+                    title: Unauthorized
+                    status: 401
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_UNAUTHENTICATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "403":
+          description: scope 부족(AUTH_INSUFFICIENT_SCOPE) 또는 svc-ai-agent 전용 서비스 토큰 조건 불충족(AUTH_FORBIDDEN)
+          headers:
+            WWW-Authenticate:
+              $ref: "#/components/headers/WwwAuthenticate"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                insufficientScope:
+                  value:
+                    type: urn:team-jegl:problem:auth-insufficient-scope
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_INSUFFICIENT_SCOPE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                forbidden:
+                  value:
+                    type: urn:team-jegl:problem:auth-forbidden
+                    title: Forbidden
+                    status: 403
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a001
+                    code: AUTH_FORBIDDEN
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "404":
+          description: AI 계정이 없거나 대상이 HUMAN 계정임 (AUTH_ACCOUNT_NOT_FOUND)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                notFound:
+                  value:
+                    type: urn:team-jegl:problem:auth-account-not-found
+                    title: Not Found
+                    status: 404
+                    instance: /api/v1/internal/ai-accounts/019b1e7b-7000-7000-8000-00000000a002
+                    code: AUTH_ACCOUNT_NOT_FOUND
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
 components:
   securitySchemes:
     platformOidc:
@@ -530,6 +758,44 @@ components:
           type: boolean
         locale:
           type: string
+      additionalProperties: false
+    ProvisionAiAccountRequest:
+      type: object
+      required:
+        - provisioningKey
+      properties:
+        provisioningKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._:@/-]+$
+          description: AI 에이전트 계정 멱등 프로비저닝 키 (공백 불가, 1~128자)
+      additionalProperties: false
+    AiAccount:
+      type: object
+      required:
+        - accountId
+        - accountType
+        - provisioningKey
+        - status
+        - createdAt
+        - activatedAt
+      properties:
+        accountId:
+          $ref: "#/components/schemas/Uuid7"
+        accountType:
+          const: AI_AGENT
+        provisioningKey:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._:@/-]+$
+        status:
+          const: ACTIVE
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        activatedAt:
+          $ref: "#/components/schemas/Instant"
       additionalProperties: false
   parameters:
     PageNumber:

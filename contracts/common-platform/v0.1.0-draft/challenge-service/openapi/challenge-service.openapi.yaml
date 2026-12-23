@@ -8,7 +8,9 @@ info:
   description: |
     챌린지 정의·참여·진행·완료(초안). 완료 시 `challenge.participation.completed.v1`(보상 스냅샷 포함)을 Outbox로 발행한다.
     보상 지급은 reward-service/badge-service가 이벤트로 처리한다(동기 호출 없음).
-    시스템 이벤트 기반 자동 진행(progressMode=SYSTEM_EVENT)의 입력 이벤트 목록은 추후 계약.
+    E3-02의 `SYSTEM_EVENT` 1차 입력은 `activity.record.events` 토픽의 `/activity-service`가 발행하는 `activity.record.created.v1`이다.
+    진행 반영에는 챌린지 유효성·최소 인증 수준을 적용하며, 동일 이벤트 재수신은 멱등하게 처리한다.
+    인증(`activity.record.verified.v1`)과 정정(`activity.record.corrected.v1`)은 후속 이벤트다.
     반복형 초기화 시각·시간대(D-B09)가 미확정이라 `recurrence` 구조는 예약만 한다.
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 servers:

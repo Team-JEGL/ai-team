@@ -1,17 +1,18 @@
 # OAuth2 scope · audience 카탈로그 — E1 계약 초안(e1-v0.1.0)용.
 # 원본: contracts/common-platform/v0.1.0-draft/auth-service/scopes.yaml. 원본 항목은 값 그대로 두고(tools/check-e1.mjs 가 검사),
 # E1 서비스(user 확장·social·content)에 필요한 audience·scope 만 "# --- E1 추가" 아래에 덧붙였다.
-# auth-service 가 실제 등록할 때까지는 제안이다. admin scope 의 역할 매핑은 D-B16 미확정.
+# auth-service 가 실제 등록할 때까지는 제안이다. 확정된 admin scope 의 발급 조건은 아래에 명시하며, 나머지 admin scope 의 역할 매핑은 D-B16 미확정.
 # kind: oidc = OIDC 표준 / user = 사용자 위임(Authorization Code + PKCE, web-bff가 보유) /
-#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임(역할·권한 매핑 미확정 D-B16)
+#       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임
 version: e1-0.1.0-draft
 audiences:
   - auth-service
   - user-service
   - challenge-service
   - reward-service
-  - badge-service
   - notification-service
+  - ai-agent-service
+  - activity-service
   # --- E1 추가
   - social-service
   - content-service
@@ -23,6 +24,18 @@ clients:
     grantTypes: [client_credentials]
   - clientId: svc-notification-service
     grantTypes: [client_credentials]
+  - clientId: svc-ai-agent
+    grantTypes: [client_credentials]
+    description: AI Agent 서비스 클라이언트(D-V41-42). 최소 권한 서비스 토큰(private_key_jwt)을 보유한다.
+  - clientId: svc-ai-gateway
+    grantTypes: [client_credentials]
+    description: AI Gateway 서비스 클라이언트(D-V41-42). 최소 권한 서비스 토큰(private_key_jwt)을 보유한다.
+  - clientId: svc-content
+    grantTypes: [client_credentials]
+    description: content-service 서비스 클라이언트(D-V41-48). 최소 권한 서비스 토큰을 보유하며 social 내부 관계 조회(`social.relationship.internal:read`)에만 쓴다.
+  - clientId: svc-activity
+    grantTypes: [client_credentials]
+    description: activity-service 서비스 클라이언트(D-V41-50). social 내부 관계 조회에만 쓴다.
 scopes:
   - { name: openid, kind: oidc }
   - { name: profile, kind: oidc }
@@ -36,17 +49,25 @@ scopes:
   - { name: 'challenge.participation:read', kind: user, audience: challenge-service, description: 내 참여 조회 }
   - { name: 'challenge.participation:write', kind: user, audience: challenge-service, description: 참여·직접 완료 }
   - { name: 'reward:read', kind: user, audience: reward-service, description: 내 XP·레벨·재화·원장 조회 }
-  - { name: 'badge.award:read', kind: user, audience: badge-service, description: 배지 획득 이력 조회 }
+  - { name: 'badge.award:read', kind: user, audience: reward-service, description: '배지 획득 이력 조회(소유: reward-service, D-V41-44)' }
   - { name: 'notification:read', kind: user, audience: notification-service, description: 내 알림 조회·SSE 구독 }
   - { name: 'notification:write', kind: user, audience: notification-service, description: 내 알림 읽음 처리 }
+  - { name: 'activity.record:read', kind: user, audience: activity-service, clients: [web-bff], description: 감상 기록 조회 }
+  - { name: 'activity.record:write', kind: user, audience: activity-service, clients: [web-bff], description: 감상 기록 생성·정정 }
 
   - { name: 'auth.account:register', kind: service, audience: auth-service, clients: [web-bff], description: 비로그인 사용자의 가입·이메일 인증 요청을 BFF가 대행 }
   - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
+  - { name: 'auth.ai-account:provision', kind: service, audience: auth-service, clients: [svc-ai-agent], description: 'AI 에이전트 계정 멱등 프로비저닝 및 조회(svc-ai-agent 전용, D-V41-42)' }
+  - { name: 'user.ai-profile:write', kind: service, audience: user-service, clients: [svc-ai-agent], description: 'AI 에이전트 프로필 멱등 등록·수정 및 조회(PUT·GET /api/v1/internal/ai-profiles/{userId}, 별도 read scope 없음, svc-ai-agent 전용, D-V41-43)' }
+  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content, svc-activity], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, 사용자 토큰 불가, D-V41-46~48·50)' }
   - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
   - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
 
-  - { name: 'challenge:manage', kind: admin, audience: challenge-service, description: 챌린지 생성·수정. 역할 매핑 미확정(D-B16) }
-  - { name: 'badge:manage', kind: admin, audience: badge-service, description: 배지 생성·수정·지급·회수. 역할 매핑 미확정(D-B16) }
+  - { name: 'challenge:manage', kind: admin, audience: challenge-service, description: '챌린지 생성·수정. 2026-12-14 사용자 결정(D-V41-42, D-B16)으로 HUMAN 계정이 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 역할 분리는 필요 시 별도 결정한다.' }
+  - { name: 'badge:manage', kind: admin, audience: reward-service, description: '배지 생성·수정·지급·회수(소유: reward-service, D-V41-42). 2026-12-14 사용자 결정(D-V41-42, D-B16)으로 HUMAN 계정이 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 역할 분리는 필요 시 별도 결정한다.' }
+  - { name: 'ai.agent:admin', kind: admin, audience: ai-agent-service, description: 'AI 에이전트 관리. 2026-12-14 사용자 결정(D-V41-42, D-B16)으로 HUMAN 계정이 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 역할 분리는 필요 시 별도 결정한다.' }
+  - { name: 'ai.kill-switch:approve', kind: admin, audience: ai-agent-service, description: 'AI Kill Switch 승인. 2026-12-14 사용자 결정(D-V41-42, D-B16)으로 HUMAN 계정이 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 역할 분리는 필요 시 별도 결정한다.' }
+  - { name: 'ai.kill-switch:release', kind: admin, audience: ai-agent-service, description: 'AI Kill Switch 해제. 2026-12-14 사용자 결정(D-V41-42, D-B16)으로 HUMAN 계정이 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 역할 분리는 필요 시 별도 결정한다.' }
 
   # --- E1 추가 (user-service 확장)
   - { name: 'user.profile.public:read', kind: user, audience: user-service, description: 다른 사용자 프로필 조회·검색(Q-04 공개 범위 적용, 로그인 사용자 전용) }
@@ -61,5 +82,5 @@ scopes:
   # --- E1 추가 (content-service)
   - { name: 'content.catalog:read', kind: user, audience: content-service, description: 콘텐츠·카테고리·태그 조회·검색 }
   - { name: 'content.catalog:write', kind: user, audience: content-service, description: 콘텐츠 등록·수정. 등록 권한 범위 미확정(Q-09) }
-  - { name: 'content.review:manage', kind: admin, audience: content-service, description: 콘텐츠 검수 결정. 검수 정책 Q-09, 역할 매핑 D-B16 미확정 }
-  - { name: 'content.category:manage', kind: admin, audience: content-service, description: 카테고리 추가·수정(데이터로 확장). 역할 매핑 D-B16 미확정 }
+  - { name: 'content.review:manage', kind: admin, audience: content-service, description: 콘텐츠 검수 결정. 검수 정책 Q-09. 2026-12-11 사용자 결정(D-B16)으로 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 하나라도 충족하지 않으면 이 scope를 빼고 토큰을 발급한다. }
+  - { name: 'content.category:manage', kind: admin, audience: content-service, description: 카테고리 추가·수정(데이터로 확장). 2026-12-11 사용자 결정(D-B16)으로 ADMIN 역할을 보유하고 이번 인증에서 MFA를 완료했으며 DB의 administrator 값을 재조회한 결과가 true일 때만 발급한다. 하나라도 충족하지 않으면 이 scope를 빼고 토큰을 발급한다. }

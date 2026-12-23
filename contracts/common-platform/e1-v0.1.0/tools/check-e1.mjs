@@ -13,6 +13,7 @@
 //   E. scopes.yaml: v0.1.0-draft 항목 보존
 //   F. x-pending-decision 참조 ID 가 DECISIONS_PENDING.md 표에 정의됨, Q-07·Q-08·Q-09 가 실제로 쓰임
 //   G. 확정값 반영: Q-04 Visibility 3단계, Q-05 닉네임 규칙 표본 검사
+//   H. E1-D09 v2 대상, v1 대비 계약 차이 및 version 예시
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -113,7 +114,22 @@ for (const [p, item] of Object.entries(dUser.paths)) for (const m of METHODS) {
   check(deepEqual(gm(dUser).get.security, gm(eUser).get.security) && deepEqual(gm(dUser).patch.security, gm(eUser).patch.security), 'D /profiles/me scope 유지');
   check(deepEqual(gm(dUser).get.responses['200'].content['application/json'].schema, gm(eUser).get.responses['200'].content['application/json'].schema), 'D getMyProfile 200 스키마 참조 유지');
 }
-for (const k of ['Profile', 'Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+for (const k of ['Preferences', 'Growth']) check(deepEqual(dUser.components.schemas[k], eUser.components.schemas[k]), `D 응답 스키마 ${k} 변경 없음`);
+{
+  const { Profile, PublicProfile, Uuid7 } = eUser.components.schemas;
+  const expected = structuredClone(dUser.components.schemas.Profile);
+  const image = expected.properties.imageUrl;
+  image.format = 'uri-reference';
+  image.pattern = `^/api/v1/profiles/${Uuid7.pattern.slice(1, -1)}/image$`;
+  check(deepEqual(Profile, expected), 'D Profile: imageUrl 형식·경로 외 변경 없음');
+  check(deepEqual(PublicProfile.properties.imageUrl, image) && !PublicProfile.required.includes('imageUrl'),
+    'D PublicProfile.imageUrl 동일 제약 및 비공개 생략');
+  const examples = eUser.paths['/api/v1/profiles/{userId}'].get.responses['200'].content['application/json'].examples;
+  const { userId, imageUrl } = examples.allPublic.value;
+  check(imageUrl === `/api/v1/profiles/${userId}/image` && new RegExp(image.pattern).test(imageUrl),
+    'D imageUrl 공개 예시와 userId 일치');
+}
+
 {
   const a = structuredClone(dUser.components.schemas.ProfilePatch), b = structuredClone(eUser.components.schemas.ProfilePatch);
   delete a.properties.nickname; delete b.properties.nickname;
@@ -167,6 +183,19 @@ const pf = eUser.components.schemas.ProfileFieldVisibility;
 check(deepEqual(pf.required, ['nickname', 'image', 'bio', 'level']), 'G Q-04 항목: 닉네임·이미지·자기소개·레벨');
 const getPublic = eUser.paths['/api/v1/profiles/{userId}'].get;
 const search = eUser.paths['/api/v1/profiles'].get;
+const searchBadRequest = search.responses['400'];
+const problem = searchBadRequest.content?.['application/problem+json'];
+check(problem?.schema?.$ref === '#/components/schemas/Problem', 'G 프로필 검색 400 Problem 스키마');
+for (const field of ['cursor', 'query', 'limit']) {
+  const code = field === 'cursor' ? 'PAGINATION_CURSOR_INVALID' : 'VALIDATION_FAILED';
+  const pointer = `#/query/${field}`;
+  const value = problem?.examples?.[field]?.value;
+  check(searchBadRequest.description?.includes(code) && searchBadRequest.description.includes(pointer)
+    && value?.status === 400 && value.instance === '/api/v1/profiles' && value.code === code
+    && value.type === `urn:team-jegl:problem:${code.toLowerCase().replaceAll('_', '-')}`
+    && deepEqual(value.errors, [{ pointer, code: 'INVALID_VALUE' }]),
+  `G 프로필 검색 400 ${field} 설명 및 예시: ${code} ${pointer}`);
+}
 const anon = (op) => (op.security || eUser.security).some((r) => Object.keys(r).length === 0);
 check(!anon(getPublic) && !anon(search), 'G Q-04 비로그인 노출 없음(타인 조회·검색에 익명 security 없음)');
 const nick = eUser.components.schemas.Nickname;
@@ -175,6 +204,52 @@ const okNick = (s) => { const n = [...s].length; return n >= nick.minLength && n
 const samples = { '가나': true, 'ab': true, 'abc_123': true, '등산러_2026': true, ['a'.repeat(20)]: true, 'a': false, ['a'.repeat(21)]: false, 'ab-c': false, 'ab c': false, 'ㄱㄴ': false, '漢字': false };
 for (const [s, want] of Object.entries(samples)) check(okNick(s) === want, `G Q-05 닉네임 ${JSON.stringify(s)} → ${want ? '허용' : '거부'}`);
 check(!/409[^\n]*중복/.test(JSON.stringify(eUser.paths['/api/v1/profiles/me'].patch.responses['409'])), 'G Q-05 닉네임 중복 허용(중복 409 없음)');
+
+// ---------- H. E1-D09 ----------
+const stateEventTypes = [
+  'content.catalog.item-registered', 'content.catalog.item-approved', 'content.catalog.item-rejected',
+  'social.relationship.follow-requested', 'social.relationship.follow-created', 'social.relationship.follow-deleted',
+  'social.relationship.block-created', 'social.relationship.block-deleted',
+  'social.group.invitation-created',
+  'social.group.member-joined', 'social.group.member-left', 'social.group.role-changed',
+].map((name) => `${name}.v2`).sort();
+const v2Files = eventSchemas.filter((file) => file.endsWith('.v2.schema.json'));
+const v2Types = v2Files.map((file) => readJson(file).properties.type.const).sort();
+check(deepEqual(v2Types, stateEventTypes), 'H E1-D09 상태 변경 v2 12종만 정의됨');
+
+for (const file of v2Files) {
+  const v2 = readJson(file);
+  const type = v2.properties.type.const;
+  const v1 = readJson(file.replace(/\.v2\.schema\.json$/, '.v1.schema.json'));
+  const data = v2.$defs.data;
+  check(data.required.filter((key) => key === 'version').length === 1 &&
+    deepEqual(omit(data.properties.version ?? {}, ['description']), { type: 'integer', minimum: 1 }),
+    `H ${type} version 필수, 1 이상의 정수`);
+
+  const expected = structuredClone(v1);
+  expected.$id = v1.$id.replace(/\.v1$/, '.v2');
+  expected.properties.type.const = v1.properties.type.const.replace(/\.v1$/, '.v2');
+  expected.properties.dataschema.const = expected.$id;
+  const versioned = structuredClone(v2);
+  versioned.$defs.data.required = data.required.filter((key) => key !== 'version');
+  delete versioned.$defs.data.properties.version;
+  check(deepEqual(omit(versioned, ['title', 'description']), omit(expected, ['title', 'description'])),
+    `H ${type} version과 계약 식별자 외 v1 제약 유지`);
+
+  const examples = path.join(path.dirname(file), '..', 'examples', type);
+  const valid = readJson(path.join(examples, 'valid-basic.json'));
+  const missing = structuredClone(valid);
+  delete missing.data.version;
+  const zero = structuredClone(valid);
+  zero.data.version = 0;
+  const fractional = structuredClone(valid);
+  fractional.data.version = 1.5;
+  check(Number.isInteger(valid.data.version) && valid.data.version >= 1 &&
+    deepEqual(readJson(path.join(examples, 'invalid-missing-version.json')), missing) &&
+    deepEqual(readJson(path.join(examples, 'invalid-zero-version.json')), zero) &&
+    deepEqual(readJson(path.join(examples, 'invalid-fractional-version.json')), fractional),
+    `H ${type} 예시는 version 누락·0·소수만 변형`);
+}
 
 console.log(`\n합계: PASS ${pass} / FAIL ${fail}`);
 process.exit(fail ? 1 : 0);

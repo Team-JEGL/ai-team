@@ -86,7 +86,7 @@
 
 | ID | 요구사항 | 상태 | 근거 | 영향 |
 |---|---|---|---|---|
-| FR-UI-01 | Common Design System(Figma)을 웹과 함께 쓴다 | 확정 | 4.2-5, AGENTS.md:114-115 | A-8 |
+| FR-UI-01 | Ggyaal Design System(Figma)을 웹과 함께 쓴다 | 확정 | 4.2-5, AGENTS.md:114-115 | A-8 |
 | FR-UI-02 | 플랫폼별 UI/UX 차이를 허용한다(창 크기·트레이·팝업·키보드 단축키 등) | 확정 | 4.2-6 | A-8 |
 | FR-UI-03 | 제품 화면 구현은 Figma 승인 게이트를 따른다. 승인 전에는 화면 목록·API 요구사항 문서만 쓴다. 기술 PoC는 게이트에서 제외한다. 단, PoC 코드와 화면을 제품 화면으로 옮겨 쓰지 않는다 | 확정(PoC 제외는 PB-D-07 2026-12-09) | AGENTS.md:89-104 | A-8 |
 | FR-UI-04 | 한국어 우선, 다국어 확장 구조(KO/EN), Light/Dark | 확정(Common Platform 기준 준용) | ADR 036, AGENTS.md:120 | A-8 |

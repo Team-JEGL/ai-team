@@ -25,7 +25,7 @@ Manager 모델이나 세션이 바뀌어도(Codex → Claude 등) 같은 상태�
 1. [ ] 지시 확인: 전역 지시, 프로젝트 지시(Cezar `systemPrompt`), `policies/` 두 파일. 인계 지시문과 확정 결정(DECISIONS.md)이 충돌하면 결정을 유지하고 **확인 필요 항목**으로 기록한다(예: Keycloak 표기 ↔ D-V41-01).
 2. [ ] 이전 스냅샷 확인: `docs/status/current.md`의 기준 시각, 진행 중 Task, 승인 대기, 다음 계획을 읽는다.
 3. [ ] 프로젝트 목록: `cez projects`, 카탈로그, `repo list`.
-4. [ ] Task 상태: 프로젝트별 run 목록에서 `running`·`waiting`·`failed`·최근 `done`을 확인한다. **실행 중인 run은 중단하거나 같은 범위로 중복 배정하지 않는다.** `waiting`이 오래된 run은 원인(`error`)만 기록하고 정리는 사용자 판단으로 넘긴다.
+4. [ ] Task 상태: 프로젝트별 run 목록에서 `running`·`waiting`·`failed`·최근 `done`을 확인한다. **매니저 교대 점검 중에는 실행 중인 run을 유지하고 같은 범위를 중복 배정하지 않는다.** 사용량 한도로 같은 작업을 인계할 때는 [5절의 원본 중지 절차](#5-사용량-한도-시-runner-재배정)를 따른다. `waiting`이 오래된 run은 원인(`error`)만 기록하고 정리는 사용자 판단으로 넘긴다.
 5. [ ] GitHub: 저장소별 열린 PR(draft 여부, HEAD, CI, mergeable), 열린 이슈, main HEAD.
 6. [ ] 승인·응답 대기: 병합 대행 요청 대상 PR, `gate.human` 대기, 사용자 결정 대기(DECISIONS.md의 Q 목록), Figma 게이트.
 7. [ ] runner 가용성: `node scripts/ai-usage.mjs`. 소진 runner가 있으면 5절 절차.
@@ -112,11 +112,11 @@ journalctl --user -u ai-team-discord-bot --since '24 hours ago' -q | grep -ciE '
 
 ## 5. 사용량 한도 시 runner 재배정
 
-정책 근거: [policies/usage.md](../policies/usage.md)의 배정 순위와 "사용량 소진 시" 절. 상시 감시나 자동 전환은 하지 않는다.
+배정 기준은 [에이전트 배정과 사용량 균형](../policies/usage.md#에이전트-배정과-사용량-균형), 인계 절차는 [Cezar v0.20.0 배정과 재개](../policies/usage.md#cezar-v0200-배정과-재개)를 따른다. 상시 감시나 자동 전환은 하지 않는다.
 
 1. **감지**: run이 `usage limit`, `quota reached`, `rate limit` 오류로 실패하거나 배정 전 점검이 필요하면 `node scripts/ai-usage.mjs`를 실행한다. 상태는 `가용`·`소진`·`미확인`이며 초기화 시각을 함께 기록한다. Claude는 사용률을 확인할 수 없으므로(미확인) 최근 거부 기록과 초기화 시각만 본다.
-2. **보존**: 실패한 run의 브랜치, worktree, 커밋, handoff를 지우지 않는다. 실행 중인 run은 중단하지 않는다.
-3. **대체 runner 선택**: 역할별 순위표에서 다음 가용 runner를 고른다. 같은 PR의 구현 runner와 리뷰 runner는 달라야 한다(독립 리뷰). 대체 결과 구현과 리뷰가 같은 runner가 되면 리뷰는 초기화를 기다리거나 다른 가용 runner로 넘긴다.
+2. **보존 및 원본 중지**: 원래 run의 브랜치, worktree, 커밋, handoff를 보존한다. 사용량 한도로 같은 작업을 인계하려면 원래 run을 중지하고, 초기화 후 자동 재개 대상에서 제외됐는지 확인한 뒤 새 run을 배정한다. 2026-12-13 social #4에서는 한도로 실패한 원래 run이 자동 재개되어 같은 작업이 두 번 실행됐다.
+3. **대체 runner 선택**: 가용한 runner 중 작업 적합성, 잔여 사용량과 초기화 시각, 현재 큐와 실행 이력을 고려해 선택한다. 같은 PR의 구현 runner와 리뷰 runner는 달라야 한다(독립 리뷰). 대체 결과 구현과 리뷰가 같은 runner가 되면 리뷰는 초기화를 기다리거나 다른 가용 runner로 넘긴다.
 4. **재배정**: Graph workflow는 자동 runner 전환이 없다. 새 Task를 `--runner <대체>`로 만들고, 목표에 기존 브랜치·PR·handoff 경로와 "인계"를 명시한다(예: 제목 `… (Claude 인계)`). **노드에 runner가 고정된 workflow**는 `--runner`가 그 노드에 적용되지 않는다(`step.runner ?? taskBackend`). 예: `team-jegl-quick-task`의 `qa` 노드는 `runner: codex` 고정이라 Codex 소진 중 실패한다. 이 경우 고정 노드가 없는 workflow·agent 구성으로 같은 검증을 배정하거나 초기화까지 보류한다. workflow 파일 변경은 정책·workflow 변경이므로 수동 승인 대상이다.
 5. **대안이 없으면**: 해당 작업만 `blocked`로 기록하고(사유, 초기화 시각, 재개 조건) 다른 독립 작업을 계속한다. 유료 플랜·크레딧 추가는 비용 승인 대상이므로 제안만 한다.
 6. **기록**: 스냅샷의 runner 표와 현재 이슈에 소진 runner, 초기화 시각, 재배정한 run을 반영한다.

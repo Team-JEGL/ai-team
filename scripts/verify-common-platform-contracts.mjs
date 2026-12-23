@@ -9,6 +9,7 @@ const draft = 'v0.1.0-draft';
 const e1 = 'e1-v0.1.0';
 const community = 'community-v0.1.0';
 const asset = 'asset-opening-v0.1.0';
+const activity = 'activity-v0.1.0-draft';
 const audit = 'admin-audit-v0.1.0';
 const pins = {
   [e1]: 'd59dc3452fad529c2739974792672ba3f9cb6f4b',
@@ -92,6 +93,9 @@ function main() {
       runPackage(asset, [
         generic('--platform-common', repo),
         ['check-reservation-event', assetPython, ['-I', 'tools/check-reservation-event.py', repo]],
+      ]),
+      runPackage(activity, [
+        ['check-activity-envelope', assetPython, ['-I', 'tools/check-activity-envelope.py', repo]],
       ]),
       runPackage(audit, [['verify.py', auditPython, ['-I', 'verify.py']]]),
     ];

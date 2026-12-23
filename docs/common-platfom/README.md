@@ -3,6 +3,8 @@
 
 공통 플랫폼 개발 기준 문서. AI 개발팀 구축 및 Project-C는 별개 프로젝트다. Architecture v3.0을 설계 기준으로 쓴다. 이 폴더(`docs/common-platfom/`, 철자는 카탈로그 `SpecificationDirectory`와 일치)는 2026-11-30 Expansion Phase 0 Assessment에서 처음으로 Git에 추적됐다.
 
+브랜드 표기와 이름의 유래는 [브랜드 정책](BRAND.md), 영향 조사와 후속 승인 항목은 [명칭 이전 계획](BRAND_MIGRATION.md)을 참고한다.
+
 ## 읽는 순서
 1. [AGENTS](AGENTS.md) — 작업 및 승인 정책, v3 실행 규칙
 2. [PLATFORM_REQUIREMENTS](PLATFORM_REQUIREMENTS.md) — 기능 범위(v3 원문 포함)
@@ -14,7 +16,7 @@
 8. [INFRASTRUCTURE](INFRASTRUCTURE.md) — 운영, 배포, 자원 예산
 9. [MIGRATION_PLAN](MIGRATION_PLAN.md) — DB·포인트 원장 이관
 
-별도 설계 초안은 [E6-01 Asset 구조 설계](E6-01_ASSET_DESIGN.md)에서 확인할 수 있다.
+별도 설계 초안은 [E6-01 Asset 구조 설계](E6-01_ASSET_DESIGN.md)와 [프로필 꾸미기·컬렉션 갭 분석과 설계](PROFILE_APPEARANCE_COLLECTION_DESIGN.md)에서 확인할 수 있다.
 10. [ARCHITECTURE_GAP_ANALYSIS](ARCHITECTURE_GAP_ANALYSIS.md) — 현재 구현 상태와 v3 차이
 11. [ROADMAP](ROADMAP.md) — 기존 Phase + Expansion Roadmap, Task, 병렬 계획
 12. [DECISIONS](DECISIONS.md) — 결정 로그와 사용자 결정 목록
