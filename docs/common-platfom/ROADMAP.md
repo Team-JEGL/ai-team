@@ -570,4 +570,4 @@ V4.1 §3에 따라 아래 Task는 모두 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROV
 
 ### 2026-12-10 후속 요구사항 — 사용자 접속·활동 통계
 
-[접속·활동 통계 및 홈 위젯](USER_PRESENCE_AND_HOME_ACTIVITY.md) 추가. E2-01에 연계한 Presence/Usage 책임·개인정보·계약 설계, BFF/집계 구현, E2-05에 연계한 홈 위젯 설계 및 Figma 승인 후 화면 구현, Project-B B6 공통 계약 연동을 후속 작업 후보로 등록한다. 기존 Phase 번호 및 선행 조건은 변경하지 않는다. 상세 정책 승인·독립 리뷰 후 매니저가 작업을 배정한다.
+[접속·활동 통계 및 홈 위젯](USER_PRESENCE_AND_HOME_ACTIVITY.md) 추가. E2-01에 연계한 Presence/Usage 책임·개인정보·계약 설계, BFF/집계 구현, E2-05에 연계한 홈 위젯 설계 및 Figma 승인 후 화면 구현, Project-B B6 공통 계약 연동을 후속 작업 후보로 등록한다. 기존 Phase 번호 및 선행 조건은 변경하지 않는다. 문서 병합으로 D-V41-38의 PR #48 승인 조건은 충족되지만, Presence 작업은 PB-D-05/06·보존 기간·문서 §5 항목의 정책 결정 후 매니저가 배정한다.
