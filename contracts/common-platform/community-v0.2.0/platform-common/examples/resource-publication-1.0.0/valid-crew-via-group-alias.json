@@ -1,0 +1,21 @@
+{
+  "ownerRef": {
+    "type": "GROUP",
+    "id": "01a22161-fe80-7000-8000-00000000f201"
+  },
+  "homeSpaceRef": {
+    "namespace": "community",
+    "type": "group",
+    "id": "01a22161-fe80-7000-8000-00000000f201"
+  },
+  "visibility": "PUBLIC",
+  "audienceScopeRef": {
+    "kind": "CREW",
+    "spaceRef": {
+      "namespace": "community",
+      "type": "group",
+      "id": "01a22161-fe80-7000-8000-00000000f201"
+    }
+  },
+  "policyVersion": 1
+}

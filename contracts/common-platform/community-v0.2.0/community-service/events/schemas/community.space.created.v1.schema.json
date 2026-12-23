@@ -1,0 +1,378 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.space.created.v1",
+  "title": "community.space.created.v1 — 공간 생성",
+  "description": "공간이 생겼다. CHANNEL·CREW·TEAM은 개설 요청 처리 중 DRAFT로 생기고 활성화는 status-changed.v1로 나간다. GLOBAL(ALL)은 SYSTEM이 ACTIVE로 한 번 만든다. 개설자의 가입은 membership.member-joined.v1(joinedVia FOUNDER)로 나간다. 계층 규칙은 OpenAPI CommunitySpace와 같다. 부모가 GLOBAL이 아닌 공간은 C1-P01 확정 전 생기지 않는다(flag community.nested-spaces OFF). 그런 예시는 구조 검증용이며 C1-P01 결정 결과를 뜻하지 않는다. joinPolicy 값은 OPEN·APPROVAL_REQUIRED·INVITATION_ONLY, memberLimit은 공간별 설정값이다(Q-08 확정, D-V41-17).",
+  "x-topic": "community.space.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "challenge-service·schedule-service·deliberation-service·social(추천서) (멤버십·공간 조회 모델, E2~E5 계획)",
+    "notification-service (계획)",
+    "search·recommendation (공개 판정 통과분만, 계획)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-pending-decision": [
+    "C1-P01"
+  ],
+  "x-supersedes": [
+    "social.group.created.v1"
+  ],
+  "x-envelope-note": "platform-common common-contracts 1.5.0 배포본 봉투(main c51cb9c)를 참조한다. 1.2.0부터 source /community-service와 community type을 받으며 1.5.0도 같다. 스키마의 common-contracts 승격은 2차(D-V41-97)",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.5.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.space.created.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.space.created.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "spaceId",
+        "type",
+        "parentId",
+        "rootChannelId",
+        "ownerRef",
+        "status",
+        "policyVersion",
+        "name",
+        "joinPolicy",
+        "memberLimit",
+        "temporary",
+        "scheduledStartAt",
+        "scheduledEndAt",
+        "openingId",
+        "createdBy",
+        "createdAt"
+      ],
+      "properties": {
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "type": {
+          "$ref": "#/$defs/spaceType"
+        },
+        "parentId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuidV7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rootChannelId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuidV7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ownerRef": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "ACTIVE"
+          ]
+        },
+        "policyVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "pattern": "^\\S(.*\\S)?$"
+        },
+        "joinPolicy": {
+          "enum": [
+            "OPEN",
+            "APPROVAL_REQUIRED",
+            "INVITATION_ONLY"
+          ],
+          "description": "가입 방식(Q-08 확정, D-V41-17): OPEN 자유 가입, APPROVAL_REQUIRED 신청 후 승인, INVITATION_ONLY 초대 전용",
+          "x-decision": [
+            "Q-08"
+          ]
+        },
+        "memberLimit": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "description": "공간 인원 상한(Q-08 확정, D-V41-17). null = 공간별 상한 없음(서버 설정 최대값 community.space.member-limit.max만 적용)",
+          "x-decision": [
+            "Q-08"
+          ]
+        },
+        "temporary": {
+          "type": "boolean"
+        },
+        "scheduledStartAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "scheduledEndAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "openingId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuidV7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "createdBy": {
+          "$ref": "#/$defs/actorContext"
+        },
+        "createdAt": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "GLOBAL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "parentId": {
+                "type": "null"
+              },
+              "rootChannelId": {
+                "type": "null"
+              },
+              "status": {
+                "const": "ACTIVE"
+              },
+              "openingId": {
+                "type": "null"
+              },
+              "temporary": {
+                "const": false
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "CHANNEL",
+                  "CREW",
+                  "TEAM"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "parentId": {
+                "$ref": "#/$defs/uuidV7"
+              },
+              "status": {
+                "const": "DRAFT"
+              },
+              "openingId": {
+                "$ref": "#/$defs/uuidV7"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "CHANNEL"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "rootChannelId": {
+                "$ref": "#/$defs/uuidV7"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "temporary": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "scheduledEndAt": {
+                "$ref": "#/$defs/instant"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "spaceType": {
+      "enum": [
+        "GLOBAL",
+        "CHANNEL",
+        "CREW",
+        "TEAM"
+      ]
+    },
+    "policyKey": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+      "description": "미확정 정책 값 자리(PolicyKey)"
+    },
+    "actorContext": {
+      "type": "object",
+      "description": "행위의 명의(principal)와 실제 실행자(executedBy, USER 또는 SYSTEM). principal이 GROUP(= CREW/TEAM 공간)이면 authority(실행 시점 공간 역할) 필수. principal이 USER이면 executedBy와 같은 사용자(생산자 검증). actorKind는 Q-29 세부 결정 후 선택 필드로 추가",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "spaceId",
+                "role"
+              ],
+              "properties": {
+                "spaceId": {
+                  "$ref": "#/$defs/uuidV7"
+                },
+                "role": {
+                  "$ref": "#/$defs/roleKey"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "principal": {
+            "properties": {
+              "type": {
+                "const": "GROUP"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "authority"
+        ],
+        "properties": {
+          "authority": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "roleKey": {
+      "enum": [
+        "OWNER",
+        "ADMIN",
+        "MEMBER"
+      ],
+      "description": "SpaceRole(Q-08 확정, D-V41-17). 역할→권한 매핑은 D-V41-93(OpenAPI SpaceRole·ROLES.md)",
+      "x-decision": [
+        "Q-08",
+        "D-V41-93"
+      ]
+    }
+  },
+  "x-decision": [
+    "Q-08",
+    "D-V41-93"
+  ]
+}

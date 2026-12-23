@@ -20,7 +20,7 @@ O5에서 확정 결과가 미확인이면 `RESERVED` 및 예약 ID를 유지하�
 
 ## 서비스 인증
 
-[팀 AUTH_INTERFACE](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md)의 Client Credentials와 기존 platformOidc Bearer JWT 규칙을 따른다. 후보 audience는 asset-service, 후보 호출자는 svc-community-service다. Asset이 서명·issuer·시간 클레임·audience·서비스 토큰 종류·scope·허용 client_id를 검증한다. 보유자 참조는 USER이며 자산 소유권을 별도로 검증한다. [scope 초안](auth-service/scopes.yaml)의 허용 목록은 비어 있다. 정산과 보상 scope를 분리하며 보상 scope 자체에 운영 승인 권한을 부여하지 않는다. 승인 주체·범위와 보상 형태는 기존 미결 정책을 따른다. 보상 사유는 필수 문자열이며 확립된 세부 형식·길이 규약이 없으므로 추가 제약을 두지 않는다.
+[팀 AUTH_INTERFACE](../v0.1.0-draft/auth-service/AUTH_INTERFACE.md)의 Client Credentials와 기존 platformOidc Bearer JWT 규칙을 따른다. 후보 audience는 asset-service, 후보 호출자는 svc-community다. Asset이 서명·issuer·시간 클레임·audience·서비스 토큰 종류·scope·허용 client_id를 검증한다. 보유자 참조는 USER이며 자산 소유권을 별도로 검증한다. [scope 초안](auth-service/scopes.yaml)의 허용 목록은 비어 있다. 정산과 보상 scope를 분리하며 보상 scope 자체에 운영 승인 권한을 부여하지 않는다. 승인 주체·범위와 보상 형태는 기존 미결 정책을 따른다. 보상 사유는 필수 문자열이며 확립된 세부 형식·길이 규약이 없으므로 추가 제약을 두지 않는다.
 
 ## 이벤트 계약 경계
 
