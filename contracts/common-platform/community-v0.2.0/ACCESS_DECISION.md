@@ -63,7 +63,7 @@ v0.1.0과 달라진 것: 역할별 권한이 확정됐고(D-V41-93, [ROLES](ROLE
 ## 4. 차단 관계 반영 (D-V41-94·95)
 
 초대와 가입 승인은 두 사용자 사이의 일이다. 차단(D-V41-16, 양방향 효과)이 있는 두 사용자 사이에는 초대·승인이 성립하지 않는다.
-확인은 social 내부 관계 일괄 조회(`lookupRelationships`, `POST /api/v1/internal/relationships/lookup`)로 한다. community-service는 클라이언트 `svc-community-service`로 `social.relationship.internal:read`를 받는다(D-V41-95).
+확인은 social 내부 관계 일괄 조회(`lookupRelationships`, `POST /api/v1/internal/relationships/lookup`)로 한다. community-service는 클라이언트 `svc-community`로 `social.relationship.internal:read`를 받는다(D-V41-95).
 응답의 `blocked`는 어느 쪽이든 차단이 있으면 true이며 방향을 주지 않는다. community도 방향과 차단 사실을 응답·헤더·이벤트·오류 코드에 드러내지 않는다.
 
 | 시점 | 확인하는 두 사용자(열람자 → 대상) | 차단이면 | 확인 실패 |

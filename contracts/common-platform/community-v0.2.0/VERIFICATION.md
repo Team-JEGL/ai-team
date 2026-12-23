@@ -39,7 +39,7 @@ node tools/check-community.mjs . --e1 ../e1-v0.1.0 --platform-common <c51cb9c �
 | B | `x-published-schema-ref`가 배포본을 가리킨다 | 5 |
 | C | 이벤트 8종이 봉투 1.5.0을 참조한다 | 16 |
 | D | #11 대응(변경 없음) | 49 |
-| E | e1과 다른 점은 `svc-community-service` 클라이언트 하나뿐이고, 이 클라이언트에는 `social.relationship.internal:read`만 있다. `community.space:admin` 설명에 D-B16 대기와 HUMAN+ADMIN+MFA 가정이 들어 있다 | 48 |
+| E | e1과 다른 점은 `svc-community` 클라이언트 하나뿐이고, 이 클라이언트에는 `social.relationship.internal:read`만 있다. `community.space:admin` 설명에 D-B16 대기와 HUMAN+ADMIN+MFA 가정이 들어 있다 | 48 |
 | F | 결정 ID 정규식이 `D-V41-NN`을 인식한다. 확정된 joinPolicy·memberLimit은 미결 자리 목록에서 뺐다 | 33 |
 | G | Q-04 매핑. 경로를 `resource-publication-1.0.0`으로 고쳤다 | 10 |
 | H | 개설 상태·결과(변경 없음) | 27 |
@@ -72,8 +72,8 @@ python3 -I tools/check-opening-matrix.py .
 | ADMIN 권한에 `SPACE_POLICY_UPDATE` 추가 | K4 FAIL | 통과(못 잡음) |
 | `updateSpace`의 `x-phase` 삭제 | K5 FAIL | 통과 |
 | `Invitation.expiresAt`에 null 허용 | K7 FAIL | 통과 |
-| `svc-community-service`에 `community.membership:read` 부여 | E FAIL | 통과 |
-| social scope 클라이언트에서 `svc-community-service` 제거 | E FAIL | 통과 |
+| `svc-community`에 `community.membership:read` 부여 | E FAIL | 통과 |
+| social scope 클라이언트에서 `svc-community` 제거 | E FAIL | 통과 |
 | ROLES.md 표의 셀 하나 변경 | K4 FAIL | 통과 |
 | 가입 승인 operation에서 D-V41-94 삭제 | K6 FAIL | 통과 |
 | 이벤트 봉투 참조를 1.2.0으로 되돌림 | C FAIL | FAIL |

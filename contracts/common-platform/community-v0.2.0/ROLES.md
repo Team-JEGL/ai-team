@@ -48,6 +48,7 @@ O = 가진다, - = 없다. 행은 `PermissionKey` 전체다.
 
 - **탈퇴.** 모든 역할이 권한 없이 스스로 탈퇴한다(`removeSpaceMember` 본인). OWNER는 OWNER를 이전한 뒤에만 탈퇴한다(이전 전에는 409 `COMMUNITY_LAST_MANAGER`). 그래서 OWNER가 없는 공간은 생기지 않는다.
 - **자기 역할.** 자기 역할은 바꾸지 않는다. OWNER가 자기 역할을 낮추려 하면 409 `COMMUNITY_LAST_MANAGER`, 그 밖은 403이다.
+- **ADMIN 강등은 OWNER만 한다.** ADMIN은 MEMBER를 ADMIN으로 올릴 수 있지만 ADMIN을 MEMBER로 내릴 수는 없고, 강등은 OWNER만 한다. ADMIN이 다른 ADMIN을 내보낼 수도 없다. 따라서 늘어난 ADMIN을 되돌릴 수 있는 사람은 OWNER뿐이다(사용자 확인 2026-12-24, 계약 변경 없음).
 - **OWNER는 내보낼 수 없다.** OWNER를 바꾸려면 OWNER가 이전한다. 계정 탈퇴 때의 처리는 Q-14 결정까지 보류한다.
 
 **해석 메모.** 사용자 결정의 ADMIN 범위는 "정책 변경과 OWNER 이전을 뺀 관리(초대, 승인, 내보내기, MEMBER 역할 변경)"다. 이 계약은 괄호 안 네 가지를 ADMIN의 관리 범위로 보고, 공간 정보 수정·종료·보관은 목록에 없어 OWNER만 하게 했다. "MEMBER 역할 변경"은 MEMBER인 대상의 역할 변경(MEMBER→ADMIN)으로, "내보내기"는 MEMBER인 대상의 내보내기로 읽었다. 넓히려면 사용자 결정이 필요하다.

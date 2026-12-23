@@ -19,7 +19,7 @@
 | D-V41-92 | 1차 개설 경로는 GLOBAL 아래 CREW·PERMISSION만. CHANNEL(관리자 위임)과 개설권 경로(O4~O14)는 2차 | `x-phase`, `requestSpaceOpening`(flag `community.opening.channel`·`community.opening.entitlement-item` 기본 OFF), [PHASES](PHASES.md) |
 | D-V41-93 | 역할→권한: OWNER 전부, ADMIN은 정책 변경·OWNER 이전을 뺀 관리, MEMBER는 조회·탈퇴. CREW 개설은 로그인 사용자 누구나, 사용자당 개설 수 상한은 설정값 | `SpaceRoleKey.x-role-permissions`, `PermissionKey`(`SPACE_OWNERSHIP_TRANSFER` 추가), 각 operation 설명, 409 `COMMUNITY_SPACE_LIMIT_EXCEEDED`, [ROLES](ROLES.md) |
 | D-V41-94 | 초대·승인 때 social 내부 관계 일괄 조회로 차단을 확인하고, 차단이면 존재를 숨긴 채 거부. 방향 비노출 | `createSpaceInvitation`(404 `COMMUNITY_INVITEE_NOT_FOUND`), `acceptSpaceInvitation`, `approveSpaceJoinRequest`, 두 목록의 제외 규칙, 503, [ACCESS_DECISION](ACCESS_DECISION.md) 4장 |
-| D-V41-95 | 클라이언트 `svc-community-service`에 `social.relationship.internal:read` 허용 | `auth-service/scopes.yaml`(이 폴더 사본. 실제 등록은 auth C3) |
+| D-V41-95 | 클라이언트 `svc-community`에 `social.relationship.internal:read` 허용 | `auth-service/scopes.yaml`(이 폴더 사본. 실제 등록은 auth C3) |
 | D-V41-96 | 초대 만료 7일(설정값 `community.invitation.ttl`), 만료 초대 수락은 409 `COMMUNITY_INVITATION_NOT_PENDING` | `Invitation.expiresAt`(null 없음), `invitation-created.v1.expiresAt`, `acceptSpaceInvitation`. E1-D04를 대체한다 |
 | D-V41-97 | 계약은 새 폴더 `community-v0.2.0`. v0.1.0은 그대로. 이벤트 스키마의 common-contracts 승격은 2차 | 이 폴더 전체, [PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md) |
 | Q-35 | ROADMAP Phase 행 추가 안 함 | 해당 없음(문서 변경 없음) |

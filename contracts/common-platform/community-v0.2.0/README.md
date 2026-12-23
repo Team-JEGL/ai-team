@@ -12,14 +12,15 @@
 | D-V41-92 (CD1) | 1차 개설은 GLOBAL 아래 CREW·`PERMISSION`만. CHANNEL(관리자 위임)·개설권(O4~O14)은 2차 | operation별 `x-phase`, flag `community.opening.channel`·`community.opening.entitlement-item`(기본 OFF), [PHASES](PHASES.md) |
 | D-V41-93 (CD2) | OWNER 전부, ADMIN은 정책 변경·OWNER 이전을 뺀 관리, MEMBER는 조회·탈퇴. CREW 개설은 로그인 사용자 누구나, 사용자당 개설 수 상한 설정값 | `SpaceRoleKey.x-role-permissions`, `PermissionKey`에 `SPACE_OWNERSHIP_TRANSFER` 추가, 409 `COMMUNITY_SPACE_LIMIT_EXCEEDED`, [ROLES](ROLES.md) |
 | D-V41-94 (CD3) | 초대·승인 때 social 내부 관계 일괄 조회로 차단 확인, 차단이면 존재를 숨긴 채 거부, 방향 비노출 | `createSpaceInvitation`·`acceptSpaceInvitation`·`approveSpaceJoinRequest`, 두 목록 제외 규칙, 404 `COMMUNITY_INVITEE_NOT_FOUND`, 503, [ACCESS_DECISION](ACCESS_DECISION.md) 4장 |
-| D-V41-95 (CD3 권한) | 클라이언트 `svc-community-service`에 `social.relationship.internal:read` 허용 | `auth-service/scopes.yaml`(이 폴더 사본) |
+| D-V41-95 (CD3 권한) | 클라이언트 `svc-community`에 `social.relationship.internal:read` 허용 | `auth-service/scopes.yaml`(이 폴더 사본) |
 | D-V41-96 (CD4) | 초대 만료 7일(설정값), 만료 초대 수락은 409 `COMMUNITY_INVITATION_NOT_PENDING` | `Invitation.expiresAt`(null 없음), `invitation-created.v1.expiresAt` |
 | D-V41-97 (CD7) | 새 폴더, v0.1.0 보존, 이벤트 스키마의 common-contracts 승격은 2차 | 이 폴더. 봉투 참조를 1.2.0 제안 사본에서 **1.5.0 배포본**으로 정리([PLATFORM_COMMON_CHANGES](PLATFORM_COMMON_CHANGES.md)) |
 
 **이번 범위 밖(표시만).**
 - web-bff 중계(CD5): 사용자 경로 `/api/v1/spaces/**`, `/api/v1/me/spaces`, `/api/v1/me/space-invitations/**`, `/api/v1/space-openings/**`의 세션 위임 중계는 **C3** web-bff PR에서 한다. 관리자·서비스 간 경로는 중계하지 않는다.
 - `community.space:admin` 발급 조건(CD6): 기존 관리자 scope와 같은 HUMAN+ADMIN+MFA+재조회로 가정한다. **D-B16 확정 대기.**
-- auth-service 실제 등록(community scope, `svc-community-service`)과 Kafka 토픽·ACL은 C3에서 한다.
+- auth-service 실제 등록(community scope, `svc-community`)과 Kafka 토픽·ACL은 C3에서 한다.
+- social-service 코드 PR: social-service 허용 클라이언트 목록(`allowedInternalLookupClients`)에 `svc-community`를 추가해야 한다. social-service는 허용 클라이언트를 코드에 고정하므로 auth 등록만으로는 community의 관계 조회가 403이 된다. `svc-user`를 추가한 social-service #6과 같은 형태의 PR이 필요하다.
 
 ## 입력 (고정)
 
@@ -40,7 +41,7 @@
 | `platform-common/schemas/` | 배포본 사본 7종: T-A 1.0.0 5종, 봉투 1.5.0, `resource-publication` 1.0.0(원본과 일치 검사) |
 | `platform-common/openapi/common-components.yaml` | v0.1.0-draft 공통 컴포넌트 사본(그대로) |
 | `platform-common/examples/` | 봉투 1.5.0이 community 이벤트를 받고 목록 밖 서비스를 거부함(4건), 공통 공개 계약 예시(Q-04 매핑 3건 포함, 16건). 20건(valid 9, invalid 11). 폴더 전체 예시는 75건(valid 29, invalid 46) |
-| `auth-service/scopes.yaml` | e1 scope 카탈로그 + community audience·scope 6개(제안) + `svc-community-service`(D-V41-95) |
+| `auth-service/scopes.yaml` | e1 scope 카탈로그 + community audience·scope 6개(제안) + `svc-community`(D-V41-95) |
 | `tools/check-community.mjs` | T-0 검증기가 보지 않는 보조 검사(A~K) |
 | `tools/check-opening-matrix.py` | OPENING_FLOW 1.1 상태별 필드 조합 표 기준 개설 조회·정산 이벤트 전수 검증(v0.1.0과 같음) |
 | [ROLES](ROLES.md) | 역할→권한 표, 대상 규칙, CREW 개설 상한 (D-V41-93) |

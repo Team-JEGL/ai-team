@@ -158,8 +158,8 @@ check(/그룹 ID/.test(oas.components.parameters.SpaceId.description) && cOps.fi
 // ---------- E. scopes ----------
 const e1Scopes = readYaml(path.join(e1Dir, 'auth-service', 'scopes.yaml'));
 const cScopes = readYaml(path.join(ROOT, 'auth-service', 'scopes.yaml'));
-// D-V41-95: e1 과 다른 곳은 svc-community-service 클라이언트 추가와 social.relationship.internal:read 허용 클라이언트 추가 한 가지뿐이다
-const SOCIAL_LOOKUP = 'social.relationship.internal:read', CC = 'svc-community-service';
+// D-V41-95: e1 과 다른 곳은 svc-community 클라이언트 추가와 social.relationship.internal:read 허용 클라이언트 추가 한 가지뿐이다
+const SOCIAL_LOOKUP = 'social.relationship.internal:read', CC = 'svc-community';
 for (const s of e1Scopes.scopes) {
   const mine = cScopes.scopes.find((x) => x.name === s.name);
   const expected = s.name === SOCIAL_LOOKUP ? { ...s, clients: [...s.clients, CC] } : s;

@@ -1,8 +1,8 @@
 # OAuth2 scope · audience 카탈로그 — community 계약 community-v0.2.0용(C0).
 # 원본: contracts/common-platform/e1-v0.1.0/auth-service/scopes.yaml(그 원본은 v0.1.0-draft). 원본 항목은 값 그대로 두고(tools/check-community.mjs 가 검사),
 # community-service 에 필요한 audience·scope 만 "# --- V41-C1 추가" 아래에 덧붙였다.
-# 원본과 다른 곳은 한 군데다(D-V41-95): 클라이언트 svc-community-service 를 추가하고 social.relationship.internal:read 허용 클라이언트에 넣었다(초대·승인 때 차단 확인, D-V41-94).
-# 이 차이는 계약 초안 기록이다. auth-service 실제 등록과 e1·draft 카탈로그·social 내부 조회 문서 갱신은 auth C3 PR에서 한다. e1 의 social.group:* · social.membership:read 는 superseded 예정이지만 파일 보존 원칙에 따라 그대로 둔다.
+# 원본과 다른 곳은 한 군데다(D-V41-95): 클라이언트 svc-community 를 추가하고 social.relationship.internal:read 허용 클라이언트에 넣었다(초대·승인 때 차단 확인, D-V41-94).
+# 이 차이는 계약 초안 기록이다. auth-service 실제 등록과 e1·draft 카탈로그·social 내부 조회 문서 갱신은 auth C3 PR에서 한다. social-service 는 허용 클라이언트를 코드에 고정하므로 허용 목록에 svc-community 를 넣는 social-service 코드 PR 도 따로 필요하다(auth 등록만으로는 403). e1 의 social.group:* · social.membership:read 는 superseded 예정이지만 파일 보존 원칙에 따라 그대로 둔다.
 # auth-service 가 실제 등록할 때까지는 제안이다. 확정된 admin scope 의 발급 조건은 아래에 명시하며, 나머지 admin scope 의 역할 매핑은 D-B16 미확정.
 # kind: oidc = OIDC 표준 / user = 사용자 위임(Authorization Code + PKCE, web-bff가 보유) /
 #       service = 서비스 자체 인증(client_credentials) / admin = 관리자 위임
@@ -40,11 +40,11 @@ clients:
   - clientId: svc-activity
     grantTypes: [client_credentials]
     description: activity-service 서비스 클라이언트(D-V41-50). social 내부 관계 조회에만 쓴다.
-  # --- C0 추가 (D-V41-95)
   - clientId: svc-user
     grantTypes: [client_credentials]
     description: user-service 서비스 클라이언트(D-V41-91). FOLLOWERS 공개 범위 판정을 위한 social 내부 관계 조회에만 쓴다.
-  - clientId: svc-community-service
+  # --- C0 추가 (D-V41-95)
+  - clientId: svc-community
     grantTypes: [client_credentials]
     description: community-service 서비스 클라이언트(D-V41-95). 공간 초대 발송·수락과 가입 신청 승인 때 social 내부 관계 일괄 조회로 차단을 확인하는 데에만 쓴다(D-V41-94). community scope 를 받지 않는다.
 scopes:
@@ -70,7 +70,7 @@ scopes:
   - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
   - { name: 'auth.ai-account:provision', kind: service, audience: auth-service, clients: [svc-ai-agent], description: 'AI 에이전트 계정 멱등 프로비저닝 및 조회(svc-ai-agent 전용, D-V41-42)' }
   - { name: 'user.ai-profile:write', kind: service, audience: user-service, clients: [svc-ai-agent], description: 'AI 에이전트 프로필 멱등 등록·수정 및 조회(PUT·GET /api/v1/internal/ai-profiles/{userId}, 별도 read scope 없음, svc-ai-agent 전용, D-V41-43)' }
-  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content, svc-activity, svc-user, svc-community-service], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, 사용자 토큰 불가, D-V41-46~48·50·91)' }
+  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content, svc-activity, svc-user, svc-community], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, 사용자 토큰 불가, D-V41-46~48·50·91)' }
   - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
   - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
 
