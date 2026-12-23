@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const contractRoot = fileURLToPath(new URL('../contracts/common-platform/', import.meta.url));
 const draft = 'v0.1.0-draft';
@@ -21,6 +23,10 @@ const pins = {
 };
 const schemaTree = 'common-contracts/src/main/resources/schemas';
 const t0 = join(contractRoot, draft, 'tools/validate-contracts.mjs');
+// community-v0.1.0 is frozen (D-V41-97), and its checker compares e1 clients including descriptions.
+// It is checked against this fixed copy of the e1 catalog it was approved with, not the live e1 file.
+const e1ScopesFixture = fileURLToPath(new URL('../.github/contract-ci/fixtures/community-v0.1.0/e1-auth-scopes.yaml', import.meta.url));
+const e1ScopesPath = join('auth-service', 'scopes.yaml');
 const timeout = 60_000;
 
 function input(name, type) {
@@ -53,10 +59,42 @@ function exportSchemas(repo, temp, pkg) {
   return dir;
 }
 
+// e1 as community-v0.1.0 was approved: the live e1 package with only the fixed scope catalog swapped in.
+function frozenE1(temp) {
+  const dir = join(temp, `${e1}-for-${community}`);
+  cpSync(join(contractRoot, e1), dir, { recursive: true });
+  copyFileSync(e1ScopesFixture, join(dir, e1ScopesPath));
+  return dir;
+}
+
+// The fixed copy may differ from the live e1 catalog only in clients[].description.
+function checkE1ScopesFixture(yaml) {
+  const YAML = createRequire(import.meta.url)(yaml);
+  const load = (file) => {
+    const doc = YAML.parse(readFileSync(file, 'utf8'), { uniqueKeys: true });
+    if (!Array.isArray(doc?.clients)) throw new Error(`${file}에 clients 목록이 없습니다.`);
+    return { ...doc, clients: doc.clients.map(({ description, ...client }) => client) };
+  };
+  const same = isDeepStrictEqual(load(e1ScopesFixture), load(join(contractRoot, e1, e1ScopesPath)));
+  if (!same) console.error(`e1 ${e1ScopesPath}가 고정 사본과 clients[].description 외에도 다릅니다.`);
+  return same;
+}
+
 function runPackage(pkg, checks) {
   let passed = 0;
   for (const [name, command, args] of checks) {
     console.log(`\n[${pkg}] ${name}`);
+    if (typeof command === 'function') {
+      let ok = false;
+      try {
+        ok = command();
+      } catch (error) {
+        console.error(error.message);
+      }
+      if (ok) passed++;
+      else console.error(`[${pkg}] ${name} 실패`);
+      continue;
+    }
     const result = spawnSync(command, args, { cwd: join(contractRoot, pkg), stdio: 'inherit', timeout });
     if (result.status === 0) {
       passed++;
@@ -81,6 +119,7 @@ function main() {
     const e1Schemas = exportSchemas(repo, temp, e1);
     const communitySchemas = exportSchemas(repo, temp, community);
     const community2Schemas = exportSchemas(repo, temp, community2);
+    const communityE1 = frozenE1(temp);
     const node = (name, ...args) => [name, process.execPath, [...args, '--yaml', yaml]];
     const generic = (...args) => node('T-0', t0, '.', ...args);
     const results = [
@@ -91,7 +130,8 @@ function main() {
       ]),
       runPackage(community, [
         generic(),
-        node('check-community', 'tools/check-community.mjs', '.', '--e1', `../${e1}`, '--platform-common', communitySchemas),
+        ['e1-scopes-fixture', () => checkE1ScopesFixture(yaml)],
+        node('check-community', 'tools/check-community.mjs', '.', '--e1', communityE1, '--platform-common', communitySchemas),
         ['check-opening-matrix', communityPython, ['-I', 'tools/check-opening-matrix.py', '.']],
       ]),
       runPackage(community2, [
