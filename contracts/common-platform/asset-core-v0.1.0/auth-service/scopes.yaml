@@ -1,0 +1,14 @@
+# asset-core-v0.1.0 scope 초안. 기존 AUTH_INTERFACE(../../v0.1.0-draft/auth-service/AUTH_INTERFACE.md)를 따른다.
+# auth-service 등록, 클라이언트 허용, 발급 조건 확정은 별도 작업(Asset A3)이며 이 파일은 그 결과를 정하지 않는다.
+# 개설권 정산 scope(asset.opening:settle, asset.opening:compensate)는 ../asset-opening-v0.1.0/auth-service/scopes.yaml에 있고 여기서 다시 정의하지 않는다.
+# kind: user = 사용자 위임(web-bff가 보유) / admin = 관리자 위임 / service = 서비스 자체 인증(client_credentials)
+version: asset-core-0.1.0-draft
+audiences:
+  - asset-service
+scopes:
+  - { name: 'asset.inventory:read', kind: user, audience: asset-service, description: 본인 인벤토리 아이템 조회. web-bff 위임 }
+  - { name: 'asset.inventory:write', kind: user, audience: asset-service, description: 본인 아이템의 User Lock 설정·해제만. 발급·소모·이동 권한이 아니다 }
+  - { name: 'asset.item:grant', kind: admin, audience: asset-service, description: '관리자 아이템 발급(1차는 개설권만, flag asset.admin-item-grant 기본 OFF, MN56에서만 ON). 발급 조건 후보는 D-V41-42 관리자 scope와 같은 HUMAN+ADMIN+MFA+재조회이며 역할 매핑은 D-B16 미확정' }
+  - { name: 'asset.wallet:issue', kind: service, audience: asset-service, clients: [], description: '재화 발행(서비스 전용, flag asset.wallet.internal-api 기본 OFF). 사용자 토큰에는 발급하지 않는다. 발행 권한·쿼터는 Q-36 미결' }
+  - { name: 'asset.wallet:debit', kind: service, audience: asset-service, clients: [], description: '재화 차감(서비스 전용, 같은 flag). 발행 scope와 분리한다' }
+  - { name: 'asset.wallet:read', kind: service, audience: asset-service, clients: [], description: '사용자 지갑 잔액 조회(서비스 전용, 같은 flag). 발행·차감 권한을 포함하지 않는다' }

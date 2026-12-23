@@ -22,10 +22,11 @@ node scripts/verify-common-platform-contracts.mjs
 | `community-v0.1.0` | T-0, `check-community.mjs`, `check-opening-matrix.py` |
 | [`community-v0.2.0`](community-v0.2.0/README.md) | T-0, `check-community.mjs`(A~K), `check-opening-matrix.py` (`COMMUNITY_PYTHON` 재사용) |
 | `asset-opening-v0.1.0` | T-0, `check-reservation-event.py` |
+| [`asset-core-v0.1.0`](asset-core-v0.1.0/README.md) | T-0, `check-asset-core.mjs`(asset-opening 교차 검증) |
 | [`activity-v0.1.0-draft`](activity-v0.1.0-draft/README.md) | `check-activity-envelope.py` (`ASSET_PYTHON` 재사용) |
 | `admin-audit-v0.1.0` | `verify.py` |
 | `asset-opening-draft` | 문서에 정산 의미와 연동 시나리오를 정의합니다. 실행 가능한 계약 파일과 전용 검사기가 없으며 개설 상태와 응답 예시는 Community와 Asset 검사에서 검증합니다. |
 
 검사마다 해당 패키지 루트에서 별도 프로세스를 실행합니다. T-0과 E1의 동일 ID 스키마는 각자의 레지스트리에서 검증합니다. 개별 검사 출력에 이어 패키지별로 통과한 진입점 수를 표시합니다. 문서 전용 항목은 실행 결과 집계에서 제외합니다.
 
-종료 코드 `0`은 공식 검사 13개 모두 통과, `1`은 검사 실패 또는 실행 오류(시간 초과 포함), `2`는 필수 경로나 고정 Git 객체 누락 등 준비 실패입니다. 준비에 성공하면 앞선 검사가 실패해도 뒤의 검사를 실행합니다.
+종료 코드 `0`은 공식 검사 15개 모두 통과, `1`은 검사 실패 또는 실행 오류(시간 초과 포함), `2`는 필수 경로나 고정 Git 객체 누락 등 준비 실패입니다. 준비에 성공하면 앞선 검사가 실패해도 뒤의 검사를 실행합니다.

@@ -223,6 +223,19 @@ Community 1차 착수 전 계약(C0, `community-v0.2.0`)에 반영할 사용자 
 | D-V41-96 | 공간 초대는 7일 뒤 만료된다. 기간은 설정값(`community.invitation.ttl`)으로 바꿀 수 있다. 만료된 초대를 수락하면 409 `COMMUNITY_INVITATION_NOT_PENDING`이다. | 공간 초대에 한해 E1-D04(초대 만료 기간 미정)를 정한다. 설정 변경은 이미 보낸 초대의 만료 시각을 바꾸지 않는다 | 확정. 사용자 결정 2026-12-23 |
 | D-V41-97 | Community 계약의 확정 반영은 새 폴더 `community-v0.2.0`에 한다. 승인된 `community-v0.1.0`은 그대로 둔다. community 이벤트 스키마를 platform-common `common-contracts`로 승격하는 일은 2차다. | v0.2.0은 봉투 참조를 platform-common 배포본 1.5.0으로 정리했다. 1차 서비스는 계약 폴더의 이벤트 스키마를 서비스 저장소 `contracts/`로 옮겨 쓴다(D-V3-11) | 확정. 사용자 결정 2026-12-23 |
 
+## Asset 1차 계약 범위 (2026-12-23)
+
+asset-service 1차 계약 `asset-core-v0.1.0`(A0)의 범위다. 착수 계획의 AD1~AD6을 사용자가 결정했다. 계약은 [asset-core-v0.1.0](../../contracts/common-platform/asset-core-v0.1.0/README.md)에 반영했고 구현은 별도 작업이다. AD7(`asset.reservation.changed.v1`의 common-contracts 승격)은 이번 결정에 포함하지 않는다. 계약에는 "승격 예정, 미결"로만 적었다.
+
+| ID | 결정 | 기존 결정과의 관계·적용 범위 | 상태 |
+|---|---|---|---|
+| D-V41-98 | **다중 재화 지갑은 서비스 전용 내부 발행·차감·잔액 조회 API까지 계약에 넣는다.** 사용자 토큰으로는 호출할 수 없고, 서비스 scope `asset.wallet:issue`·`asset.wallet:debit`·`asset.wallet:read` 초안을 두되 허용 클라이언트는 정하지 않는다. 멱등 키, 사유 코드, 원인 참조, 감사, 가용·예약 잔액 분리, 음수 잔액 금지(동시성), 차감 부족 오류 `ASSET_INSUFFICIENT_BALANCE`를 정의한다. flag `asset.wallet.internal-api` 기본 OFF, 재화 ID는 `tmp-` 임시 식별자다. POINT 이관·상점·거래는 범위 밖이다. | **착수 계획의 추천안((a) 테이블·불변식만)과 다르게 (b)로 결정했다.** 발행 권한·쿼터(**Q-36**)와 재화 정식 명칭(**Q-26**)은 계속 미결이며 계약에 미결로 표시했다(허용 목록 비움, 쿼터 코드 예약, 임시 ID). **운영에서 flag를 켜기 전에 Q-26을 확정**하고, 그때 `tmp-` ID로 쌓인 MN56 원장·잔액·감사 데이터를 이관할지 폐기할지 함께 정한다([asset-core 미결 표시](../../contracts/common-platform/asset-core-v0.1.0/README.md#미결-표시)). E6-01 다중 재화 불변식과 ADR 047(환전 제외)을 유지한다. 실제 지급 정책은 D-V41-29대로 별도 결정이다. | 확정. 사용자 결정 2026-12-23 |
+| D-V41-99 | 개설권 발급은 관리자 전용 `POST /api/v1/admin/items/grants`로 한다. flag `asset.admin-item-grant` 기본 OFF이며 MN56에서만 켠다. 사유 코드가 필수이고 V41-C2 감사를 남긴다. | Q-36 발행권과 겹치는 운영 발행 정책은 미결로 남는다. `asset.item:grant` 발급 조건 후보는 D-V41-42 관리자 scope와 같고 역할 매핑은 D-B16이다. | 확정. 사용자 결정 2026-12-23 |
+| D-V41-100 | 개설권 예약 만료는 1차에 없다. `expiresAt`은 null로 두고 구조만 유지한다. | 만료 값과 자동 해제는 Q-36에 남는다. asset-opening의 "값이 있으면 노출" 규칙과 맞는다. | 확정. 사용자 결정 2026-12-23 |
+| D-V41-101 | 보상(O9→O14) 요청은 1차에 항상 202 `APPROVAL_PENDING`을 돌려준다. Community는 O9를 유지하고 운영 확인 대상으로 남긴다. | D-V41-14의 보상 승인 정책 유보와 Q-36·C1-P05를 따른다. asset-opening의 200 COMPENSATED 경로는 계약에 남기되 승인 정책 결정 전에는 쓰지 않는다. | 확정. 사용자 결정 2026-12-23 |
+| D-V41-102 | Stack(수량형) 아이템은 1차에서 제외하고 개체형만 다룬다. User Lock(`POST`·`DELETE /api/v1/me/inventory/{itemId}/lock`)은 포함한다. | 사용자 해제는 자기 잠금만 지우고 예약(System Lock)은 유지한다(E6-01 잠금 규칙). 확정 재검증의 잠금 거부를 시험할 근거가 된다. | 확정. 사용자 결정 2026-12-23 |
+| D-V41-103 | 사용자 인벤토리 API는 조회(GET)만 1차에 포함한다. | 인벤토리 화면은 Figma 승인 전까지 차단(E6-04). web-bff 중계는 GET만 대상이다. | 확정. 사용자 결정 2026-12-23 |
+
 ## V4.1 충돌 목록
 
 상세 근거와 선택지는 [ARCHITECTURE_GAP_ANALYSIS 11장](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 임의로 확정하지 않는다.
@@ -311,7 +324,7 @@ P0 항목 Q-01~Q-06은 2026-11-30 사용자가 확정했다. V4.1-P0 항목 Q-27
 | Q-23 | P2 | 수수료율, 경매 기간, 입찰 단위, 종료 연장 | 수수료 5%(포인트 소각), 경매 24시간~7일, 마감 5분 전 입찰 시 5분 연장, 입찰 단위는 현재가의 5% | E6-03, E8-01 |
 | Q-24 | P2 | GitHub Team 전환(필수 리뷰·보호 규칙) **[비용]** | 보류 유지(병합 카드 운영). 저장소가 늘어나는 E1 이후 재검토 | 없음(R-06) |
 | Q-25 | P1 | OCI 운영 서버 자원 확인과 증설 **[비용 가능]** | 현재 shape(OCPU·메모리·디스크)를 먼저 제공받아 E1 개발 배포 전에 검증 | OPS-01, E9 |
-| Q-26 | P2 | 아이템 희귀도 체계, 운영 상점 가격, 재화 정식 명칭(D-B02) | E6 착수 전 별도 경제 설계 문서로 결정. 배지 슬롯 확장 조건·비용도 함께 정하며 그 전까지 1슬롯을 유지한다(D-V41-54) | E6 |
+| Q-26 | P2 | 아이템 희귀도 체계, 운영 상점 가격, 재화 정식 명칭(D-B02) | E6 착수 전 별도 경제 설계 문서로 결정. 배지 슬롯 확장 조건·비용도 함께 정하며 그 전까지 1슬롯을 유지한다(D-V41-54). 재화 정식 명칭은 `asset.wallet.internal-api`를 운영에서 켜기 전에 정한다(D-V41-98) | E6 |
 | Q-27 | **확정 2026-12-02** | Group을 Social에서 Community로 옮기는 방식(C-02) | **확정(D-V41-07):** 안 A. social에 Group을 구현하지 않고 community-service로 시작한다. #11 그룹 계약은 superseded로 표시하고 community 계약으로 옮긴다. PrincipalRef `GROUP`·ResourceRef `group`은 유지한다. 데이터가 없어 이관 비용이 없다(MIGRATION_PLAN 5장) | E1-03 대체 작업, E2-02, E3-01, E4-02, E5-01, V41-C1 승인 |
 | Q-28 | V4.1-P1 (D2 배포 전) | 12GB(`12 GB = 11.18 GiB` vs `12 GiB`) 기준 물리 배포 방식(C-03) **[비용 선택 포함]** | D1은 비용 없이 배포. D2는 실측 전 초과 가능(OS·SeaweedFS 포함 약 11.8 GiB)이므로 OPS-01a 실측 후 상한 축소를 먼저 적용. D2 부족 시 또는 D3 전에 물리 통합 배포 / 선택 서비스 flag 기동 / **[비용]** 증설·Object Storage 대체 중에서 고른다 | D2(실측 후 확인), D3 배포 |
 | Q-29 | **확정 2026-12-02** (세부는 봉투 1.2.0) | envelope 매핑과 actorRef 위치, 봉투 `source` 허용 목록 방식, `adventure.events` 이름(C-04) | **확정(D-V41-10): CloudEvents 유지 + 매핑(EVENT_CONTRACT_PLAN 8.1).** 아래 세부는 권장안이며 봉투 1.2.0 계약 리뷰에서 정한다: actorRef는 `data.actor`(PrincipalRef + actorKind). 허용 목록 대신 패턴 + 서비스 목록 대조 테스트. `adventure.events`는 D-V3-06과 같은 예외로 기록 | 봉투 1.2.0, V41-C1 이벤트, 신규 생산자 |
@@ -415,6 +428,7 @@ Approval Status:
 | 2026-12-22 | 생성 이미지 전달 방식 D-V41-79~90 추가. 운영 생성 이미지 저장소를 R2로 정하고(OCI 계획에서 이미지 저장만 변경), 공개 도메인 `img.ggyaal.com`, `media-service` 신설(asset-service와 분리), 검수·공개 사본·보관·내부 경로 원칙을 기록했다. INFRASTRUCTURE·SERVICE_OWNERSHIP·ARCHITECTURE에 반영했다 | 사용자 결정 2026-12-22, infrastructure 생성 이미지 전달 설계안 |
 | 2026-12-23 | D-V41-91 추가. `social.relationship.internal:read` 허용 대상에 `svc-user`를 추가하고(FOLLOWERS 공개 범위 판정, fail-closed) auth 계약(`scopes.yaml` 3종, `AUTH_INTERFACE.md`)과 social 내부 관계 조회 계약(문서·OpenAPI)을 갱신했다. 다른 클라이언트는 바꾸지 않았다 | 사용자 승인 2026-12-23, user-service 이슈 #8, auth-service PR #31 |
 | 2026-12-23 | Community 1차 계약 결정 D-V41-92~97 추가(1차 개설 경로, 역할→권한·CREW 개설 상한, 초대·승인의 차단 확인과 `svc-community`의 social 조회 권한, 초대 만료 7일, `community-v0.2.0` 새 폴더). Q-08 행에 D-V41-92·93을 연결했다 | 사용자 결정 2026-12-23, `community-v0.2.0` |
+| 2026-12-23 | Asset 1차 계약 범위 D-V41-98~103 추가. 지갑 내부 발행·차감 API 포함(D-V41-98)은 착수 계획 추천안과 다른 결정이며 Q-26·Q-36은 미결로 유지했다. `asset-core-v0.1.0` 계약을 추가했다 | 사용자 결정 2026-12-23 |
 | 2026-12-24 | D-V41-95의 클라이언트 이름을 병합 전에 `svc-community`로 정했다(최근 서비스 클라이언트 `svc-content`·`svc-activity`·`svc-user`와 같이 접미사 없음). 결정 내용과 번호는 바꾸지 않았다 | 사용자 결정 2026-12-24, PR #91 검토 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
