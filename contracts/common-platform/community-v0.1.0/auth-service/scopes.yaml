@@ -38,6 +38,9 @@ clients:
   - clientId: svc-activity
     grantTypes: [client_credentials]
     description: activity-service 서비스 클라이언트(D-V41-50). social 내부 관계 조회에만 쓴다.
+  - clientId: svc-user
+    grantTypes: [client_credentials]
+    description: user-service 서비스 클라이언트(D-V41-91). FOLLOWERS 공개 범위 판정을 위한 social 내부 관계 조회에만 쓴다.
 scopes:
   - { name: openid, kind: oidc }
   - { name: profile, kind: oidc }
@@ -61,7 +64,7 @@ scopes:
   - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }
   - { name: 'auth.ai-account:provision', kind: service, audience: auth-service, clients: [svc-ai-agent], description: 'AI 에이전트 계정 멱등 프로비저닝 및 조회(svc-ai-agent 전용, D-V41-42)' }
   - { name: 'user.ai-profile:write', kind: service, audience: user-service, clients: [svc-ai-agent], description: 'AI 에이전트 프로필 멱등 등록·수정 및 조회(PUT·GET /api/v1/internal/ai-profiles/{userId}, 별도 read scope 없음, svc-ai-agent 전용, D-V41-43)' }
-  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content, svc-activity], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, 사용자 토큰 불가, D-V41-46~48·50)' }
+  - { name: 'social.relationship.internal:read', kind: service, audience: social-service, clients: [svc-content, svc-activity, svc-user], description: 'social 내부 관계 일괄 조회(POST /api/v1/internal/relationships/lookup, 열람자·작성자별 following·blocked만 반환, 사용자 토큰 불가, D-V41-46~48·50·91)' }
   - { name: 'notification.email:send', kind: service, audience: notification-service, clients: [svc-auth-service], description: 트랜잭션 이메일(인증·재설정) 발송 요청 }
   - { name: 'reward.point:debit', kind: service, audience: reward-service, clients: [], description: 재화 차감. 소비처 미확정(D-B06)으로 허용 클라이언트 없음 }
 
