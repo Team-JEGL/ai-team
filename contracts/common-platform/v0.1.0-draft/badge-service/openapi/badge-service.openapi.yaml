@@ -20,7 +20,13 @@ paths:
   /api/v1/badges:
     get:
       operationId: listBadges
-      summary: 공개 배지 목록 (비로그인 허용, HIDDEN 배지 제외)
+      summary: 공개 배지 목록 (비로그인 허용, ACTIVE·PUBLIC·출시 정의만)
+      description: |
+        정의가 ACTIVE이고 `condition_visibility`(이 초안의 `visibility`)가 PUBLIC이며 `launch_flag`가 켜진 배지만 나열한다.
+        숨김·INACTIVE·미출시 정의는 목록·페이지 계산·커서·오류 응답 어디에서도 드러나지 않는다. 커서도 같은 조건으로 확인하며,
+        조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다. 정의의 `code`는 응답에 넣지 않는다.
+        본인 획득 목록(`/me`)에는 이 조건을 적용하지 않는다. 칭호 공개 목록 `GET /api/v1/titles`도 같은 조건이다.
+        reward-service 구현(reward-service PR #15)은 커서 페이지를 쓴다. 상세: [BADGE_DEFINITION_EXPOSURE](../../reward-service/BADGE_DEFINITION_EXPOSURE.md).
       security:
         - {}
         - platformOidc: []
@@ -77,7 +83,10 @@ paths:
           $ref: "#/components/schemas/Uuid7"
     get:
       operationId: getBadge
-      summary: 배지 상세. HIDDEN 배지는 보유자·관리자 외 404
+      summary: 배지 상세. 공개 목록 조건을 벗어난 정의는 없는 ID와 같은 404
+      description: |
+        reward-service 구현에는 공개 상세 조회가 없다(reward-service PR #15). 이 operation을 구현한다면 숨김·INACTIVE·미출시 정의는
+        없는 ID와 같은 404(상태 코드·본문·헤더 동일)여야 한다. 본인이 얻은 배지는 본인 획득 목록으로 조회한다.
       security:
         - {}
         - platformOidc: []
@@ -270,9 +279,20 @@ components:
         - name
         - description
         - tier
+        - code
         - visibility
+        - launchFlag
         - duplicatePolicy
       properties:
+        code:
+          description: |
+            정의 고유 코드(예: B01). DB 열 `badge_definition.code`(칭호는 `title_definition.code`, 예: T01)이며 테이블마다 고유하다(D-V41-108).
+            등록 뒤 바꾸지 않는다. 공개 응답에는 넣지 않는다. 운영 카탈로그의 코드 목록·HIDDEN 여부·조건은 공개 저장소에 두지 않는다.
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,15}$
+        launchFlag:
+          description: 출시 여부. DB 열 `launch_flag`(기본 true). false인 정의는 공개 목록에 나오지 않고 공개 보상으로 쓸 수 없다(D-V41-106·110)
+          type: boolean
         name:
           type: string
           minLength: 1
@@ -287,6 +307,9 @@ components:
             - "null"
           pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         visibility:
+          description: |
+            정의의 조건 공개 여부. DB 열 `condition_visibility`(기본 PUBLIC)이며 지급 기록의 `badge_award.visibility`(보유자 전시 설정)와 다르다.
+            HIDDEN 배지는 Adventure 숨은 퀘스트 엔진과 SYSTEM 지급으로만 나간다(D-V41-109)
           enum:
             - PUBLIC
             - HIDDEN

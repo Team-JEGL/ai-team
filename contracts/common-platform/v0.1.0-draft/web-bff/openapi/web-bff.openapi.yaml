@@ -1756,9 +1756,20 @@ components:
         - name
         - description
         - tier
+        - code
         - visibility
+        - launchFlag
         - duplicatePolicy
       properties:
+        code:
+          description: |
+            정의 고유 코드(예: B01). DB 열 `badge_definition.code`(칭호는 `title_definition.code`, 예: T01)이며 테이블마다 고유하다(D-V41-108).
+            등록 뒤 바꾸지 않는다. 공개 응답에는 넣지 않는다. 운영 카탈로그의 코드 목록·HIDDEN 여부·조건은 공개 저장소에 두지 않는다.
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,15}$
+        launchFlag:
+          description: 출시 여부. DB 열 `launch_flag`(기본 true). false인 정의는 공개 목록에 나오지 않고 공개 보상으로 쓸 수 없다(D-V41-106·110)
+          type: boolean
         name:
           type: string
           minLength: 1
@@ -1773,6 +1784,9 @@ components:
             - "null"
           pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         visibility:
+          description: |
+            정의의 조건 공개 여부. DB 열 `condition_visibility`(기본 PUBLIC)이며 지급 기록의 `badge_award.visibility`(보유자 전시 설정)와 다르다.
+            HIDDEN 배지는 Adventure 숨은 퀘스트 엔진과 SYSTEM 지급으로만 나간다(D-V41-109)
           enum:
             - PUBLIC
             - HIDDEN

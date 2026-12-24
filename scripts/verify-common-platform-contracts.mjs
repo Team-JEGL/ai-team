@@ -67,17 +67,38 @@ function frozenE1(temp) {
   return dir;
 }
 
-// The fixed copy may differ from the live e1 catalog only in clients[].description.
+// Entries added to the live e1 catalog after community-v0.1.0 was approved. Each needs a decision ID.
+const e1AddedAfterFixture = {
+  clients: ['svc-challenge'], // D-V41-105
+  scopes: ['reward.badge:verify'], // D-V41-105
+};
+
+// The fixed copy may differ from the live e1 catalog only in clients[].description
+// and in the entries listed above, which must be absent from the fixed copy.
 function checkE1ScopesFixture(yaml) {
   const YAML = createRequire(import.meta.url)(yaml);
-  const load = (file) => {
+  const read = (file) => {
     const doc = YAML.parse(readFileSync(file, 'utf8'), { uniqueKeys: true });
-    if (!Array.isArray(doc?.clients)) throw new Error(`${file}에 clients 목록이 없습니다.`);
-    return { ...doc, clients: doc.clients.map(({ description, ...client }) => client) };
+    if (!Array.isArray(doc?.clients) || !Array.isArray(doc?.scopes)) throw new Error(`${file}에 clients·scopes 목록이 없습니다.`);
+    return doc;
   };
-  const same = isDeepStrictEqual(load(e1ScopesFixture), load(join(contractRoot, e1, e1ScopesPath)));
-  if (!same) console.error(`e1 ${e1ScopesPath}가 고정 사본과 clients[].description 외에도 다릅니다.`);
-  return same;
+  const normalize = (doc) => ({ ...doc, clients: doc.clients.map(({ description, ...client }) => client) });
+  const fixture = read(e1ScopesFixture);
+  const live = read(join(contractRoot, e1, e1ScopesPath));
+  const has = (doc, list, key, name) => doc[list].some((entry) => entry[key] === name);
+  const missing = [
+    ...e1AddedAfterFixture.clients.filter((name) => !has(live, 'clients', 'clientId', name) || has(fixture, 'clients', 'clientId', name)),
+    ...e1AddedAfterFixture.scopes.filter((name) => !has(live, 'scopes', 'name', name) || has(fixture, 'scopes', 'name', name)),
+  ];
+  if (missing.length) console.error(`추가 허용 항목이 현재 e1에만 있어야 합니다: ${missing.join(', ')}`);
+  const trimmed = {
+    ...live,
+    clients: live.clients.filter((c) => !e1AddedAfterFixture.clients.includes(c.clientId)),
+    scopes: live.scopes.filter((s) => !e1AddedAfterFixture.scopes.includes(s.name)),
+  };
+  const same = isDeepStrictEqual(normalize(fixture), normalize(trimmed));
+  if (!same) console.error(`e1 ${e1ScopesPath}가 고정 사본과 clients[].description·추가 허용 항목 외에도 다릅니다.`);
+  return same && missing.length === 0;
 }
 
 function runPackage(pkg, checks) {

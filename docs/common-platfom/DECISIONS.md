@@ -237,6 +237,19 @@ asset-service 1차 계약 `asset-core-v0.1.0`(A0)의 범위다. 착수 계획의
 | D-V41-102 | Stack(수량형) 아이템은 1차에서 제외하고 개체형만 다룬다. User Lock(`POST`·`DELETE /api/v1/me/inventory/{itemId}/lock`)은 포함한다. | 사용자 해제는 자기 잠금만 지우고 예약(System Lock)은 유지한다(E6-01 잠금 규칙). 확정 재검증의 잠금 거부를 시험할 근거가 된다. | 확정. 사용자 결정 2026-12-23 |
 | D-V41-103 | 사용자 인벤토리 API는 조회(GET)만 1차에 포함한다. | 인벤토리 화면은 Figma 승인 전까지 차단(E6-04). web-bff 중계는 GET만 대상이다. | 확정. 사용자 결정 2026-12-23 |
 
+## 배지 공개 보상 확인과 정의 code (2026-12-24)
+
+공개 챌린지의 배지 보상으로 숨김·INACTIVE·미출시 배지가 쓰이지 않게 하는 결정이다. 공개 카탈로그 노출 기준(ACTIVE·`condition_visibility` PUBLIC·`launch_flag`)은 reward-service PR #15가 구현했다. 계약은 [배지·칭호 정의 노출과 배지 공개 보상 확인](../../contracts/common-platform/v0.1.0-draft/reward-service/BADGE_DEFINITION_EXPOSURE.md)에 반영했고, 내부 확인 API·`code` 열·미출시 지급 제한·challenge 확인 구현과 auth-service 실제 등록은 별도 작업이다.
+
+| ID | 결정 | 기존 결정과의 관계·적용 범위 | 상태 |
+|---|---|---|---|
+| D-V41-105 | 새 서비스 scope `reward.badge:verify`(`kind: service`, `aud: reward-service`, `client_credentials`)를 만들고 허용 클라이언트는 새 클라이언트 `svc-challenge` 하나로 한다. 용도는 challenge-service가 공개 챌린지를 생성·게시할 때 배지 보상이 공개 보상으로 쓸 수 있는지 확인하는 것뿐이다. | 기존 `reward.point:debit`을 재사용하지 않는다(재사용하면 challenge-service에 포인트 차감 권한이 생긴다). 다른 클라이언트의 권한은 바꾸지 않는다. auth 카탈로그(`v0.1.0-draft`·`e1-v0.1.0`·`community-v0.2.0` `scopes.yaml`, `AUTH_INTERFACE.md`)에 기록했다. 승인본 `community-v0.1.0`은 고치지 않고, 루트 검증 스크립트가 고정 사본과 현재 e1의 차이로 이 두 항목만 허용한다(D-V41-97) | **확정. 사용자 결정 2026-12-24** |
+| D-V41-106 | reward 내부 API `GET /api/v1/internal/badge-reward-eligibility/{badgeId}`는 `200 {"badgeId", "eligible"}`를 돌려준다. ACTIVE이고 `condition_visibility`가 PUBLIC이며 `launch_flag`가 켜진 정의만 `eligible: true`다. 숨김·INACTIVE·미출시·없는 ID는 모두 같은 `eligible: false`이며 404를 쓰지 않고 사유를 구분하지 않는다. 응답에는 `Cache-Control: no-store`를 준다. | 결정 당시 경로는 `/api/v1/badge-reward-eligibility/{badgeId}`였으나 서비스 전용 API를 `/api/v1/internal/` 아래에 두는 기존 관례(user·social·asset)에 맞췄다. 판정 조건은 공개 목록 `GET /api/v1/badges`의 노출 조건과 같다. 형식이 잘못된 UUID는 400 `VALIDATION_FAILED` | **확정. 사용자 결정 2026-12-24** |
+| D-V41-107 | challenge-service는 공개 챌린지를 생성·게시할 때 모든 배지 보상(숨은 보상 포함)을 D-V41-106 API로 확인하고, 하나라도 `false`이면 거부한다. reward 장애·타임아웃·401/403이면 거부한다(fail-closed). 거부 응답은 숨은 배지와 없는 배지를 구분하지 않는다. | 오류 코드·상태 코드는 challenge 구현 PR에서 계약에 적는다. 게시 뒤 배지 상태가 바뀌는 경우는 범위 밖이다 | **확정. 사용자 결정 2026-12-24** |
+| D-V41-108 | reward의 `badge_definition`과 `title_definition`에 테이블마다 고유한 `code`(예: B01, T01)를 둔다. 카탈로그 시드(코드 목록, HIDDEN 여부, 조건)는 공개 저장소에 넣지 않고 운영에서 정의를 등록할 때 함께 넣는다. "공개 보상 목록에 HIDDEN 배지가 들어가면 빌드 실패" 검사는 code 목록만 쓰는 비공개 검증으로 두며, 공개 저장소에는 규칙의 존재만 적는다. | `code`는 공개 응답에 넣지 않는다(일련번호의 빈 번호로 숨은 정의가 드러나지 않게, 계약 해석). 기존 행의 값 채우기와 제약 추가 순서는 reward 구현 PR에서 정한다 | **확정. 사용자 결정 2026-12-24** |
+| D-V41-109 | 숨은(HIDDEN) 배지는 Adventure 숨은 퀘스트 엔진과 SYSTEM 지급으로만 나간다. 그래서 공개 챌린지 정의에 보이는 배지 ID는 노출돼도 된다. | D-V41-107의 확인으로 공개 챌린지 보상에는 공개 보상으로 확인된 배지만 들어간다 | **확정. 사용자 결정 2026-12-24** |
+| D-V41-110 | 미출시(`launch_flag = false`) 배지의 일반 지급(챌린지 완료 보상 등)을 reward 구현에서 막는 것을 권장한다. SYSTEM 지급만 예외로 둘지는 미정이다. | 현재 배지 지급 경로는 `launch_flag`를 보지 않는다. 막힌 지급이 이벤트 소비를 멈추지 않게 하는 처리 방법은 구현 PR에서 정한다 | 권장 확정, **SYSTEM 예외 미정**. 사용자 결정 2026-12-24 |
+
 ## V4.1 충돌 목록
 
 상세 근거와 선택지는 [ARCHITECTURE_GAP_ANALYSIS 11장](ARCHITECTURE_GAP_ANALYSIS.md)에 있다. 임의로 확정하지 않는다.
@@ -434,6 +447,7 @@ Approval Status:
 | 2026-12-24 | D-V41-104 추가. Q-07 차단 효과를 user-service 프로필 조회·검색에 적용(양방향, 없는 사용자와 같은 응답, 본인 영향 없음)하고, social 확인 실패 시 `PUBLIC` 항목 유지·`FOLLOWERS` 숨김과 그 알려진 한계를 기록했다. Q-07 행, user OpenAPI(`getPublicProfile`·`searchProfiles`·`getProfileImage`의 Q-07 미확정 표기를 확정으로), e1 `DECISIONS_PENDING.md`, social 내부 관계 조회 문서를 갱신했다 | 사용자 결정 2026-12-24 |
 | 2026-12-24 | PR #93 독립 검토 반영: D-V41-104에 이미지 차단 응답(`USER_PROFILE_NOT_FOUND`), 같은 예외 경로와 응답 시간 예산, `Cache-Control: no-store`, 검색 페이지·커서·묶음 호출 규칙, 채널 프로필·일괄 조회 적용을 더했다. auth 카탈로그(`e1-v0.1.0`·`v0.1.0-draft` `scopes.yaml`, `AUTH_INTERFACE.md`)의 `svc-user` 용도에 차단 확인을 추가했다(scope·클라이언트·계정 변경 없음). Q-07 행에 프로필 부분 사용자 확정을 표시했다 | PR #93 독립 검토 |
 | 2026-12-24 | PR #93 재검토 반영: D-V41-104 검색 규칙을 고쳤다. social 조회에 실패한 묶음의 후보에는 일부 실패여도 장애 규칙(PUBLIC 유지, FOLLOWERS 제외)을 적용하고, 커서는 마지막으로 훑은 후보 기준으로 확정했다. 승인본 `community-v0.1.0`은 수정하지 않는다(D-V41-97). 루트 검증 스크립트가 v0.1.0을 승인 당시 e1 scope 카탈로그 고정 사본(`.github/contract-ci/fixtures/`)으로 검사하고, 고정 사본과 현재 e1이 `clients[].description` 외에는 같은지 따로 확인한다. `community-v0.2.0` `scopes.yaml`의 `svc-user` 설명은 e1과 같은 문구로 맞췄다(동결 대상 아님). `INTERNAL_RELATIONSHIP_LOOKUP.md`에 `svc-community` 허용은 auth C3 PR에서 추가할 예정임을 적었다 | PR #93 재검토 |
+| 2026-12-24 | 배지 공개 보상 확인과 정의 code 결정 D-V41-105~110 추가. 서비스 scope `reward.badge:verify`와 클라이언트 `svc-challenge`를 auth 카탈로그(`v0.1.0-draft`·`e1-v0.1.0`·`community-v0.2.0` `scopes.yaml`, `AUTH_INTERFACE.md`)에 추가하고, reward OpenAPI에 내부 확인 API(`/api/v1/internal/` 관례에 맞춘 경로), badge OpenAPI에 공개 목록 노출 기준과 정의 `code`·`launchFlag` 필드를 반영했다. 루트 검증 스크립트는 승인본 `community-v0.1.0`의 고정 사본과 현재 e1의 차이로 이 두 항목을 허용한다. 카탈로그 코드 목록·HIDDEN 여부·조건은 넣지 않았다 | 사용자 결정 2026-12-24 |
 
 ## V4.1 Decision Log 원문 (2026-12-01)
 
