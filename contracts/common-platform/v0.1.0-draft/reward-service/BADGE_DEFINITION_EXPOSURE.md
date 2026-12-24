@@ -27,7 +27,7 @@
 
 - `GET /api/v1/badges`와 `GET /api/v1/titles`는 `status = ACTIVE`, `condition_visibility = PUBLIC`, `launch_flag = true`를 모두 만족하는 정의만 나열한다.
 - 각 항목에는 `rarity`(`COMMON`·`UNCOMMON`·`RARE`·`EPIC`·`LEGENDARY`)를 포함한다. 미획득 히든·INACTIVE·미출시 정의는 같은 노출 필터로 제외되며 희귀도별 개수·합계 필드를 두지 않으므로, 희귀도로도 희귀도별 개수로도 존재가 드러나지 않는다(D-V41-76).
-- "획득자에게만 보이는 희귀도" 표시는 별도 결정 전까지 미결로 범위에서 제외한다.
+- 공개(ACTIVE·PUBLIC·출시) 배지·칭호의 희귀도는 미획득자를 포함해 모두에게 표시한다. "획득자에게만 보이는 희귀도" 안은 채택하지 않는다(D-V41-113으로 미결 해소).
 - 커서도 같은 조건으로 확인한다. 숨김·INACTIVE·미출시 정의와 없는 ID의 커서는 모두 같은 400 `PAGINATION_CURSOR_INVALID`(상태 코드·본문·헤더 동일)다. 조회 사이에 정의가 조건에서 벗어나도 같은 400이다.
 - 페이지는 커서 방식이다. 파라미터는 `cursor`(이전 응답의 `nextCursor`, 불투명 값)와 `limit`(1~100, 기본 20)이고 정렬 파라미터는 없다(배지는 `badgeId`, 칭호는 `titleId` 오름차순). 응답은 `items`·`nextCursor`(마지막이면 null)·`hasNext`뿐이다.
 - 목록에는 개수·합계 필드가 없다. 페이지 크기와 `hasNext`는 노출되지 않는 정의의 유무에 따라 달라지지 않는다.
