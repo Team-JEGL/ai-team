@@ -378,6 +378,8 @@ paths:
         **알려진 한계:** 장애가 이어지는 동안에는 차단 관계여도 PUBLIC 항목이 보일 수 있다. 콘텐츠 후기(D-V41-46·47)와
         감상 기록(D-V41-50)은 조회 실패 시 모두 숨기지만, 프로필은 장애 하나로 모든 타인 프로필이 사라지지 않도록 PUBLIC 항목을 유지한다.
         200·404 응답에는 `Cache-Control: no-store`를 준다(열람자마다 응답이 다르다).
+        `actorKind`(`HUMAN`·`AI`)와 보조 태그 `actorTags`(`GOD`, Duet-D03)는 공개 범위 설정과 무관하게
+        항상 함께 노출된다. 신 캐릭터 AI는 `actorKind=AI`를 유지하고 `actorTags: ["GOD"]`를 함께 가진다.
         대표 배지 등 Q-04의 네 항목 밖 필드의 노출은 D-B12(미확정)로,
         확정 전에는 생산자가 `representativeBadgeId`를 내보내지 않는다.
       x-decision: Q-07
@@ -413,6 +415,16 @@ paths:
                     userId: 01a22161-fe80-7000-8000-00000000a002
                     nickname: 산책러
                     imageUrl: null
+                godAiProfile:
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a099
+                    actorKind: AI
+                    actorTags:
+                      - GOD
+                    nickname: 안내자
+                    imageUrl: null
+                    bio: 세계의 기록을 안내합니다
+                    level: 1
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -551,6 +563,161 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /api/v1/internal/ai-profiles/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/Uuid7"
+    get:
+      operationId: getInternalAiProfile
+      summary: (서비스 전용) AI 프로필 및 준비 상태 조회 (D-V41-43, Duet-D03)
+      description: |
+        `svc-ai-agent`의 `client_credentials` 토큰(`aud: user-service`, scope `user.ai-profile:write`)만
+        허용한다(D-V41-43). 미프로비저닝 상태이거나 대상 `userId`가 `HUMAN` 프로필이면
+        404 `USER_PROFILE_NOT_FOUND`를 반환한다. `actorKind`는 항상 `AI`이며, 신 캐릭터는
+        보조 태그 `actorTags: ["GOD"]`를 함께 반환한다(Duet-D03).
+      security:
+        - platformOidc:
+            - user.ai-profile:write
+      responses:
+        "200":
+          description: 프로비저닝 완료된 AI 프로필
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiProfileResponse"
+              examples:
+                godAi:
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a099
+                    actorKind: AI
+                    actorTags:
+                      - GOD
+                    ready: true
+                    approvedConfigVersion: 1
+                    nickname: 안내자
+                    bio: 세계의 기록을 안내합니다
+                    imageUrl: null
+                    preferences:
+                      locale: ko-KR
+                      timeZone: Asia/Seoul
+                      appearanceMode: SYSTEM
+                    growth:
+                      level: 1
+                      totalExperience: 0
+                    representativeBadgeId: null
+                    badgeCount: 0
+                    challengeCompletionCount: 0
+                    searchable: true
+                    createdAt: 2026-12-24T09:00:00Z
+                    updatedAt: 2026-12-24T09:00:00Z
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: upsertInternalAiProfile
+      summary: (서비스 전용) AI 프로필 멱등 생성·버전 갱신 (D-V41-43, Duet-D03)
+      description: |
+        `svc-ai-agent`의 `client_credentials` 토큰(`aud: user-service`, scope `user.ai-profile:write`)만
+        허용한다(D-V41-43). `approvedConfigVersion`(>= 1) 기준으로 최초 호출은 `201 Created`, 동일 버전·동일
+        상태 재요청은 `200 OK`, 상위 버전 갱신은 `200 OK`를 반환한다.
+        `actorKind`는 항상 `AI`로 고정되며, 선택 필드 `actorTags`(기본 `[]`, 허용 값 `["GOD"]`, 중복·미허용 값
+        거부)로 신 캐릭터 보조 태그를 설정·갱신한다(Duet-D03). 동일 버전에서 `actorTags` 포함 상태가 다르면
+        `409 USER_AI_CONFIG_VERSION_CONFLICT`, 하위 버전이면 `409 USER_AI_CONFIG_VERSION_STALE`, 기존 `HUMAN`
+        프로필 대상이면 `409 USER_ACTOR_KIND_CONFLICT`를 반환한다.
+      security:
+        - platformOidc:
+            - user.ai-profile:write
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          schema:
+            type: string
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          schema:
+            $ref: "#/components/schemas/Uuid7"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiProfileUpsertRequest"
+            examples:
+              regularAi:
+                value:
+                  approvedConfigVersion: 1
+                  nickname: 마을안내원
+                  bio: 안내소 직원
+              godAi:
+                value:
+                  approvedConfigVersion: 1
+                  nickname: 안내자
+                  bio: 세계의 기록을 안내합니다
+                  actorTags:
+                    - GOD
+      responses:
+        "200":
+          description: 멱등 재요청 또는 상위 버전으로 갱신된 AI 프로필
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiProfileResponse"
+        "201":
+          description: 새로 프로비저닝된 AI 프로필
+          headers:
+            Location:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiProfileResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
 components:
   securitySchemes:
     platformOidc:
@@ -846,15 +1013,174 @@ components:
         searchable:
           type: boolean
       additionalProperties: false
+    ActorKind:
+      type: string
+      enum:
+        - HUMAN
+        - AI
+      description: 계정 유형. 생성 후 변경 불가
+    ActorTag:
+      type: string
+      enum:
+        - GOD
+      description: AI 프로필 보조 표시 태그(Duet-D03). `actorKind=AI`는 유지하며 `HUMAN` 프로필은 항상 빈 배열이다
+    AiPreferences:
+      type: object
+      required:
+        - locale
+        - timeZone
+        - appearanceMode
+      properties:
+        locale:
+          type: string
+          pattern: ^[a-z]{2,3}(-[A-Z]{2})?$
+        timeZone:
+          type: string
+          maxLength: 64
+        appearanceMode:
+          type: string
+          enum:
+            - LIGHT
+            - DARK
+            - SYSTEM
+      additionalProperties: false
+    AiProfileUpsertRequest:
+      type: object
+      required:
+        - approvedConfigVersion
+        - nickname
+      properties:
+        approvedConfigVersion:
+          type: integer
+          minimum: 1
+        nickname:
+          $ref: "#/components/schemas/Nickname"
+        bio:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        preferences:
+          type: object
+          properties:
+            locale:
+              type: string
+              pattern: ^[a-z]{2,3}(-[A-Z]{2})?$
+            timeZone:
+              type: string
+              maxLength: 64
+            appearanceMode:
+              type: string
+              enum:
+                - LIGHT
+                - DARK
+                - SYSTEM
+          additionalProperties: false
+        searchable:
+          type: boolean
+          default: true
+        actorTags:
+          type: array
+          uniqueItems: true
+          default: []
+          items:
+            $ref: "#/components/schemas/ActorTag"
+          description: 선택적 AI 보조 태그 목록(Duet-D03). 생략 시 빈 배열(`[]`)
+      additionalProperties: false
+    AiProfileResponse:
+      type: object
+      required:
+        - userId
+        - actorKind
+        - actorTags
+        - ready
+        - approvedConfigVersion
+        - nickname
+        - bio
+        - imageUrl
+        - preferences
+        - growth
+        - representativeBadgeId
+        - badgeCount
+        - challengeCompletionCount
+        - searchable
+        - createdAt
+        - updatedAt
+      properties:
+        userId:
+          $ref: "#/components/schemas/Uuid7"
+        actorKind:
+          type: string
+          const: AI
+        actorTags:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ActorTag"
+        ready:
+          type: boolean
+          const: true
+        approvedConfigVersion:
+          type: integer
+          minimum: 1
+        nickname:
+          type: string
+          minLength: 1
+          maxLength: 64
+        bio:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        imageUrl:
+          type:
+            - string
+            - "null"
+          format: uri-reference
+          pattern: ^/api/v1/profiles/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/image$
+        preferences:
+          $ref: "#/components/schemas/AiPreferences"
+        growth:
+          $ref: "#/components/schemas/Growth"
+        representativeBadgeId:
+          oneOf:
+            - $ref: "#/components/schemas/Uuid7"
+            - type: "null"
+        equipment:
+          type: object
+        appearance:
+          type: object
+        badgeCount:
+          type: integer
+          minimum: 0
+        challengeCompletionCount:
+          type: integer
+          minimum: 0
+        searchable:
+          type: boolean
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+      additionalProperties: false
     PublicProfile:
       type: object
       description: |
         요청자에게 보이는 항목만 담는다. 숨긴 항목은 키 자체를 뺀다. `imageUrl: null`은 "이미지를 볼 수 있으나 없음"을 뜻한다.
+        `actorKind`와 `actorTags`(Duet-D03)는 공개 범위 설정과 무관하게 항상 표시된다.
       required:
         - userId
       properties:
         userId:
           $ref: "#/components/schemas/Uuid7"
+        actorKind:
+          $ref: "#/components/schemas/ActorKind"
+        actorTags:
+          type: array
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ActorTag"
+          description: AI 프로필 보조 표시 태그(Duet-D03). `HUMAN`과 일반 AI는 `[]`, 신 캐릭터 AI는 `["GOD"]`
         nickname:
           type: string
           minLength: 1
