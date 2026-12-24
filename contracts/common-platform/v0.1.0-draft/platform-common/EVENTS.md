@@ -55,6 +55,7 @@
 
 - **칭호** `title.award.revoked.v1`: common-contracts 1.6.0, 봉투 1.5.0, `source=/reward-service`, `subject=title-award/<awardId>`.
 - **배지** `badge.award.revoked.v1`: common-contracts 1.7.0, 봉투 1.6.0. 지급 이벤트와 같은 `source=/badge-service`, `subject=award/<awardId>`, Kafka key `data.awardId`, 토픽 `badge.award.events`를 쓴다(D-V3-10). `badge.award.granted.v1`에는 `data.version`이 없으므로 소비자는 granted를 버전 1, revoked를 버전 2(종료 상태)로 비교한다. 회수 근거 ID는 생산 서비스 감사 기록에 두고 이벤트에는 싣지 않는다.
+  - **배포 순서**: user-service의 회수 소비자(DL-U03)를 reward-service의 회수 발행(DL-R02)보다 먼저 배포한다. 지금 user-service는 `badge.award.events`에서 지급(`badge.award.granted.v1`) 이외의 타입을 무시하고 오프셋을 커밋한다. 그래서 순서가 바뀌면 그 사이에 발행된 회수 이벤트가 유실된다.
 - 두 이벤트 모두 data 스키마와 소비자 규칙(tombstone, 버전 비교, 모르는 사유 코드 허용)의 원본은 platform-common `common-contracts/docs/events/`다. 기존 지급 토픽을 쓰므로 새 토픽·DLT·ACL은 없다.
 
 ### 봉투 허용 목록 (DL-P01)
