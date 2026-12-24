@@ -99,6 +99,7 @@ UI 숨김으로 권한을 대신하지 않는다(SECURITY). 2~7 중 하나라도
 - `auth.ai-account:provision`(`kind: service`, `aud: auth-service`, `svc-ai-agent` 전용)은 내부 AI 계정 프로비저닝·조회 API에 사용한다(D-V41-42).
 - `user.ai-profile:write`(`kind: service`, `aud: user-service`, `svc-ai-agent` 전용)은 내부 AI 프로필 API(`PUT`·`GET /api/v1/internal/ai-profiles/{userId}`)에 단일 scope로 사용한다. 별도의 read scope는 만들지 않는다(D-V41-43).
 - `social.relationship.internal:read`(`kind: service`, `aud: social-service`, 허용 클라이언트 `svc-content`·`svc-activity`·`svc-user`)은 `client_credentials`로 발급하며 social 내부 관계 일괄 조회 API(`POST /api/v1/internal/relationships/lookup`)에만 쓴다. `svc-user`는 user-service의 FOLLOWERS 공개 범위 판정과 프로필 조회·검색의 차단 확인(D-V41-104)에만 쓴다. 조회에 실패하면 FOLLOWERS 항목은 공개하지 않고(fail-closed), PUBLIC 항목은 유지한다(D-V41-104의 알려진 한계). 사용자 scope `social.relationship:read`(내 관계 조회)와 다른 scope이며, 사용자 토큰으로는 호출할 수 없다. scope 등록은 `e1-v0.1.0`·`community-v0.1.0`의 `scopes.yaml`에 있다(draft에는 `social-service` audience가 없어 클라이언트 `svc-content`·`svc-activity`·`svc-user`만 등록한다)(D-V41-46~48·50·91·104).
+- `reward.badge:verify`(`kind: service`, `aud: reward-service`, 허용 클라이언트 `svc-challenge` 하나)는 `client_credentials`로 발급하며 배지 공개 보상 확인 API(`GET /api/v1/internal/badge-reward-eligibility/{badgeId}`)에만 쓴다. challenge-service가 공개 챌린지를 생성·게시할 때 배지 보상이 공개 보상으로 쓸 수 있는지 확인하는 용도다. 확인에 실패하면 생성·게시를 거부한다(fail-closed). 사용자 토큰으로는 호출할 수 없고, `reward.point:debit`과 허용 클라이언트를 분리한다. 등록은 `v0.1.0-draft`·`e1-v0.1.0`·`community-v0.2.0`의 `scopes.yaml`에 있다(D-V41-105~107, [reward 문서](../reward-service/BADGE_DEFINITION_EXPOSURE.md)).
 - `badge:manage`(D-V41-42)와 `badge.award:read`(D-V41-44)의 `audience`는 `reward-service`다(배지 소유: reward-service, #8). `scopes.yaml`의 `audiences`에서 더 이상 참조되지 않는 `badge-service` 항목을 제거했다.
 - E2-01 감상 기록 API는 `aud`에 `activity-service`가 포함된 사용자 Access Token을 요구한다(D-V41-49). 조회(GET)에는 `activity.record:read`, 생성·정정(POST)에는 `activity.record:write`가 필요하다. 두 scope는 Authorization Code + PKCE 사용자 위임으로 `web-bff`에만 부여한다. Project-B 데스크톱 클라이언트에 부여하려면 등록 시 별도 승인을 받아야 한다.
 - `kind: admin` scope 중 콘텐츠(`content.review:manage`, `content.category:manage`), 챌린지·배지(`challenge:manage`, `badge:manage`), AI 관리·Kill Switch(`ai.agent:admin`, `ai.kill-switch:approve`, `ai.kill-switch:release`)의 발급 조건은 §6을 따른다(D-B16, D-V41-42). 나머지 관리자 scope 역할 매핑은 §6과 함께 결정한다.
@@ -133,7 +134,7 @@ SECURITY: "초기 역할 USER, MODERATOR, ADMIN, SUPER_ADMIN; 세부 권한 매�
 
 | 경우 | 방식 |
 |---|---|
-| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회, `svc-ai-agent`→auth AI 계정 프로비저닝, `svc-ai-agent`→user AI 프로필 등록·조회) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
+| 서비스 자체 권한으로 호출 (예: auth→notification 이메일 발송, notification→auth 연락처 조회, `svc-ai-agent`→auth AI 계정 프로비저닝, `svc-ai-agent`→user AI 프로필 등록·조회, `svc-challenge`→reward 배지 공개 보상 확인) | 호출자가 Client Credentials로 자기 토큰 획득(`aud`=대상 서비스, 자기 service scope). 만료 60초 전 갱신, 프로세스 내 캐시 |
 | 사용자 대리 호출 (web-bff → 내부 서비스) | BFF가 보유한 사용자 Access Token을 그대로 `Authorization`에 전달. `aud`에 대상 서비스 포함 필요(D-C01) |
 | 내부 서비스 → 다른 내부 서비스로 **사용자 토큰 재전달** | 금지(제안). 필요해지면 Token Exchange(RFC 8693) 도입을 별도 승인 |
 | 비동기(Kafka) | 토큰을 이벤트에 넣지 않는다. 생산자 인증은 Kafka SASL/ACL(운영, DEVELOPMENT_STANDARDS) |

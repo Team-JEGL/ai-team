@@ -760,14 +760,16 @@ paths:
       tags:
         - catalog
       operationId: bffListBadges
-      summary: 공개 배지 목록
+      summary: 공개 배지 목록 (ACTIVE·PUBLIC·출시 정의만, 커서 페이지)
+      description: |
+        하위 `listBadges`를 그대로 중계한다. 노출 조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다.
+        유효하지 않은 세션·토큰은 401이다. 목록 항목 스키마(`Badge`)는 이 초안의 것이며 reward-service의 실제 항목(`BadgeDefinition`, 외형 메타데이터)과 다르다. 항목 필드는 reward-service OpenAPI가 기준이다.
       security:
         - {}
         - bffSession: []
       parameters:
-        - $ref: "#/components/parameters/PageNumber"
-        - $ref: "#/components/parameters/PageSize"
-        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       x-downstream:
         - service: badge-service
           operationId: listBadges
@@ -780,6 +782,8 @@ paths:
                 $ref: "#/components/schemas/BadgePage"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/badges/{badgeId}:
     parameters:
       - name: badgeId
@@ -791,7 +795,7 @@ paths:
       tags:
         - catalog
       operationId: bffGetBadge
-      summary: 배지 상세
+      summary: 배지 상세. 공개 목록 조건을 벗어난 정의는 없는 ID와 같은 404
       security:
         - {}
         - bffSession: []
@@ -1719,16 +1723,23 @@ components:
     BadgePage:
       x-copied-from: badge-service#/components/schemas/BadgePage
       type: object
+      description: 커서 페이지(reward-service PR #15와 같음). 개수·합계 필드를 두지 않는다
       required:
         - items
-        - page
+        - nextCursor
+        - hasNext
       properties:
         items:
           type: array
           items:
             $ref: "#/components/schemas/Badge"
-        page:
-          $ref: "#/components/schemas/OffsetPageMetadata"
+        nextCursor:
+          description: 다음 페이지 커서(불투명 값). 마지막 페이지면 null
+          type:
+            - string
+            - "null"
+        hasNext:
+          type: boolean
       additionalProperties: false
     BadgeAwardPage:
       x-copied-from: badge-service#/components/schemas/BadgeAwardPage
@@ -1756,9 +1767,22 @@ components:
         - name
         - description
         - tier
+        - code
         - visibility
         - duplicatePolicy
       properties:
+        code:
+          description: |
+            정의 고유 코드(예: BXX). DB 열 `badge_definition.code`(칭호는 `title_definition.code`, 예: TXX)이며 테이블마다 고유하다(D-V41-108).
+            등록 뒤 바꾸지 않는다. 공개 응답에는 넣지 않는다. 운영 카탈로그의 코드 목록·HIDDEN 여부·조건은 공개 저장소에 두지 않는다.
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,15}$
+        launchFlag:
+          description: |
+            출시 여부. DB 열 `launch_flag`. 요청에서 생략하면 DB 기본값과 같은 true다. 미출시로 등록하려면 false를 보낸다.
+            false인 정의는 공개 목록에 나오지 않고, 공개 보상으로 쓸 수 없으며, SYSTEM 지급으로만 줄 수 있다(D-V41-106·110)
+          type: boolean
+          default: true
         name:
           type: string
           minLength: 1
@@ -1773,6 +1797,9 @@ components:
             - "null"
           pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         visibility:
+          description: |
+            정의의 조건 공개 여부. DB 열 `condition_visibility`(기본 PUBLIC)이며 지급 기록의 `badge_award.visibility`(보유자 전시 설정)와 다르다.
+            HIDDEN 배지는 Adventure 숨은 퀘스트 엔진과 SYSTEM 지급으로만 나간다(D-V41-109)
           enum:
             - PUBLIC
             - HIDDEN

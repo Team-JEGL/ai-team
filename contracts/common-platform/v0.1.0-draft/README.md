@@ -13,7 +13,7 @@
 | `auth-service/` | auth-service | [AUTH_INTERFACE](auth-service/AUTH_INTERFACE.md)(issuer·JWKS·claim·aud·scope·서비스 간 인증·오류, 권한 매트릭스 빈칸), `scopes.yaml`, `openapi/`, `events/`(registered·activated·withdrawn) |
 | `user-service/` | user-service | `openapi/`, `events/`(profile.created) |
 | `challenge-service/` | challenge-service | `openapi/`, `events/`(participation.completed) |
-| `reward-service/` | reward-service | `openapi/`, `events/`(experience.granted·point.credited·level.increased) |
+| `reward-service/` | reward-service | `openapi/`, `events/`(experience.granted·point.credited·level.increased), [배지·칭호 정의 노출과 배지 공개 보상 확인](reward-service/BADGE_DEFINITION_EXPOSURE.md)(D-V41-105~110) |
 | `badge-service/` | badge-service | `openapi/`, `events/`(award.granted) |
 | `notification-service/` | notification-service | `openapi/`(알림·SSE·이메일 발송), `events/`(delivery.sent) |
 | `web-bff/` | web-bff | [BFF_INTERFACE](web-bff/BFF_INTERFACE.md), [OpenAPI 3.1](web-bff/openapi/web-bff.openapi.yaml), 서버 측 OAuth 토큰 관리·세션 쿠키·CSRF·하위 API 조합 |

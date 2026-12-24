@@ -20,23 +20,45 @@ paths:
   /api/v1/badges:
     get:
       operationId: listBadges
-      summary: 공개 배지 목록 (비로그인 허용, HIDDEN 배지 제외)
+      summary: 공개 배지 목록 (비로그인 허용, ACTIVE·PUBLIC·출시 정의만)
+      description: |
+        정의가 ACTIVE이고 `condition_visibility`(이 초안의 `visibility`)가 PUBLIC이며 `launch_flag`가 켜진 배지만 나열한다.
+        숨김·INACTIVE·미출시 정의는 목록·페이지 계산·커서·오류 응답 어디에서도 드러나지 않는다. 커서도 같은 조건으로 확인하며,
+        조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다. 정의의 `code`는 응답에 넣지 않는다.
+        본인 획득 목록(`/me`)에는 이 조건을 적용하지 않는다. 칭호 공개 목록 `GET /api/v1/titles`도 같은 조건이다.
+        페이지는 reward-service PR #15와 같은 커서 방식이다. badgeId 오름차순이며 정렬 파라미터가 없다. 개수·합계 필드를 두지 않는다.
+        유효하지 않은 토큰을 제출하면 401이다. 목록 항목 스키마(`Badge`)는 이 초안의 것이며 reward-service의 실제 항목(`BadgeDefinition`, 외형 메타데이터)과 다르다. 항목 필드는 reward-service OpenAPI가 기준이다.
+        상세: [BADGE_DEFINITION_EXPOSURE](../../reward-service/BADGE_DEFINITION_EXPOSURE.md).
       security:
         - {}
         - platformOidc: []
       parameters:
-        - $ref: "#/components/parameters/PageNumber"
-        - $ref: "#/components/parameters/PageSize"
-        - $ref: "#/components/parameters/Sort"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: 목록. 허용 sort 필드 createdAt, name
+          description: 공개 배지 페이지
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/BadgePage"
         "400":
-          $ref: "#/components/responses/BadRequest"
+          description: 입력 검증 실패(VALIDATION_FAILED) 또는 커서 무효(PAGINATION_CURSOR_INVALID). 노출 조건을 벗어난 정의와 없는 ID의 커서는 같은 400이다
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                cursorInvalid:
+                  value:
+                    type: urn:team-jegl:problem:pagination-cursor-invalid
+                    title: Pagination cursor invalid
+                    status: 400
+                    instance: /api/v1/badges
+                    code: PAGINATION_CURSOR_INVALID
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "401":
+          $ref: "#/components/responses/Unauthorized"
     post:
       operationId: createBadge
       summary: (관리자) 배지 정의 생성
@@ -55,11 +77,11 @@ paths:
               $ref: "#/components/schemas/BadgeDraft"
       responses:
         "201":
-          description: 생성됨
+          description: 생성됨. 관리자 표현이며 저장된 `code`·`launchFlag`를 포함한다
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Badge"
+                $ref: "#/components/schemas/AdminBadge"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -77,7 +99,10 @@ paths:
           $ref: "#/components/schemas/Uuid7"
     get:
       operationId: getBadge
-      summary: 배지 상세. HIDDEN 배지는 보유자·관리자 외 404
+      summary: 배지 상세. 공개 목록 조건을 벗어난 정의는 없는 ID와 같은 404
+      description: |
+        reward-service 구현에는 공개 상세 조회가 없다(reward-service PR #15). 이 operation을 구현한다면 숨김·INACTIVE·미출시 정의는
+        없는 ID와 같은 404(상태 코드·본문·헤더 동일)여야 한다. 본인이 얻은 배지는 본인 획득 목록으로 조회한다.
       security:
         - {}
         - platformOidc: []
@@ -270,9 +295,22 @@ components:
         - name
         - description
         - tier
+        - code
         - visibility
         - duplicatePolicy
       properties:
+        code:
+          description: |
+            정의 고유 코드(예: BXX). DB 열 `badge_definition.code`(칭호는 `title_definition.code`, 예: TXX)이며 테이블마다 고유하다(D-V41-108).
+            등록 뒤 바꾸지 않는다. 공개 응답에는 넣지 않는다. 운영 카탈로그의 코드 목록·HIDDEN 여부·조건은 공개 저장소에 두지 않는다.
+          type: string
+          pattern: ^[A-Z][A-Z0-9]{1,15}$
+        launchFlag:
+          description: |
+            출시 여부. DB 열 `launch_flag`. 요청에서 생략하면 DB 기본값과 같은 true다. 미출시로 등록하려면 false를 보낸다.
+            false인 정의는 공개 목록에 나오지 않고, 공개 보상으로 쓸 수 없으며, SYSTEM 지급으로만 줄 수 있다(D-V41-106·110)
+          type: boolean
+          default: true
         name:
           type: string
           minLength: 1
@@ -287,6 +325,9 @@ components:
             - "null"
           pattern: ^[a-z0-9]+(-[a-z0-9]+)*$
         visibility:
+          description: |
+            정의의 조건 공개 여부. DB 열 `condition_visibility`(기본 PUBLIC)이며 지급 기록의 `badge_award.visibility`(보유자 전시 설정)와 다르다.
+            HIDDEN 배지는 Adventure 숨은 퀘스트 엔진과 SYSTEM 지급으로만 나간다(D-V41-109)
           enum:
             - PUBLIC
             - HIDDEN
@@ -328,18 +369,62 @@ components:
         createdAt:
           $ref: "#/components/schemas/Instant"
       additionalProperties: false
+    AdminBadge:
+      type: object
+      description: 관리자 응답용 배지 정의. 공개 `Badge`에 정의 `code`와 `launchFlag`를 더한다. 공개 operation에서는 쓰지 않는다
+      required:
+        - badgeId
+        - code
+        - name
+        - description
+        - imageUrl
+        - tier
+        - visibility
+        - launchFlag
+        - duplicatePolicy
+        - createdAt
+      properties:
+        badgeId:
+          $ref: "#/components/schemas/Uuid7"
+        code:
+          $ref: "#/components/schemas/BadgeDraft/properties/code"
+        name:
+          $ref: "#/components/schemas/BadgeDraft/properties/name"
+        description:
+          $ref: "#/components/schemas/BadgeDraft/properties/description"
+        imageUrl:
+          $ref: "#/components/schemas/Badge/properties/imageUrl"
+        tier:
+          $ref: "#/components/schemas/BadgeDraft/properties/tier"
+        visibility:
+          $ref: "#/components/schemas/BadgeDraft/properties/visibility"
+        launchFlag:
+          type: boolean
+          description: 저장된 출시 여부
+        duplicatePolicy:
+          $ref: "#/components/schemas/BadgeDraft/properties/duplicatePolicy"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+      additionalProperties: false
     BadgePage:
       type: object
+      description: 커서 페이지(reward-service PR #15와 같음). 개수·합계 필드를 두지 않는다
       required:
         - items
-        - page
+        - nextCursor
+        - hasNext
       properties:
         items:
           type: array
           items:
             $ref: "#/components/schemas/Badge"
-        page:
-          $ref: "#/components/schemas/OffsetPageMetadata"
+        nextCursor:
+          description: 다음 페이지 커서(불투명 값). 마지막 페이지면 null
+          type:
+            - string
+            - "null"
+        hasNext:
+          type: boolean
       additionalProperties: false
     BadgeAward:
       type: object
