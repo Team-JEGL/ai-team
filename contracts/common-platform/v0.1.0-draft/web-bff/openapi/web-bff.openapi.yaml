@@ -761,7 +761,9 @@ paths:
         - catalog
       operationId: bffListBadges
       summary: 공개 배지 목록 (ACTIVE·PUBLIC·출시 정의만, 커서 페이지)
-      description: 하위 `listBadges`를 그대로 중계한다. 노출 조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다.
+      description: |
+        하위 `listBadges`를 그대로 중계한다. 노출 조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다.
+        유효하지 않은 세션·토큰은 401이다. 목록 항목 스키마(`Badge`)는 이 초안의 것이며 reward-service의 실제 항목(`BadgeDefinition`, 외형 메타데이터)과 다르다. 항목 필드는 reward-service OpenAPI가 기준이다.
       security:
         - {}
         - bffSession: []
@@ -780,6 +782,8 @@ paths:
                 $ref: "#/components/schemas/BadgePage"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/badges/{badgeId}:
     parameters:
       - name: badgeId

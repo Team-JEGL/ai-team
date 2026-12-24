@@ -27,7 +27,8 @@ paths:
         조건을 벗어난 정의와 없는 ID의 커서는 같은 400 `PAGINATION_CURSOR_INVALID`다. 정의의 `code`는 응답에 넣지 않는다.
         본인 획득 목록(`/me`)에는 이 조건을 적용하지 않는다. 칭호 공개 목록 `GET /api/v1/titles`도 같은 조건이다.
         페이지는 reward-service PR #15와 같은 커서 방식이다. badgeId 오름차순이며 정렬 파라미터가 없다. 개수·합계 필드를 두지 않는다.
-        유효하지 않은 토큰을 제출하면 401이다. 상세: [BADGE_DEFINITION_EXPOSURE](../../reward-service/BADGE_DEFINITION_EXPOSURE.md).
+        유효하지 않은 토큰을 제출하면 401이다. 목록 항목 스키마(`Badge`)는 이 초안의 것이며 reward-service의 실제 항목(`BadgeDefinition`, 외형 메타데이터)과 다르다. 항목 필드는 reward-service OpenAPI가 기준이다.
+        상세: [BADGE_DEFINITION_EXPOSURE](../../reward-service/BADGE_DEFINITION_EXPOSURE.md).
       security:
         - {}
         - platformOidc: []
