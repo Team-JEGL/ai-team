@@ -4,6 +4,7 @@
 
 배지·칭호 정의 중 어떤 것을 공개 카탈로그에 보여 주고, 어떤 배지를 공개 챌린지의 보상으로 쓸 수 있는지 정한다.
 공개 카탈로그 노출 기준은 reward-service PR #15(Flyway V10)가 구현한 내용과 같다. 내부 확인 API, `code` 열, 미출시 배지 지급 제한은 아직 구현되지 않았다.
+이 폴더의 badge 초안(`badge-service/openapi`)과 web-bff의 배지 목록도 PR #15와 같은 커서 페이지로 맞췄다. 목록 항목의 필드(외형 메타데이터 등)는 reward-service OpenAPI가 기준이며 이 초안의 `Badge`와 다르다.
 
 ## 1. 정의 필드
 
@@ -13,8 +14,8 @@
 |---|---|---|---|---|
 | `status` | `ACTIVE` / `INACTIVE` | — | 정의 활성 여부 | 있음 |
 | `condition_visibility` | `PUBLIC` / `HIDDEN` | `PUBLIC` | 얻기 전에 정의의 존재와 조건을 보여 줘도 되는지. 지급 기록의 `badge_award.visibility`(보유자의 전시 설정)와 다르다 | V10 |
-| `launch_flag` | boolean | `true` | 출시 여부 | V10 |
-| `code` | 문자열(예: 배지 `B01`, 칭호 `T01`) | 없음(등록 때 필수) | 정의 고유 코드. 테이블마다 고유하며 등록 뒤 바꾸지 않는다 | **미구현** (D-V41-108) |
+| `launch_flag` | boolean | `true` | 출시 여부. 관리자 생성 요청에서 생략하면 true | V10 |
+| `code` | 문자열(예: 배지 `BXX`, 칭호 `TXX`) | 없음(등록 때 필수) | 정의 고유 코드. 테이블마다 고유하며 등록 뒤 바꾸지 않는다 | **미구현** (D-V41-108) |
 
 - `code`는 운영에서 정의를 등록할 때 함께 넣는다. 기존 행에 값을 채우는 방법(마이그레이션 순서, NOT NULL·UNIQUE 제약 시점)은 reward 구현 PR에서 정한다.
 - **카탈로그 시드(코드 목록, HIDDEN 여부, 조건)는 공개 저장소에 두지 않는다.** 이 계약과 reward-service 저장소의 마이그레이션·테스트 픽스처에도 넣지 않는다. 운영 정의 등록 때 함께 넣는다.
@@ -24,7 +25,9 @@
 
 - `GET /api/v1/badges`와 `GET /api/v1/titles`는 `status = ACTIVE`, `condition_visibility = PUBLIC`, `launch_flag = true`를 모두 만족하는 정의만 나열한다.
 - 커서도 같은 조건으로 확인한다. 숨김·INACTIVE·미출시 정의와 없는 ID의 커서는 모두 같은 400 `PAGINATION_CURSOR_INVALID`(상태 코드·본문·헤더 동일)다. 조회 사이에 정의가 조건에서 벗어나도 같은 400이다.
+- 페이지는 커서 방식이다. 파라미터는 `cursor`(이전 응답의 `nextCursor`, 불투명 값)와 `limit`(1~100, 기본 20)이고 정렬 파라미터는 없다(배지는 `badgeId`, 칭호는 `titleId` 오름차순). 응답은 `items`·`nextCursor`(마지막이면 null)·`hasNext`뿐이다.
 - 목록에는 개수·합계 필드가 없다. 페이지 크기와 `hasNext`는 노출되지 않는 정의의 유무에 따라 달라지지 않는다.
+- 유효하지 않은 토큰을 제출하면 401이다(비로그인 조회는 허용).
 - 공개 상세 조회 엔드포인트는 없다. 추가한다면 조건을 벗어난 정의는 없는 ID와 같은 404여야 한다.
 - 본인 목록(`/api/v1/badges/me`, `/api/v1/titles/me`)에는 이 조건을 적용하지 않는다. 본인이 얻은 숨김·INACTIVE·미출시 정의는 계속 보인다.
 - 다른 사용자 프로필에서 그 사용자가 얻은 숨은 배지를 어떻게 보여 줄지는 미정이다.
@@ -60,9 +63,20 @@
 
 ## 6. 미출시 배지 지급 (D-V41-110)
 
-- 현재 reward-service의 배지 지급 경로는 `launch_flag`를 보지 않는다.
-- **권장:** reward 구현에서 `launch_flag = false`인 배지의 일반 지급(챌린지 완료 보상 등)을 막는다. 막힌 지급이 이벤트 소비를 멈추게 하지 않도록 처리 방법(건너뛰고 기록 등)은 구현 PR에서 정한다.
-- **미정:** SYSTEM 지급만 예외로 허용할지는 정하지 않았다.
+`launch_flag = false`인 배지는 **SYSTEM 지급으로만** 줄 수 있다. 이번 reward 구현에서 반드시 반영한다(권장이 아니다).
+
+reward-service main(PR #15 병합 후)의 지급 경로는 다음과 같다. 지급 출처는 `BadgeSourceType`(`badge_award.source_type`)이다.
+
+| 출처 | 실제 경로 | 미출시 배지 |
+|---|---|---|
+| `CHALLENGE_COMPLETION` | 이벤트 소비자 → `GrantCompletionReward` → `GrantBadge.grantChallengeCompletion` | **거부**(일반 지급) |
+| `LEVEL_INCREASE` | 레벨 상승 자동 지급(출처만 정의됨) | **거부**(일반 지급) |
+| `ADMIN_GRANT` | `GrantBadge.grant`. 인과 ID(causationId) 없이 허용되는 유일한 출처다. HTTP 엔드포인트는 아직 없고, 관리자 수동 지급(`badge:manage`)이 이 출처를 쓴다 | **허용**(SYSTEM 지급) |
+
+- 일반 지급은 챌린지 완료, 이벤트 소비자 같은 자동 지급이다. 앞으로 생기는 자동 지급 경로(Adventure 숨은 퀘스트 엔진 포함)도 일반 지급이다.
+- SYSTEM 지급은 운영자가 직접 주는 지급이다. 관리자 수동 지급이 여기에 해당하며 `ADMIN_GRANT` 출처로 기록한다.
+- 판정은 지급 직전 `GrantBadge`에서 출처를 기준으로 한다. 현재 지급 경로는 `launch_flag`를 보지 않으므로 이 검사를 새로 넣는다.
+- 자동 지급이 미출시 때문에 거부돼도 이벤트 소비를 멈추지 않는다. 같은 이벤트의 다른 보상(XP·포인트·다른 배지)은 그대로 처리한다. 거부한 건을 어떻게 기록할지(로그·지표)는 구현 PR에서 정한다.
 
 ## 7. 공개 보상 목록 검사 (비공개)
 
