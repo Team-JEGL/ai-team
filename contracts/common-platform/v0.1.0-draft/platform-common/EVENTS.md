@@ -39,16 +39,38 @@
 | `reward.experience.events` | reward-service | `experience-account/<userId>` | **`reward.experience.granted.v1`**, `reward.experience.corrected.v1`(예약, 정정 정책 D-B11) | user-service |
 | `reward.point.events` | reward-service | `point-account/<userId>` | **`reward.point.credited.v1`**, `reward.point.debited.v1`(예약) | (notification-service: 선택) |
 | `reward.level.events` | reward-service | `user-level/<userId>` | **`reward.level.increased.v1`** | badge-service, notification-service, user-service |
-| `badge.award.events` | reward-service (봉투 `/badge-service`) | `award/<awardId>` | **`badge.award.granted.v1`**, `badge.award.revoked.v1`(예약) | user-service, notification-service |
+| `badge.award.events` | reward-service (봉투 `/badge-service`) | `award/<awardId>` | **`badge.award.granted.v1`**, **`badge.award.revoked.v1`**(common-contracts 1.7.0, 발행은 reward DL-R02) | user-service, notification-service(granted만, revoked는 무시) |
 | `title.award.events` | reward-service | `title-award/<awardId>` | **`title.award.granted.v1`** (발행 보류) | user-service (칭호 장착 시 소유권 확인) |
+| `ai.agent.events` | ai-agent-service | `agent/<agentId>` | `ai.agent.created.v1`, `ai.agent.offline.v1`, `ai.agent.reactivated.v1` (스키마는 ai-agent-service `contracts/events/`, 봉투 1.6.0) | (현재 등록 소비자 없음) |
 | `notification.delivery.events` | notification-service | `delivery/<deliveryId>` | **`notification.delivery.sent.v1`**, `notification.delivery.failed.v1`(예약) | (운영 관측용, 필수 소비자 없음) |
 
 ### 지급 이벤트 발행과 순서 (D-V41-45)
 
 - **칭호**. [스키마](../reward-service/events/schemas/title.award.granted.v1.schema.json)는 reward-service #9의 outbox 형식이다. Kafka record key와 봉투 `partitionkey`는 `data.awardId`(UUID v7), `subject`는 `title-award/<awardId>`다. [E1-D09 v2 순서 규칙](../../e1-v0.1.0/README.md#이벤트-일반-규칙)을 따라 `data.version`은 지급 ID별 단조 증가 순번이다. 불변 지급의 최초 이벤트는 버전 1이며, 재발행은 동일한 이벤트 ID와 버전을 유지한다. user-service는 이벤트 ID로 중복 제거하고 같은 지급 ID에 이미 적용한 버전 이하의 이벤트로 소유권 상태를 갱신하지 않는다.
 - **배지**. [기존 v1 스키마](../badge-service/events/schemas/badge.award.granted.v1.schema.json)와 운영 발행 경로를 사용한다. reward-service #8은 기존 `source=/badge-service`, 스키마 URN, `subject=award/<awardId>`와 Kafka key 및 `partitionkey=data.awardId`를 유지한다. v1의 `awardSequence`는 사용자·배지 조합의 획득 횟수다. v1은 `data.version`이 없으므로 소비자는 이벤트 ID로 중복 제거한다.
-- **칭호 릴레이**. **needs platform-common 1.5.0**. common-contracts 1.4.0은 `/reward-service`를 허용하지만 `title.*` 타입을 허용하지 않는다. `ai.*` 봉투 작업도 1.5.0 예정이며 ai-agent-service #1을 기다린다. 칭호 발행 전 배포 봉투로 계약을 검증하고, infrastructure의 `config/kafka/topic-contracts.json`에 `title.award.events`를 등록해 프로비저닝한 뒤 릴레이 보류를 해제한다.
-- 배지 소비자는 user-service와 notification-service다. 칭호의 현재 계약에 등록된 소비자는 user-service다. 지급 회수, 만료, 장착 슬롯 확장은 미결 사항이다.
+- **칭호 릴레이**. **needs platform-common 1.5.0**. common-contracts 1.4.0은 `/reward-service`를 허용하지만 `title.*` 타입을 허용하지 않는다. `ai.*` 봉투는 1.5.0에 넣지 않았고 봉투 1.6.0(common-contracts 1.7.0, DL-P01)에서 허용한다. 칭호 발행 전 배포 봉투로 계약을 검증하고, infrastructure의 `config/kafka/topic-contracts.json`에 `title.award.events`를 등록해 프로비저닝한 뒤 릴레이 보류를 해제한다.
+- 배지 소비자는 user-service와 notification-service다. 칭호의 현재 계약에 등록된 소비자는 user-service다. ~~지급 회수, 만료, 장착 슬롯 확장은 미결 사항이다.~~ 회수는 D-V41-59, 만료는 D-V41-60(당분간 영구), 슬롯은 D-V41-54로 정했다.
+
+### 회수 이벤트 (D-V41-59·36)
+
+- **칭호** `title.award.revoked.v1`: common-contracts 1.6.0, 봉투 1.5.0, `source=/reward-service`, `subject=title-award/<awardId>`.
+- **배지** `badge.award.revoked.v1`: common-contracts 1.7.0, 봉투 1.6.0. 지급 이벤트와 같은 `source=/badge-service`, `subject=award/<awardId>`, Kafka key `data.awardId`, 토픽 `badge.award.events`를 쓴다(D-V3-10). `badge.award.granted.v1`에는 `data.version`이 없으므로 소비자는 granted를 버전 1, revoked를 버전 2(종료 상태)로 비교한다. 회수 근거 ID는 생산 서비스 감사 기록에 두고 이벤트에는 싣지 않는다.
+- 두 이벤트 모두 data 스키마와 소비자 규칙(tombstone, 버전 비교, 모르는 사유 코드 허용)의 원본은 platform-common `common-contracts/docs/events/`다. 기존 지급 토픽을 쓰므로 새 토픽·DLT·ACL은 없다.
+
+### 봉투 허용 목록 (DL-P01)
+
+| 봉투 | 추가 허용 | common-contracts |
+|---|---|---|
+| 1.5.0 | `title.*` (`/reward-service` 발행) | 1.5.0 |
+| 1.6.0 | `/ai-agent-service`, `ai.*` | 1.7.0 |
+
+- `schedule`·`deliberation`·`moderation`·`commerce` 서비스의 `source`·`type`은 저장소 생성 승인(Q-02) 뒤, adventure는 저장소 이름(Q-32) 확정 뒤 다음 봉투 버전에서 추가한다. community 이벤트 스키마의 common-contracts 승격은 2차다(D-V41-97).
+
+### 토픽·DLT·ACL 선언 (DL-P01)
+
+- 선언 원본은 infrastructure `config/kafka/topic-contracts.json`·`config/kafka/acls.json`이다. `ai.agent.events`는 생산자 `ai-agent-service`만 선언하고 소비자·DLT는 소비자가 생길 때 추가한다.
+- principal은 서비스 이름(`User:<service>`)이고, DLT 재처리는 전용 principal `ops-dlt-replay`만 한다.
+- 선언과 문서만 한다. MN56·운영 브로커 적용은 별도 사용자 승인 대상이다.
 
 ## 3. 핵심 흐름
 
