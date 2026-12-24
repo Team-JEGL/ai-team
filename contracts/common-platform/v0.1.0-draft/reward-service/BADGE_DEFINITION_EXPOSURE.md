@@ -15,15 +15,19 @@
 | `status` | `ACTIVE` / `INACTIVE` | — | 정의 활성 여부 | 있음 |
 | `condition_visibility` | `PUBLIC` / `HIDDEN` | `PUBLIC` | 얻기 전에 정의의 존재와 조건을 보여 줘도 되는지. 지급 기록의 `badge_award.visibility`(보유자의 전시 설정)와 다르다 | V10 |
 | `launch_flag` | boolean | `true` | 출시 여부. 관리자 생성 요청에서 생략하면 true | V10 |
-| `code` | 문자열(예: 배지 `BXX`, 칭호 `TXX`) | 없음(등록 때 필수) | 정의 고유 코드. 테이블마다 고유하며 등록 뒤 바꾸지 않는다 | **미구현** (D-V41-108) |
+| `code` | 문자열(예: 배지 `BXX`, 칭호 `TXX`) | 없음(등록 때 필수) | 정의 고유 코드. 테이블마다 고유하며 등록 뒤 바꾸지 않는다 | V11 (D-V41-108) |
+| `rarity` | `COMMON` / `UNCOMMON` / `RARE` / `EPIC` / `LEGENDARY` | `COMMON` | 희귀도 5단계(일반·고급·희귀·영웅·전설). 출시 뒤 실데이터로 조정 가능한 운영 데이터(불변 아님) | V12 (D-V41-76 · Duet-D06) |
 
-- `code`는 운영에서 정의를 등록할 때 함께 넣는다. 기존 행에 값을 채우는 방법(마이그레이션 순서, NOT NULL·UNIQUE 제약 시점)은 reward 구현 PR에서 정한다.
-- **카탈로그 시드(코드 목록, HIDDEN 여부, 조건)는 공개 저장소에 두지 않는다.** 이 계약과 reward-service 저장소의 마이그레이션·테스트 픽스처에도 넣지 않는다. 운영 정의 등록 때 함께 넣는다.
+- `code`는 운영에서 정의를 등록할 때 함께 넣는다. 기존 행과 첫 지급이 암묵 등록한 정의의 `code` 채우기·`NOT NULL` 전환 절차는 reward-service README를 따른다.
+- **카탈로그 시드(코드 목록, HIDDEN 여부, 조건, 개수)는 공개 저장소에 두지 않는다.** 이 계약과 reward-service 저장소의 마이그레이션·테스트 픽스처에도 넣지 않는다. 운영 정의 등록 때 함께 넣는다.
 - `code`는 공개 응답(공개 목록, 내부 확인 API)에 넣지 않는다. 일련번호 형태의 코드가 공개되면 빈 번호로 숨은 정의의 존재가 드러난다.
+- `rarity`는 배지·칭호 정의 양쪽에 적용하며 공개 목록·본인 목록·관리자 표현(`AdminBadge`)에 노출한다. 내부 확인 API(`getBadgeRewardEligibility`)에는 넣지 않는다.
 
 ## 2. 공개 카탈로그 노출 기준 (reward-service PR #15와 같음)
 
 - `GET /api/v1/badges`와 `GET /api/v1/titles`는 `status = ACTIVE`, `condition_visibility = PUBLIC`, `launch_flag = true`를 모두 만족하는 정의만 나열한다.
+- 각 항목에는 `rarity`(`COMMON`·`UNCOMMON`·`RARE`·`EPIC`·`LEGENDARY`)를 포함한다. 미획득 히든·INACTIVE·미출시 정의는 같은 노출 필터로 제외되며 희귀도별 개수·합계 필드를 두지 않으므로, 희귀도로도 희귀도별 개수로도 존재가 드러나지 않는다(D-V41-76).
+- 공개(ACTIVE·PUBLIC·출시) 배지·칭호의 희귀도는 미획득자를 포함해 모두에게 표시한다. "획득자에게만 보이는 희귀도" 안은 채택하지 않는다(D-V41-113으로 미결 해소).
 - 커서도 같은 조건으로 확인한다. 숨김·INACTIVE·미출시 정의와 없는 ID의 커서는 모두 같은 400 `PAGINATION_CURSOR_INVALID`(상태 코드·본문·헤더 동일)다. 조회 사이에 정의가 조건에서 벗어나도 같은 400이다.
 - 페이지는 커서 방식이다. 파라미터는 `cursor`(이전 응답의 `nextCursor`, 불투명 값)와 `limit`(1~100, 기본 20)이고 정렬 파라미터는 없다(배지는 `badgeId`, 칭호는 `titleId` 오름차순). 응답은 `items`·`nextCursor`(마지막이면 null)·`hasNext`뿐이다.
 - 목록에는 개수·합계 필드가 없다. 페이지 크기와 `hasNext`는 노출되지 않는 정의의 유무에 따라 달라지지 않는다.

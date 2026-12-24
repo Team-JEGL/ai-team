@@ -15,7 +15,7 @@
 | D-B04 † | 레벨업 보상의 내용·종류 및 순환 보상 차단 규칙 | PLATFORM_REQUIREMENTS "선택적 레벨업 보상", "순환 보상 방지" | 레벨업·배지 → XP 지급 경로를 **계약에 두지 않음**. `causationid` 체인만 준비 | WU-07 레벨업 보상 |
 | D-B05 | 레벨별 필요 XP, 시작 레벨(0/1), 초기 최대 레벨 | DECISIONS | `LevelPolicy` 구조와 `levelPolicyVersion`만 정의, 값 없음 | WU-07 운영 값 |
 | D-B06 | 재화 소비처 | DECISIONS | `POST /point-debits` 예약, 허용 클라이언트 없음 | 차감 기능 |
-| D-B07 | 배지 등급 명칭·단계. **출시부터 배지 희귀도 표시 확정(D-V41-76, 2026-12-16)** | DECISIONS | `tier`는 kebab-case 키 또는 null | WU-09 표시 |
+| D-B07 | 배지 등급 명칭·단계. **해소: 출시부터 배지 희귀도 표시 확정(D-V41-76, 2026-12-16), 희귀도 5단계 명칭(일반·고급·희귀·영웅·전설)과 배지·칭호 적용 확정(D-V41-76 보완·Duet-D06, 2026-12-24), 공개 항목 희귀도는 미획득자 포함 모두에게 표시(D-V41-113, 2026-12-24)** | DECISIONS | `tier`는 kebab-case 키 또는 null | WU-09 표시 |
 | D-B08 | 도메인 | DECISIONS | `*.invalid` 자리표시자, URN 식별자 | WU-12 HTTPS, D-C05 |
 | D-B09 | 반복 챌린지 초기화 시각/시간대 | DECISIONS | `recurrence` 구조 예약(`type: object|null`), RECURRING 생성 거부 허용 | WU-08 반복형 |
 | D-B10 | 보상 회수 정책(배지 회수 포함). **배지·칭호 회수 확정(D-V41-59, 2026-12-15), XP·포인트 회수는 미결** | DECISIONS "보상 회수·정정" | `badge.award.revoked.v1` 예약만 | WU-09 회수, WU-11 |
