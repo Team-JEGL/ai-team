@@ -10,7 +10,7 @@
 | ID | 항목 | 출처 | 계약에서의 처리 | 막히는 작업 |
 |---|---|---|---|---|
 | D-B01 | 플랫폼 명칭 | DECISIONS | 식별자에 `team-jegl`·`platform` 사용, 표시명 없음 | WU-06b 표시 |
-| D-B02 | 재화 정식 명칭 | DECISIONS | 계약 식별자는 `point`. 표시명은 i18n 리소스 | WU-06b 표시 |
+| D-B02 | 재화 정식 명칭. **확정: 기본 재화 정식 표시 이름 `G`(내부 `POINT` 유지), MN56 임시 `tmp-` 재화 데이터는 이관 없이 `DL-AS01a` 진행 시 별도 확인 후 폐기(Q-26, D-V41-116, 2026-12-25)** | DECISIONS | 계약 식별자는 `point`. 표시명은 i18n 리소스 | WU-06b 표시 |
 | D-B03 | 활동별 XP/재화 지급량 | DECISIONS | 챌린지 `rewards[].amount`는 관리자 데이터(최소 1만 강제). 예시 수치 10은 픽스처 | WU-07/08 운영 값 |
 | D-B04 † | 레벨업 보상의 내용·종류 및 순환 보상 차단 규칙 | PLATFORM_REQUIREMENTS "선택적 레벨업 보상", "순환 보상 방지" | 레벨업·배지 → XP 지급 경로를 **계약에 두지 않음**. `causationid` 체인만 준비 | WU-07 레벨업 보상 |
 | D-B05 | 레벨별 필요 XP, 시작 레벨(0/1), 초기 최대 레벨 | DECISIONS | `LevelPolicy` 구조와 `levelPolicyVersion`만 정의, 값 없음 | WU-07 운영 값 |
@@ -21,7 +21,7 @@
 | D-B10 | 보상 회수 정책(배지 회수 포함). **배지·칭호 회수 확정(D-V41-59, 2026-12-15), XP·포인트 회수는 미결** | DECISIONS "보상 회수·정정" | `badge.award.revoked.v1` 예약만 | WU-09 회수, WU-11 |
 | D-B11 | XP·재화 정정 및 레벨 재산정(하락 허용 여부) | DECISIONS "보상 회수·정정", PLATFORM_REQUIREMENTS | 원장 `amount ≥ 1`만, `reward.experience.corrected.v1` 예약 | WU-07 관리자 조정, WU-11 |
 | D-B12 | 프로필 공개 범위(비로그인 노출, 타인 배지/완료 이력 공개). **타인 배지·칭호 컬렉션은 사용자 선택, 기본 본인만으로 확정(D-V41-64, 2026-12-15). 완료 이력은 미결** | DECISIONS | 공개 프로필 최소 필드, 타인 배지 이력 403(제안) | WU-05 공개 프로필, WU-09 |
-| D-B13 | 개인정보 보존 기간·탈퇴 후 처리. **보류 유지(D-V41-66, 2026-12-15)** | DECISIONS | `auth.account.withdrawn.v1`만, 서비스별 처리 미정 | WU-05/탈퇴 연동 |
+| D-B13 | 개인정보 보존 기간·탈퇴 후 처리. **보류 유지(D-V41-66, 2026-12-15 · D-V41-119, 2026-12-25: `DL-AI02`는 기능 flag OFF 완료, Wave 3 `DL-D01b`·`DL-D01c` 전 재결정)** | DECISIONS | `auth.account.withdrawn.v1`만, 서비스별 처리 미정 | WU-05/탈퇴 연동 |
 | D-B14 † | 비밀번호 정책(최소 길이·구성·유출 비밀번호 차단) | SECURITY에 값 없음 | `password` 1~256자 기술 상한만 | WU-04a |
 | D-B15 † | 닉네임 규칙(길이·허용 문자·중복 허용·변경 빈도) | PLATFORM_REQUIREMENTS에 값 없음 | 1~64자 기술 상한만 | WU-05 |
 | D-B16 | 관리자 권한 매트릭스(역할 × 작업) | DECISIONS, SECURITY | AUTH_INTERFACE §6 표 **빈칸**, admin scope 존재만 예약 | WU-11 전체, 관리자 API |
