@@ -68,6 +68,8 @@ scopes:
   - { name: 'notification:write', kind: user, audience: notification-service, description: 내 알림 읽음 처리 }
   - { name: 'activity.record:read', kind: user, audience: activity-service, clients: [web-bff], description: 감상 기록 조회 }
   - { name: 'activity.record:write', kind: user, audience: activity-service, clients: [web-bff], description: 감상 기록 생성·정정 }
+  - { name: 'ai.info-desk:read', kind: user, audience: ai-agent-service, clients: [web-bff], description: 'AI 안내소 교대 상태·내 인수인계 동의·내 인수인계 메모 조회(Duet-D75, D-V41-115, DL-AI01)' }
+  - { name: 'ai.info-desk.handoff:write', kind: user, audience: ai-agent-service, clients: [web-bff], description: 'AI 안내소 내 인수인계 동의 변경·철회 및 내 인수인계 메모 삭제(Duet-D75, D-V41-115, DL-AI01)' }
 
   - { name: 'auth.account:register', kind: service, audience: auth-service, clients: [web-bff], description: 비로그인 사용자의 가입·이메일 인증 요청을 BFF가 대행 }
   - { name: 'auth.account.contact:read', kind: service, audience: auth-service, clients: [svc-notification-service], description: 알림 이메일 발송용 연락처 조회 }

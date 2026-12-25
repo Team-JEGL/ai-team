@@ -75,6 +75,8 @@ const e1AddedAfterFixture = {
   ],
   scopes: [
     { name: 'reward.badge:verify', kind: 'service', audience: 'reward-service', clients: ['svc-challenge'] }, // D-V41-105
+    { name: 'ai.info-desk:read', kind: 'user', audience: 'ai-agent-service', clients: ['web-bff'] }, // Duet-D75, D-V41-115, DL-A01
+    { name: 'ai.info-desk.handoff:write', kind: 'user', audience: 'ai-agent-service', clients: ['web-bff'] }, // Duet-D75, D-V41-115, DL-A01
   ],
 };
 
