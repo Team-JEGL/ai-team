@@ -126,7 +126,7 @@
 | notification-service #9 | open, MERGEABLE/CLEAN | `63f3451` | SUCCESS 2 | CI `setup-gradle` 의존성 캐시 추가 → 리뷰 후 병합 |
 | ai-team-discord-bot #9 | open, MERGEABLE/CLEAN | `ded91c7` | SUCCESS 3 | CI Gitleaks 비밀 스캔 추가 및 actions SHA 고정 → 리뷰 후 병합 |
 
-이전 스냅샷 이후 `ai-team` #48·#84·#86, `web-bff` #9, `infrastructure` #34는 병합되었고, `infrastructure` #11(postgres 19.0 Dependabot, #72로 대체)과 `ai-team` #95(#96으로 대체)는 닫혔다.
+이전 스냅샷 이후 `ai-team` #48, `web-bff` #9, `infrastructure` #34는 병합되었고, `infrastructure` #11(postgres 19.0 Dependabot, #72로 대체)과 `ai-team` #95(#96으로 대체)는 닫혔다.
 
 ## 4. 미결 정책·사용자 승인 대기
 
@@ -152,12 +152,14 @@
 ## 5. 다음 단계와 작업 큐
 
 **Wave 2 실행 순서:** `DL-A01` → `DL-R02` → `DL-U03` → `DL-AI02`(flag OFF) → `DL-AC01`.
-**AniList는 문의 회신을 받을 때까지 flag OFF를 유지한다.**
+- 승인 대기로 위 순서에서 빠진 Wave 2 항목: `DL-AS01a~c`, `DL-CM01` → `DL-SO01` → `DL-AI03`.
+- **AniList는 문의 회신을 받을 때까지 flag OFF를 유지한다.**
+- **2026-12-25 사용자 결정 요약:** `Q-26` `G` 확정, `Q-23` 5% 소각, `Q-36` 가상 원장 flag OFF, `Q-14` 보류, `D-V41-111` Wave 4, 신규 저장소는 착수 시 저장소별 승인, `C1`·`A1` 연결 즉시 병행(`DECISIONS.md` 반영 별도).
 
 | 우선 | 작업 | 선행·비고 |
 | --- | --- | --- |
 | P0 | **Wave 2 1단계 `DL-A01`**: `auth-service` #33·`ai-team` #104 독립 검토·병합 | run `0e182206` queued |
-| P0 | **`ai-agent-service` main `AI CI` 실패 점검**: #5 병합 후 `Publish platform-common to Maven Local` 실패 원인 확인·복구 | 7절, run `51647567234` |
+| P0 | **`ai-agent-service` main `AI CI` 실패 (조치 중)**: #5 병합 후 `Publish platform-common to Maven Local` 단계 실패 원인 확인·복구 | 7절, run `51647567234` |
 | P0 | **Wave 1 `DL-P01` 독립 검토 마감** | run `673c5f62` running |
 | P1 | **Wave 2 2단계 `DL-R02`**: `reward-service` 배지 회수 컬럼·`RevokeBadge`·`badge.award.revoked.v1` 발행·관리자 회수 API | `DL-P01`·`DL-R01` 완료, `D-B16` 연계 |
 | P1 | **Wave 2 3단계 `DL-U03`**: `user-service` `badge.award.revoked.v1` 소비자(자동 장착 해제·Default 테마 전환) | `DL-R02` 이후 |
@@ -200,7 +202,7 @@
 | web-bff | `ec769e0` | Web BFF CI SUCCESS |
 | content-service | `a267382` | Content CI·Secret scan SUCCESS |
 | social-service | `db56d8b` | Social CI·Secret scan SUCCESS |
-| ai-agent-service | `55264fd` | **AI CI FAILURE**(run `51647567234`, 실패 단계 `Publish platform-common to Maven Local`) · Secret scan SUCCESS. PR #5 자체의 `Build, test and quality`·`Secret scan`은 병합 전 SUCCESS |
+| ai-agent-service | `55264fd` | **AI CI FAILURE (조치 중)**(#5 병합 후 run `51647567234`, 실패 단계 `Publish platform-common to Maven Local`) · Secret scan SUCCESS. PR #5 자체의 `Build, test and quality`·`Secret scan`은 병합 전 SUCCESS |
 | activity-service | `d8ad8a8` | Secret scan SUCCESS(빌드 CI 없음) |
 | community-service | `2d42cd2` | Secret scan SUCCESS(빌드 CI 없음) |
 | asset-service | `1b37bcc` | Secret scan SUCCESS(빌드 CI 없음) |
@@ -222,7 +224,7 @@
   - **PR이 없는 `cez/*` 브랜치 삭제: 0건** (12-23 감사 및 현재 잔여 브랜치 모두 무PR 0건).
   - **12-23 일괄 삭제(197개) 중 미병합 삭제: 0건**.
   - **12-23 이후 미병합 PR 브랜치 삭제: 1건** (`ai-team/cez/303c402d`, 닫힌 PR #95, 12-24 사용자 승인으로 단건 삭제).
-- **현재 남은 원격 `cez/*` 브랜치 상태 (조회 시점 32개; 요청 시점 28개 이후 후속 작업으로 4개 증가):**
+- **현재 남은 원격 `cez/*` 브랜치 상태 (조회 시점 32개 — 이 PR 브랜치 `cez/652cf303` 제외; 요청 시점 28개 이후 후속 작업으로 4개 증가):**
 
 | 분류 | 개수 | 내역 |
 | --- | ---: | --- |
