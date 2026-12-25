@@ -1,6 +1,6 @@
 # AI Agent 안내소 계약 초안 (DL-AI01)
 
-[꺌 랩 구현 계획](../../../../docs/common-platfom/DUET_LAB_IMPLEMENTATION_PLAN.md) `DL-AI01`의 계약 부분이다. 근거는 [DECISIONS](../../../../docs/common-platfom/DECISIONS.md)의 `Duet-D04`·`Duet-D75`, [AI Management Center §2](../../../../docs/common-platfom/AI_MANAGEMENT_CENTER.md)(입력·기억·출력의 신뢰 경계), D-V41-21(Mock 우선)이다. 경로·스키마의 상세는 `ai-agent-service` 저장소의 OpenAPI 초안(`contracts/openapi/ai-agent.openapi.yaml`)에 둔다. 이 폴더에는 OpenAPI 파일을 두지 않는다. 아래 사용자 scope가 `auth-service/scopes.yaml`에 등록되기 전이기 때문이다(아래 "남은 게이트").
+[꺌 랩 구현 계획](../../../../docs/common-platfom/DUET_LAB_IMPLEMENTATION_PLAN.md) `DL-AI01`의 계약 부분이다. 근거는 [DECISIONS](../../../../docs/common-platfom/DECISIONS.md)의 `Duet-D04`·`Duet-D75`, [AI Management Center §2](../../../../docs/common-platfom/AI_MANAGEMENT_CENTER.md)(입력·기억·출력의 신뢰 경계), D-V41-21(Mock 우선)이다. 경로·스키마의 상세는 `ai-agent-service` 저장소의 OpenAPI 초안(`contracts/openapi/ai-agent.openapi.yaml`)에 둔다. 안내소 사용자 scope(`ai.info-desk:read`, `ai.info-desk.handoff:write`)는 `auth-service/scopes.yaml`에 등록됐으며, 이 폴더로의 OpenAPI 이관은 아래 "남은 게이트"에 따라 나머지 AI 내부 scope 계약 정리와 함께 진행한다.
 
 모든 수치는 랩 가설값이며 서비스 설정(`ai.agent.info-desk.*`)으로 바꾼다. 계약에는 기본값만 적는다.
 
@@ -70,7 +70,7 @@
 
 ## 남은 게이트
 
-- `DL-A01`: 사용자 scope `ai.info-desk:read`, `ai.info-desk.handoff:write`(kind `user`, audience `ai-agent-service`)를 `auth-service/scopes.yaml`에 등록한다. 등록 뒤 이 폴더에 OpenAPI를 옮긴다.
+- `DL-A01` (scope 등록 반영): 사용자 scope `ai.info-desk:read`, `ai.info-desk.handoff:write`(kind `user`, audience `ai-agent-service`, client `web-bff`)를 `auth-service/scopes.yaml`에 등록했다. OpenAPI 파일 이관(`contracts/openapi/ai-agent.openapi.yaml` → 이 폴더)은 `ai.task:read` 등 나머지 AI 내부 scope 계약 정리와 함께 별도 PR로 진행한다.
 - `DL-BF01`: web-bff 중계.
 - `Q-14`: 인수인계 메모 기능 ON.
 - 계정 탈퇴 시 메모·동의 삭제 소비자는 Q-14(D-B13 보류)를 따른다. 저장 구조는 사용자 ID 단위 삭제가 가능하다.
