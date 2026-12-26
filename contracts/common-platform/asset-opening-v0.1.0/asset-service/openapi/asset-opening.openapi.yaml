@@ -381,7 +381,7 @@ paths:
       - $ref: '#/components/parameters/ReservationId'
       responses:
         '200':
-          description: 보상 효과 커밋 확인
+          description: 보상 효과 커밋 확인. 승인 정책 결정 전까지 1차에는 쓰지 않는다(D-V41-101).
           content:
             application/json:
               schema:
