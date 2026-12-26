@@ -21,7 +21,7 @@ node scripts/verify-common-platform-contracts.mjs
 | `e1-v0.1.0` | T-0, `check-e1.mjs` |
 | `community-v0.1.0` | T-0, `check-community.mjs`, `check-opening-matrix.py` |
 | [`community-v0.2.0`](community-v0.2.0/README.md) | T-0, `check-community.mjs`(A~K), `check-opening-matrix.py` (`COMMUNITY_PYTHON` 재사용) |
-| `asset-opening-v0.1.0` | T-0, `check-reservation-event.py` |
+| `asset-opening-v0.1.0` | T-0, `check-reservation-event.py`, `check-compensation.py` |
 | [`asset-core-v0.1.0`](asset-core-v0.1.0/README.md) | T-0, `check-asset-core.mjs`(asset-opening 교차 검증) |
 | [`activity-v0.1.0-draft`](activity-v0.1.0-draft/README.md) | `check-activity-envelope.py` (`ASSET_PYTHON` 재사용) |
 | `admin-audit-v0.1.0` | `verify.py` |
