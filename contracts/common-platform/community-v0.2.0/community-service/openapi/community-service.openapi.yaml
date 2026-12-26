@@ -691,6 +691,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
   /api/v1/spaces/{spaceId}/roles:
@@ -915,6 +917,8 @@ paths:
       responses:
         "204":
           description: 구성원이 아님 상태
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
