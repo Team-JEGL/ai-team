@@ -98,7 +98,7 @@ asset-service 1차 구현(A1·A2)이 따를 HTTP 계약이다. 인벤토리 조�
 | 공통 컴포넌트 | Problem, Uuid7, Instant, ResourceRef, PrincipalRef, IdempotencyKey, 공통 응답 | 동일 복사본(검사함) |
 | 잠금 | 예약은 User Lock 아이템을 거부, 확정은 잠금을 재검증 | User Lock 설정·해제 제공. 해제가 예약을 풀지 않음 |
 | 예약 만료(D-V41-100) | 확정 재검증에 만료 포함 | `expiresAt` null 고정. 1차에는 만료로 인한 확정 거부가 일어나지 않는다 |
-| 보상(D-V41-101) | 200 COMPENSATED 또는 202 APPROVAL_PENDING | 1차 구현은 승인 정책(Q-36)이 없으므로 **항상 202 `APPROVAL_PENDING`**을 돌려준다. Community는 O9를 유지하고 운영 확인 대상으로 남긴다. 200 경로는 계약에 남기되 승인 정책이 정해질 때까지 쓰지 않는다 |
+| 보상(D-V41-101) | 200 COMPENSATED 또는 202 APPROVAL_PENDING | 1차 구현은 승인 정책(Q-36)이 없으므로 미확정 예약은 409로 재판정하고(D-V41-123), **확정된 예약에는 항상 202 `APPROVAL_PENDING`**을 돌려준다. Community는 O9를 유지하고 운영 확인 대상으로 남긴다. 200 경로는 계약에 남기되 승인 정책이 정해질 때까지 쓰지 않는다 |
 | 이벤트 | `asset.reservation.changed.v1` | 새 이벤트 없음. 이 스키마를 common-contracts로 승격할지는 **승격 예정, 미결**(AD7, 별도 질문) |
 
 ## 미결 표시
