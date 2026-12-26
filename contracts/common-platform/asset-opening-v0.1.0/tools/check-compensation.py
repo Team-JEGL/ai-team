@@ -53,7 +53,7 @@ class Reservation:
         if self.bound is not None and body != self.bound:
             problem = example(COMP, 409, failure['code'].lower())
             return 422, dict(problem, status=422, code='IDEMPOTENCY_KEY_MISMATCH',
-                             title='Idempotency key mismatch',
+                             title='IDEMPOTENCY_KEY_MISMATCH',
                              type='urn:team-jegl:problem:idempotency-key-mismatch')
         if COMP['operationId'] in self.saved:
             return 409, self.saved[COMP['operationId']]
