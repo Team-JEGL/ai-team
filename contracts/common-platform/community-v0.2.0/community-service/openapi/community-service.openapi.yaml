@@ -964,6 +964,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/JoinRequest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1033,6 +1035,8 @@ paths:
       responses:
         "204":
           description: PENDING이 아닌 상태
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1089,6 +1093,8 @@ paths:
                         role: OWNER
                     createdAt: 2026-12-04T03:00:00Z
                     decidedAt: 2026-12-04T03:30:00Z
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1243,6 +1249,8 @@ paths:
       responses:
         "204":
           description: PENDING이 아닌 상태
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1303,6 +1311,8 @@ paths:
       responses:
         "204":
           description: PENDING이 아닌 상태
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1343,6 +1353,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Membership"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
