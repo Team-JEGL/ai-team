@@ -236,6 +236,8 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/space-openings/{openingId}:
     parameters:
       - name: openingId
@@ -370,6 +372,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/spaces:
     get:
       operationId: listMySpaces
@@ -401,6 +405,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -458,6 +464,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateSpace
       summary: 공간 정보 변경 (JSON Merge Patch)
@@ -505,6 +513,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/status-transitions:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -559,6 +569,8 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/children:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -650,6 +662,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: updateSpacePolicy
       summary: 공간 정책 변경 (JSON Merge Patch, policyVersion 증가)
@@ -703,6 +717,8 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/roles:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -771,6 +787,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/members:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -804,6 +822,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/members/{userId}:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -859,6 +879,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       operationId: changeSpaceMemberRole
       summary: 구성원 역할 변경
@@ -904,6 +926,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     delete:
       operationId: removeSpaceMember
       summary: 탈퇴(본인) 또는 내보내기(관리 권한)
@@ -937,6 +961,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/join-requests:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -986,6 +1012,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     get:
       operationId: listSpaceJoinRequests
       summary: 공간이 받은 가입 신청 (JOIN_REQUEST_REVIEW, OWNER·ADMIN)
@@ -1023,6 +1051,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/join-requests/{joinRequestId}:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -1055,6 +1085,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/join-requests/{joinRequestId}/approval:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -1241,6 +1273,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/spaces/{spaceId}/invitations/{invitationId}:
     parameters:
       - $ref: "#/components/parameters/SpaceId"
@@ -1273,6 +1307,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/space-invitations:
     get:
       operationId: listMySpaceInvitations
@@ -1308,6 +1344,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/space-invitations/{invitationId}:
     parameters:
       - name: invitationId
@@ -1337,6 +1375,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/space-invitations/{invitationId}/acceptance:
     parameters:
       - name: invitationId
@@ -1550,6 +1590,8 @@ paths:
           $ref: "#/components/responses/UnsupportedMediaType"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
 components:
   securitySchemes:
     platformOidc:
