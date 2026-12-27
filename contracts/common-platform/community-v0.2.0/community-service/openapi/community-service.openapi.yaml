@@ -1271,6 +1271,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/me/space-invitations:
     get:
       operationId: listMySpaceInvitations
@@ -1333,6 +1335,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/me/space-invitations/{invitationId}/acceptance:
     parameters:
       - name: invitationId
