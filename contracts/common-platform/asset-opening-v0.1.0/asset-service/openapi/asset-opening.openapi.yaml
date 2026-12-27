@@ -359,15 +359,21 @@ paths:
       operationId: compensateOpeningEntitlement
       description: 키는 예약 ID다. 확정 후 운영상 포기한 O9에서만 시작한다. 보상 원거래를 보존한다. 운영 승인 범위와 보상 형태는 미결이다. Idempotency-Key가 대상
         도메인 키와 다르면 400으로 거부한다.
-        확정과 같은 예약에서 직렬화한다. 확정 커밋 뒤 같은 키·본문을 재판정하며 1차에는 202만 사용한다(200 미사용).
+        확정과 같은 예약에서 직렬화한다. 인증·형식·키 검사를 통과해 예약을 잠그고 판정까지 커밋한 최초 요청의 본문 지문을 보상 키에 고정한다.
+        400·401·403·404·처리 중 409·503·422는 지문을 고정하거나 바꾸지 않는다. 다른 본문은 확정 전후와 202 이후 모두 422이며 기존 상태를 보존한다.
+        확정 커밋 뒤 같은 키·본문을 재판정하며 1차에는 202만 사용한다(200 미사용).
       x-compensation-policy:
         requiredState: CONFIRMED
         preconditionFailure:
           status: 409
           code: ASSET_COMPENSATION_PRECONDITION_FAILED
-          storeResult: false
           effects: []  # 원장 보상·성공 감사·이벤트
-          bindBody: false
+          RESERVED:
+            storeResult: false
+            bindBody: true
+          RELEASED:
+            storeResult: true
+            bindBody: true
         pending:
           status: 202
           bindBody: true
@@ -392,7 +398,7 @@ paths:
                     result: COMPENSATED
                     reservationId: 0195789a-1000-7000-8000-000000000002
         '202':
-          description: 최초 승인 대기 건에 본문을 묶는다. 이후 다른 본문은 422다. O9를 유지하며 같은 입력은 기존 건만 확인한다. 추가 승인 건·원장 효과·성공 감사·이벤트는 없다.
+          description: 확정 후 최초 요청이면 본문 지문을 고정한다. 202는 최종 멱등 결과로 저장하지 않는다. O9를 유지하며 같은 입력은 기존 건만 확인한다. 추가 승인 건·원장 효과·성공 감사·이벤트는 없다.
           content:
             application/json:
               schema:
@@ -413,7 +419,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: RESERVED·RELEASED의 ASSET_COMPENSATION_PRECONDITION_FAILED는 시점 판정이다. 결과 저장·본문 결합·승인 건·원장 효과·성공 감사·이벤트 없이 재판정한다. RELEASED는 계속 409다. 처리 중 409도 재시도한다.
+          description: ASSET_COMPENSATION_PRECONDITION_FAILED는 RESERVED에서 지문만 고정하고 결과를 저장하지 않아 같은 본문으로 재시도할 수 있다. RELEASED에서는 같은 코드라도 지문과 함께 저장·재현하는 확정 거절이다. 승인 건·원장 효과·성공 감사·이벤트는 없다. 처리 중 409도 재시도한다.
           content:
             application/problem+json:
               schema:
