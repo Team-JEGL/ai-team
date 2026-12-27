@@ -185,6 +185,7 @@ function main() {
       runPackage(asset, [
         generic('--platform-common', repo),
         ['check-reservation-event', assetPython, ['-I', 'tools/check-reservation-event.py', repo]],
+        ['check-compensation', assetPython, ['-I', 'tools/check-compensation.py']],
       ]),
       runPackage(assetCore, [
         generic(),
