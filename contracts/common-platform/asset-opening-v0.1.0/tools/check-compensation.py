@@ -2,6 +2,8 @@
 """Exercise D-V41-123 against the opening contract for one reservation."""
 
 from collections import Counter
+from copy import deepcopy
+import json
 from pathlib import Path
 import unittest
 
@@ -43,14 +45,15 @@ class Reservation:
         if key not in self.saved:
             failure = self.policy['preconditionFailure']
             result = example(op, 409, code.lower())
-            if op is COMP and code == failure['code'] and not failure['storeResult']:
+            if op is COMP and code == failure['code'] and not failure[self.state]['storeResult']:
                 return result
             self.saved[key] = result
         return self.saved[key]
 
     def compensate(self, body):
         failure = self.policy['preconditionFailure']
-        if self.bound is not None and body != self.bound:
+        fingerprint = json.dumps(body, sort_keys=True)
+        if self.bound is not None and fingerprint != self.bound:
             problem = example(COMP, 409, failure['code'].lower())
             return 422, dict(problem, status=422, code='IDEMPOTENCY_KEY_MISMATCH',
                              title='IDEMPOTENCY_KEY_MISMATCH',
@@ -59,12 +62,12 @@ class Reservation:
             return 409, self.saved[COMP['operationId']]
         if self.state != self.policy['requiredState']:
             self.counts.update(failure['effects'])
-            if failure['bindBody']:
-                self.bound = body
+            if failure[self.state]['bindBody']:
+                self.bound = fingerprint
             return failure['status'], self.reject(COMP, failure['code'])
         pending = self.policy['pending']
         if pending['bindBody']:
-            self.bound = body
+            self.bound = fingerprint
         if self.counts['approvals'] < pending['maxPerReservation']:
             self.counts['approvals'] += 1
         status = pending['status']
@@ -79,49 +82,80 @@ class CompensationTest(unittest.TestCase):
         Draft202012Validator({'components': API['components'], 'allOf': [schema]}).validate(response)
 
     def check(self, model, expected, body=BODY):
+        before = deepcopy(vars(model))
         status, response = model.compensate(body)
+        if expected == 422:
+            self.assertEqual(vars(model), before)
+            self.assertEqual(response['title'], response['code'])
+        else:
+            self.assertEqual(model.bound, json.dumps(BODY, sort_keys=True), 'fingerprint')
         self.assertEqual(status, expected)
         self.validate(COMP, status, response)
         if status == 202:
             self.assertEqual(response['result'], 'APPROVAL_PENDING')
             self.assertEqual(response['reservationId'], model.key)
             self.assertEqual(model.counts, {'approvals': 1})
+            self.assertFalse(model.saved)
         else:
             self.assertTrue(response['instance'].endswith(f'/{model.key}/compensate'))
             self.assertEqual(response['status'], status)
             self.assertEqual(response['code'], 'ASSET_COMPENSATION_PRECONDITION_FAILED'
                              if status == 409 else 'IDEMPOTENCY_KEY_MISMATCH')
 
-    def transition(self, policy, body=BODY):
-        model = Reservation(policy=policy)
+        return response
+
+    def early(self, model):
         self.check(model, 409)
+        self.assertFalse(model.saved, 'RESERVED result')
         self.assertFalse(model.counts)
+        self.check(model, 422, {'reason': 'CHANGED'})
+
+    def test_retry_after_confirm(self):
+        model = Reservation()
+        self.early(model)
         confirmed = example(CONFIRM, 200, 'confirmed')
         self.validate(CONFIRM, 200, confirmed)
         model.state = confirmed['result']
         self.assertEqual(model.key, confirmed['reservationId'])
-        self.check(model, 202, body)
-        self.check(model, 202, body)
         self.check(model, 422, {'reason': 'CHANGED'})
-        self.assertEqual(model.counts, {'approvals': 1})
+        self.check(model, 202)
+        self.check(model, 202)
+        self.check(model, 422, {'reason': 'CHANGED'})
 
-    def test_retry_after_confirm(self):
-        self.transition(POLICY)
+    def test_first_after_confirm(self):
+        model = Reservation('CONFIRMED')
+        self.check(model, 202)
+        self.check(model, 422, {'reason': 'CHANGED'})
+        self.check(model, 202)
 
-    def test_body_bound_only_on_pending(self):
-        self.transition(POLICY, {'reason': 'REVISED'})
-
-    def test_storing_precondition_failure_breaks_retry(self):
-        failure = dict(POLICY['preconditionFailure'], storeResult=True)
-        with self.assertRaisesRegex(AssertionError, '409 != 202'):
-            self.transition(dict(POLICY, preconditionFailure=failure))
-
-    def test_released(self):
-        model = Reservation('RELEASED')
-        self.check(model, 409)
-        self.check(model, 409, {'reason': 'REVISED'})
-        self.assertFalse(model.saved)
+    def released(self, model):
+        original = self.check(model, 409)
+        self.assertEqual(model.saved, {COMP['operationId']: original}, 'RELEASED result')
+        self.assertEqual(self.check(model, 409), original)
+        self.check(model, 422, {'reason': 'CHANGED'})
         self.assertFalse(model.counts)
+
+    def test_release_after_early_request(self):
+        model = Reservation()
+        self.early(model)
+        model.state = 'RELEASED'
+        self.check(model, 422, {'reason': 'CHANGED'})
+        self.released(model)
+
+    def test_first_after_release(self):
+        self.released(Reservation('RELEASED'))
+
+    def test_invalid_policies(self):
+        for state, field, value, check, message in [
+            ('RESERVED', 'storeResult', True, self.early, 'RESERVED result'),
+            ('RESERVED', 'bindBody', False, self.early, 'fingerprint'),
+            ('RELEASED', 'storeResult', False, self.released, 'RELEASED result'),
+        ]:
+            with self.subTest(state=state, field=field):
+                policy = deepcopy(POLICY)
+                policy['preconditionFailure'][state][field] = value
+                with self.assertRaisesRegex(AssertionError, message):
+                    check(Reservation(state, policy))
 
     def test_other_rejections_replay(self):
         for command, code in [('reserve', 'ASSET_RESERVE_REJECTED'),
