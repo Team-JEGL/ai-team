@@ -279,6 +279,13 @@ components:
           type: string
           description: IANA 시간대 ID
           maxLength: 64
+        appearanceMode:
+          type: string
+          enum:
+            - LIGHT
+            - DARK
+            - SYSTEM
+          description: 화면 테마. 값이 없으면 클라이언트는 기기에 저장한 값 또는 SYSTEM을 쓴다
       additionalProperties: false
     Growth:
       type: object
@@ -366,6 +373,12 @@ components:
             timeZone:
               type: string
               maxLength: 64
+            appearanceMode:
+              type: string
+              enum:
+                - LIGHT
+                - DARK
+                - SYSTEM
           additionalProperties: false
         representativeBadgeId:
           oneOf:
