@@ -64,7 +64,7 @@ sequenceDiagram
 |---|---|---|
 | 세션 | `GET /session`, `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout`, `POST /auth/backchannel-logout` | auth(OIDC 표준, revoke) |
 | 가입 | `POST /registrations`, `POST /email-verifications` | auth — BFF 자기 서비스 토큰(`auth.account:register`) |
-| 내 정보 | `GET /me`(조합), `PATCH /me/profile`, `GET·DELETE /me/sessions`, `DELETE /me/sessions/{id}` | auth, user, reward, notification |
+| 내 정보 | `GET /me`(조합), `GET·PATCH /me/profile`, `GET·DELETE /me/sessions`, `DELETE /me/sessions/{id}` | auth, user, reward, notification |
 | 내 활동 | `GET /me/rewards/experience-ledger-entries`, `…/point-ledger-entries`, `GET /me/participations`, `POST /me/participations/{id}/completions`, `POST /challenges/{id}/participations`, `GET /me/badge-awards` | reward, challenge, badge |
 | 알림 | `GET /me/notifications`, `PATCH /me/notifications/{id}`, `GET /me/notification-stream`(SSE 중계) | notification |
 | 공개 | `GET /challenges`, `/challenges/{id}`, `/badges`, `/badges/{id}`, `/profiles/{userId}`(D-B12), `/level-policy`(D-B05) | challenge, badge, user, reward |

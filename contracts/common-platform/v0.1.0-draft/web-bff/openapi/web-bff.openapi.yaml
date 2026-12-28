@@ -13,6 +13,9 @@ info:
     - 상태를 바꾸는 요청(POST/PUT/PATCH/DELETE)은 세션 쿠키 + `X-CSRF-Token`(`csrfToken`)을 모두 요구한다. `GET /api/v1/session`이 토큰을 준다.
     - 각 operation의 `x-downstream`은 BFF가 호출하는 내부 서비스 operation이다. BFF는 세션에 묶인 사용자 Access Token(또는 자기 서비스 토큰)을 붙인다.
     - `x-copied-from` 스키마는 하위 서비스 스키마를 그대로 전달한다(제안 D-C29). 하위 오류(Problem Details)는 `code`를 바꾸지 않고 전달한다.
+    - 401·403은 세션·권한·CSRF·출처 검증 실패에만 쓴다. 내부 오류 디스패치로 원래 상태를 바꾸지 않는다.
+    - 500 INTERNAL_ERROR는 고정 title과 type, status, instance(경로만), code, traceId만 반환한다.
+      예외 메시지·스택·하위 응답을 노출하지 않는다. 의존 장애는 기존 503 규칙을 따른다.
     - 관리자 API는 권한 매트릭스(D-B16) 확정 후 추가한다.
   x-browser-facing: true
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
@@ -69,6 +72,12 @@ paths:
                         - USER
                       mfaAuthenticated: false
                     sessionExpiresAt: 2026-11-28T21:00:00Z
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/login:
@@ -107,6 +116,10 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/callback:
@@ -147,6 +160,8 @@ paths:
                 type: string
             Set-Cookie:
               $ref: "#/components/headers/SetSessionCookie"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/logout:
@@ -182,6 +197,10 @@ paths:
           $ref: "#/components/responses/SessionRequired"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
           description: 하위 의존 장애 (DEPENDENCY_UNAVAILABLE) 또는 IdP 로그아웃 미완료 (BFF_LOGOUT_INCOMPLETE)
@@ -263,12 +282,15 @@ paths:
                 $ref: "#/components/schemas/RegistrationAccepted"
         "400":
           $ref: "#/components/responses/BadRequest"
+          description: 입력 검증 실패 (VALIDATION_FAILED)
         "403":
           $ref: "#/components/responses/CsrfRejected"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/email-verifications:
@@ -295,10 +317,13 @@ paths:
           description: 인증 완료
         "400":
           $ref: "#/components/responses/BadRequest"
+          description: 입력 검증 실패 (VALIDATION_FAILED) 또는 유효하지 않은 인증 토큰 (AUTH_VERIFICATION_TOKEN_INVALID)
         "403":
           $ref: "#/components/responses/CsrfRejected"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me:
@@ -350,6 +375,36 @@ paths:
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/profile:
+    get:
+      tags:
+        - me
+      operationId: bffGetMyProfile
+      summary: 내 프로필 단건 조회
+      x-downstream:
+        - service: user-service
+          operationId: getMyProfile
+      responses:
+        "200":
+          description: 내 프로필
+          headers:
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ProfileForbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+          description: 프로필 생성 전 (USER_PROFILE_NOT_FOUND)
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
     patch:
       tags:
         - me
@@ -381,6 +436,7 @@ paths:
                 $ref: "#/components/schemas/Profile"
         "400":
           $ref: "#/components/responses/BadRequest"
+          description: 입력 검증 실패 (VALIDATION_FAILED)
         "401":
           $ref: "#/components/responses/SessionRequired"
         "403":
@@ -389,6 +445,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/sessions:
@@ -2219,6 +2279,35 @@ components:
       headers:
         Retry-After:
           $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    MethodNotAllowed:
+      description: 해당 경로에서 지원하지 않는 HTTP 메서드 (METHOD_NOT_ALLOWED)
+      headers:
+        Allow:
+          required: true
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotAcceptable:
+      description: Accept에 맞는 응답 형식 없음 (NOT_ACCEPTABLE)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    UnsupportedMediaType:
+      description: application/merge-patch+json 요청 형식이 아님 (UNSUPPORTED_MEDIA_TYPE)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    ProfileForbidden:
+      description: 하위 프로필 조회 권한 부족 (AUTH_INSUFFICIENT_SCOPE 또는 AUTH_FORBIDDEN)
       content:
         application/problem+json:
           schema:

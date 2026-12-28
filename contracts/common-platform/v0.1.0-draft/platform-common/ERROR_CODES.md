@@ -14,9 +14,12 @@
 | `AUTH_FORBIDDEN` | 403 | scope는 있으나 역할·리소스 권한 없음(타인 리소스 등) |
 | `AUTH_MFA_REQUIRED` | 403 | 관리자 작업에 MFA 인증(`amr`) 필요 |
 | `RESOURCE_NOT_FOUND` | 404 | 리소스 없음 또는 존재 노출이 금지된 리소스 |
+| `METHOD_NOT_ALLOWED` | 405 | 지원하지 않는 HTTP 메서드. `Allow` 헤더 동반 |
+| `NOT_ACCEPTABLE` | 406 | 요청의 `Accept`에 맞는 응답 형식 없음 |
 | `RESOURCE_CONFLICT` | 409 | 상태 충돌(일반) |
 | `IDEMPOTENCY_REQUEST_IN_PROGRESS` | 409 | 같은 `Idempotency-Key` 처리 중 |
 | `PRECONDITION_FAILED` | 412 | `If-Match` 불일치 |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | 지원하지 않는 요청 본문 미디어 타입 |
 | `IDEMPOTENCY_KEY_MISMATCH` | 422 | 같은 키, 다른 요청 |
 | `RATE_LIMITED` | 429 | 요청 제한 (`Retry-After`) |
 | `INTERNAL_ERROR` | 500 | 내부 오류 (세부 정보 노출 금지) |
