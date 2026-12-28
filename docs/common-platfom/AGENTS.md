@@ -127,14 +127,56 @@ V4.1 지침 3절 원문이다. 제목 수준만 낮췄다. 현재 승인 상태 
 
 | 항목 | 값 | 기록 시각 | 근거 |
 |---|---|---|---|
-| `FRONTEND_IMPLEMENTATION_APPROVED` | `false` | 2026-12-01 | V4.1 §3.1 초기 상태. 사용자 승인 없음 |
-| `FIGMA_HANDOFF_STATUS` | `IN_PROGRESS` | 2026-12-01 | V4.1 §3.1. 디자인 미완성 |
-| 프론트 Task 상태 | `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` | 2026-12-01 | V4.1 §3.2. 대상 목록은 ROADMAP 7.4 |
-| 승인 범위 | 없음 | — | 승인 시 범위·시점·Figma 파일·프레임 `node-id` 링크·디자인 기준 버전을 이 표에 추가한다(V4.1 §3.3·§3.4) |
-| Figma 접근 검증 | 미확인 | 2026-12-01 | 이번 작업은 Figma에 접근하지 않았다(읽기도 하지 않음). Manager와 하위 runner의 Figma MCP 접근은 각각 따로 검증해야 한다 |
-| Admin Console 디자인 | 미확인 | — | 사용자 인계 시 확인(V4.1 §3.4) |
+| `FRONTEND_IMPLEMENTATION_APPROVED` | `true (1차 범위 한정)` | 2026-12-25 23:20 KST | 사용자 직접 승인(cezar Manager 채팅). 범위는 아래 "1차 승인 범위". 이전 값 `false`(2026-12-01, V4.1 §3.1 초기 상태) |
+| `FIGMA_HANDOFF_STATUS` | 1차 범위: 구현 기준으로 확정 / 나머지: `IN_PROGRESS` | 2026-12-25 23:20 KST | 사용자 직접 승인(cezar Manager 채팅). 기준 버전은 아래 "디자인 기준 버전". 이전 값 `IN_PROGRESS`(2026-12-01) |
+| 프론트 Task 상태 | 1차 범위: 해제 / 범위 밖: `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL` 유지 | 2026-12-25 23:20 KST | 사용자 직접 승인(cezar Manager 채팅). 해제 Task와 순서는 ROADMAP 7.4. 이전 값 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`(2026-12-01) |
+| 승인 범위 | 프론트 1차(데스크톱 우선, 1440 기준). 화면·`node-id`·범위 밖 목록은 아래 "1차 승인 범위" | 2026-12-25 23:20 KST | 사용자 직접 승인(cezar Manager 채팅). 범위 밖 화면은 추가 승인 대상(V4.1 §3.3) |
+| Figma 접근 검증 | Manager: 미확인 / 구현 runner: 각자 착수 시 확인 | 2026-12-25 | Manager: 2026-12-25 확인 결과 Manager 세션의 Figma MCP 도구가 권한상 거부됨(don't-ask 모드). 미확인으로 둔다. 구현 runner는 착수 시 각자 확인한다(V4.1 §3.4). 인증 정보는 저장소에 넣지 않는다 |
+| Admin Console 디자인 | 범위 밖 | 2026-12-25 | Q-34 미결. 1차 승인 범위에 포함되지 않는다 |
+
+#### 1차 승인 범위 (2026-12-25 23:20 KST)
+
+**디자인 기준 버전.** 이름 있는 버전 "프론트 1차 착수 기준 · 2026-12-25".
+
+| 파일 | URL | 버전 ID |
+|---|---|---|
+| Ggyaal Client | https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg | 2436917964702308975 |
+| Ggyaal Design System(GDS) | https://www.figma.com/design/jZtrjRWTaVPMJJLrWI72qL | 2436910533864459154 |
+
+화면 배치는 Client 파일에서, 컴포넌트 모양과 변수(토큰)는 GDS 최신본에서 가져온다. Client 파일은 GDS 라이브러리 업데이트를 아직 다 받지 않았다. Figma 파일은 읽기만 한다(수정·라이브러리 게시 금지).
+
+**승인 화면.** 아래 `node-id`는 모두 Ggyaal Client 파일(`xZMKb0yBz5NefJ8ZK9DTeg`) 기준이다.
+
+| 구분 | 화면 | `node-id` |
+|---|---|---|
+| 앱 틀 | GDS의 AppShell / V5, Header(브랜드·검색·G 잔액·알림·계정), Navigation 컴포넌트 | GDS 컴포넌트 |
+| 앱 틀 | 전체·채널 메뉴 | [237-14477](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=237-14477) |
+| 앱 틀 | 채널 선택 창 | [237-14548](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=237-14548) |
+| 인증 | 로그인 | [111-1497](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=111-1497) |
+| 인증 | 회원가입 | [431-37470](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-37470) |
+| 인증 | 비밀번호 찾기 | [431-37472](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-37472) |
+| 인증 | 오류 | [431-37474](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-37474) |
+| 프로필 | 본인 (다크 기준 253-20590) | [33-1490](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=33-1490) |
+| 프로필 | 방문자 | [255-11573](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=255-11573) |
+| 프로필 | AI 유저 태그 | [431-46034](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-46034) |
+| 프로필 | 신(GOD) 태그 | [431-46517](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-46517) |
+| 프로필 | 축복 장식 | [431-46999](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=431-46999) |
+| 프로필 창 | 공개 범위 | [254-11464](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=254-11464) |
+| 프로필 창 | 편집 | [254-11484](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=254-11484) |
+| 프로필 창 | 공개 설정 | [254-11511](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=254-11511) |
+| 프로필 창 | 방문자 행동(팔로우·차단) | [254-11536](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=254-11536) |
+| 프로필 창 | 팔로워·팔로잉 | [430-39686](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=430-39686) |
+| 프로필 창 | 유저 프로필 카드 | [243-15186](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=243-15186) |
+| 콘텐츠 상세 | 광장 V3 콘텐츠 상세. 들어오는 길은 헤더 검색 결과로 한정(검색 전용 페이지는 1차 밖) | [368-23695](https://www.figma.com/design/xZMKb0yBz5NefJ8ZK9DTeg?node-id=368-23695) |
+
+- 메뉴는 홈 · 광장 · 모험 · 채널이다. 친구 메뉴는 없고 팔로워·팔로잉은 프로필 안에 있다. 1차 범위 밖 메뉴는 눌러도 "준비 중" 빈 화면으로 둔다.
+- 한국어/영어(GDS Localization 컬렉션), 라이트/다크(GDS Semantic·Theme / Appearance 모드)를 지원한다. 언어·테마 선택은 계정 메뉴에서 하고 user-service preferences(`locale`, `appearanceMode`)에 저장한다.
+
+**범위 밖 (계속 `BLOCKED: WAITING_FOR_USER_FIGMA_APPROVAL`).** 홈, 광장 V3 나머지 장소, 모험, 채널, 설정 페이지, 프로필의 위젯 공개·배치·장비·진열·꾸미기 창, 모바일 화면, 관리자 콘솔(Q-34 미결). 섹션 "보관 · 2026-12-24 정리"(`430:39588`) 안의 프레임은 구현 대상이 아니다. 범위 밖 화면 구현이나 목 데이터 화면은 만들지 않고, 필요하면 범위와 프레임 링크를 붙여 따로 승인을 받는다.
 
 **이미 실행 중인 프론트 작업 점검(V4.1 §3.2).** 2026-12-01 Team-JEGL 저장소 목록(`gh repo list`)에 platform-web이나 다른 React 저장소가 없다. `AI_TEAM_ROOT/projects/frontend`도 v3 조사 때 빈 폴더였다. 실행 중인 프론트 구현 작업은 확인되지 않았으므로 중단 지점 기록은 해당 없다. 기존 T-G(platform-web 생성과 앱 골격)는 V4.1 게이트에 따라 차단 상태다(ROADMAP 7.4). 사용자가 2026-12-02 "게이트 유지, 프론트 승인 때 생성"을 확정했다(Q-31, DECISIONS D-V41-08, Q-03 대체). 저장소 생성 자체가 프론트 구현 착수이므로 승인 전에는 만들지 않는다. `config/repositories.psd1:19`에 `platform-web`이 `Create = $true`로 남아 있으나 자동 호출 경로는 없다. `FRONTEND_IMPLEMENTATION_APPROVED = true` 응답 전에는 `Initialize-Project.ps1 -Apply`로 `platform-web`을 생성하지 않는다(후속 카탈로그 PR에서 `$false` 전환 검토).
+
+2026-12-25 승인으로 platform-web 생성 조건 충족(D-V41-08).
 
 **허용 범위 확인.** 승인 전에도 서버 측 Web BFF API, OpenAPI, DTO, API 계약 테스트, 프론트 의존성·API 요구사항·화면 목록 문서화는 진행할 수 있다(V4.1 §3.2 허용 열). 사용자용 React UI, Admin Console UI, Figma 편집·라이브러리 게시, 프론트 Task의 agent/workflow 위임은 하지 않는다.
 
