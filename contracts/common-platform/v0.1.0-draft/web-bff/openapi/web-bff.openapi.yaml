@@ -248,6 +248,8 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/email-verifications:
     post:
       tags:
@@ -276,6 +278,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me:
     get:
       tags:
