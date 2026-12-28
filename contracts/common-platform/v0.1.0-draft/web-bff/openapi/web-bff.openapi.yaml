@@ -14,8 +14,9 @@ info:
     - 각 operation의 `x-downstream`은 BFF가 호출하는 내부 서비스 operation이다. BFF는 세션에 묶인 사용자 Access Token(또는 자기 서비스 토큰)을 붙인다.
     - `x-copied-from` 스키마는 하위 서비스 스키마를 그대로 전달한다(제안 D-C29). 하위 오류(Problem Details)는 `code`를 바꾸지 않고 전달한다.
     - 401·403은 세션·권한·CSRF·출처 검증 실패에만 쓴다. 내부 오류 디스패치로 원래 상태를 바꾸지 않는다.
-    - 500 INTERNAL_ERROR는 고정 title과 type, status, instance(경로만), code, traceId만 반환한다.
-      예외 메시지·스택·하위 응답을 노출하지 않는다. 의존 장애는 기존 503 규칙을 따른다.
+    - BFF 자체 500은 INTERNAL_ERROR로 응답한다. 하위 500은 검증한 code·type·traceId를 유지한다.
+      두 경우 모두 title은 Internal Server Error로 고정하고 status와 instance(BFF 경로만)를 포함한 필수 6개 필드만 반환한다.
+      예외 메시지·스택·하위 오류 원문은 노출하지 않는다. 의존 장애는 기존 503 규칙을 따른다.
     - 관리자 API는 권한 매트릭스(D-B16) 확정 후 추가한다.
   x-browser-facing: true
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
@@ -160,6 +161,9 @@ paths:
                 type: string
             Set-Cookie:
               $ref: "#/components/headers/SetSessionCookie"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+          description: 쿼리 인코딩 오류로 파싱 불가 (VALIDATION_FAILED). OAuth 인증 실패는 기존 302로 처리한다.
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
@@ -199,6 +203,7 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "406":
           $ref: "#/components/responses/NotAcceptable"
+          description: Accept에 맞는 응답 형식 없음 (NOT_ACCEPTABLE). 로그아웃이 이미 완료됐을 수 있다.
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
@@ -285,6 +290,7 @@ paths:
           description: 입력 검증 실패 (VALIDATION_FAILED)
         "403":
           $ref: "#/components/responses/CsrfRejected"
+          description: 출처·CSRF 검증 실패 (BFF_ORIGIN_NOT_ALLOWED, BFF_CSRF_INVALID) 또는 로그인 상태에서 익명 전용 작업 요청 (BFF_FORBIDDEN)
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
@@ -320,6 +326,7 @@ paths:
           description: 입력 검증 실패 (VALIDATION_FAILED) 또는 유효하지 않은 인증 토큰 (AUTH_VERIFICATION_TOKEN_INVALID)
         "403":
           $ref: "#/components/responses/CsrfRejected"
+          description: 출처·CSRF 검증 실패 (BFF_ORIGIN_NOT_ALLOWED, BFF_CSRF_INVALID) 또는 로그인 상태에서 익명 전용 작업 요청 (BFF_FORBIDDEN)
         "429":
           $ref: "#/components/responses/TooManyRequests"
         "500":
@@ -385,9 +392,10 @@ paths:
           operationId: getMyProfile
       responses:
         "200":
-          description: 내 프로필
+          description: 내 프로필. preferences.appearanceMode가 없거나 LIGHT·DARK·SYSTEM이 아니면 해당 필드를 생략한다(D-V41-37).
           headers:
             ETag:
+              required: true
               schema:
                 type: string
           content:
@@ -441,6 +449,9 @@ paths:
           $ref: "#/components/responses/SessionRequired"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "404":
+          $ref: "#/components/responses/NotFound"
+          description: 프로필 생성 전 (USER_PROFILE_NOT_FOUND)
         "409":
           $ref: "#/components/responses/Conflict"
         "412":

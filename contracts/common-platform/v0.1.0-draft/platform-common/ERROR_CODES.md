@@ -42,6 +42,8 @@
 | `BADGE_NOT_FOUND` | 404 | badge |
 | `NOTIFICATION_NOT_FOUND` | 404 | notification |
 | `BFF_SESSION_REQUIRED` | 401 | web-bff — 세션 없음·만료·토큰 갱신 실패 |
+| `BFF_FORBIDDEN` | 403 | web-bff — 로그인 상태에서 익명 전용 작업 요청 등 접근 권한 없음 |
+| `BFF_LOGOUT_INCOMPLETE` | 503 | web-bff — IdP 로그아웃 미완료 |
 | `BFF_CSRF_INVALID` | 403 | web-bff — CSRF 토큰 누락·불일치 |
 | `BFF_ORIGIN_NOT_ALLOWED` | 403 | web-bff — 허용되지 않은 Origin/Sec-Fetch-Site |
 | `BFF_RETURN_TO_INVALID` | 400 | web-bff — 같은 출처 상대 경로가 아닌 returnTo |
