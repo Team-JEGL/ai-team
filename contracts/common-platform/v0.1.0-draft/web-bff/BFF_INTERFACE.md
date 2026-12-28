@@ -64,7 +64,7 @@ sequenceDiagram
 |---|---|---|
 | 세션 | `GET /session`, `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout`, `POST /auth/backchannel-logout` | auth(OIDC 표준, revoke) |
 | 가입 | `POST /registrations`, `POST /email-verifications` | auth — BFF 자기 서비스 토큰(`auth.account:register`) |
-| 내 정보 | `GET /me`(조합), `PATCH /me/profile`, `GET·DELETE /me/sessions`, `DELETE /me/sessions/{id}` | auth, user, reward, notification |
+| 내 정보 | `GET /me`(조합), `GET·PATCH /me/profile`, `GET·DELETE /me/sessions`, `DELETE /me/sessions/{id}` | auth, user, reward, notification |
 | 내 활동 | `GET /me/rewards/experience-ledger-entries`, `…/point-ledger-entries`, `GET /me/participations`, `POST /me/participations/{id}/completions`, `POST /challenges/{id}/participations`, `GET /me/badge-awards` | reward, challenge, badge |
 | 알림 | `GET /me/notifications`, `PATCH /me/notifications/{id}`, `GET /me/notification-stream`(SSE 중계) | notification |
 | 공개 | `GET /challenges`, `/challenges/{id}`, `/badges`, `/badges/{id}`, `/profiles/{userId}`(D-B12), `/level-policy`(D-B05) | challenge, badge, user, reward |
@@ -75,6 +75,7 @@ sequenceDiagram
 
 - `GET /me`: 계정 조회 실패는 503. 나머지 하위 실패·지연은 해당 필드 null + `degraded[]`(D-C28). 하위 Timeout 수치는 기술 검증 항목.
 - 하위 서비스의 Problem Details는 **`code`를 바꾸지 않고** 전달(상태 코드 동일, `instance`는 BFF 경로로 교체, `traceId` 유지). 하위 401은 BFF가 토큰 갱신 1회 후 재시도, 실패 시 401 `BFF_SESSION_REQUIRED`.
+- 자체 500은 `INTERNAL_ERROR`, 하위 500은 검증한 `code`·`type`·`traceId`를 유지한다. 모두 `title`은 `Internal Server Error`로 고정하고 `status`와 BFF 경로 `instance`를 포함한 Problem 필수 6개 필드만 반환한다.
 - `Idempotency-Key`: 브라우저가 UUID v7을 만들어 보내고 BFF는 그대로 하위로 전달(D-C34). BFF는 키 없는 비멱등 요청을 재시도하지 않는다.
 - 사용자 ID는 항상 세션에서 얻는다. 브라우저가 보낸 userId로 "내" 리소스를 조회하지 않는다(`/me/badge-awards`는 BFF가 userId를 채움).
 
