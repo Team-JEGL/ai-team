@@ -69,6 +69,8 @@ paths:
                         - USER
                       mfaAuthenticated: false
                     sessionExpiresAt: 2026-11-28T21:00:00Z
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/login:
     get:
       tags:
@@ -105,6 +107,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/callback:
     get:
       tags:
@@ -143,6 +147,8 @@ paths:
                 type: string
             Set-Cookie:
               $ref: "#/components/headers/SetSessionCookie"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/auth/logout:
     post:
       tags:
@@ -176,6 +182,9 @@ paths:
           $ref: "#/components/responses/SessionRequired"
         "403":
           $ref: "#/components/responses/CsrfRejected"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+          description: 하위 의존 장애 (DEPENDENCY_UNAVAILABLE) 또는 IdP 로그아웃 미완료 (BFF_LOGOUT_INCOMPLETE)
   /api/v1/auth/backchannel-logout:
     post:
       tags:
@@ -211,6 +220,18 @@ paths:
               $ref: "#/components/headers/NoStore"
         "400":
           description: 잘못된 logout_token (OIDC 사양 오류 응답)
+        "503":
+          description: 로그아웃 토큰 검증 키 조회 또는 세션 폐기 기록 저장 실패
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - error
+                properties:
+                  error:
+                    const: DEPENDENCY_UNAVAILABLE
+                additionalProperties: false
   /api/v1/registrations:
     post:
       tags:
@@ -248,6 +269,8 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/email-verifications:
     post:
       tags:
@@ -276,6 +299,8 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me:
     get:
       tags:
@@ -364,6 +389,8 @@ paths:
           $ref: "#/components/responses/Conflict"
         "412":
           $ref: "#/components/responses/PreconditionFailed"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
   /api/v1/me/sessions:
     get:
       tags:
