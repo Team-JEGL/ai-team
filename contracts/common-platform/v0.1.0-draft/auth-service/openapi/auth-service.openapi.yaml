@@ -32,6 +32,10 @@ paths:
         web-bff가 자신의 서비스 토큰으로 호출한다. 계정 열거 방지를 위해 이미 가입된 이메일이어도 같은 202 응답을
         반환하고 계정 ID를 노출하지 않는다(제안 D-C12). 신규 계정은 PENDING_VERIFICATION 상태로 생성되고
         `auth.account.registered.v1` 이벤트와 인증 메일이 발생한다. 비밀번호 정책은 D-B14.
+        만 19세 이상 확인과 이용약관 동의가 각각 필요하다. 하나라도 없거나 false면 400 VALIDATION_FAILED, 버전이 현재 버전과
+        다르면 409이며 두 경우 모두 이메일 조회·계정 생성·메일 발송 전에 거절한다. 동의 버전과 서버 시각을 계정과 함께
+        기록한다. 생년월일은 받지 않는다. 이미 있는 계정의 동의는 이 익명 요청으로 추가하거나 고치지 않으며
+        로그인 후 재동의 화면에서만 받는다. 규칙은 AUTH_INTERFACE.md §11·§12.
       security:
         - platformOidc:
             - auth.account:register
@@ -50,6 +54,120 @@ paths:
                   email: player@example.com
                   password: correct horse battery staple
                   locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+            x-invalid-examples:
+              missingConsents:
+                expectError: 필수 속성 누락 consents
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+              missingAdultConfirmation:
+                expectError: 필수 속성 누락 adultConfirmation
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+              missingTermsOfService:
+                expectError: 필수 속성 누락 termsOfService
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+              termsDeclined:
+                expectError: /consents/termsOfService/accepted
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: false
+                      version: tmp-2026-12-29
+              missingVersion:
+                expectError: 필수 속성 누락 version
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+              adultDeclined:
+                expectError: /consents/adultConfirmation/accepted
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: false
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+              ageSent:
+                expectError: 허용되지 않은 속성 age
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                      age: 19
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+              birthDateSent:
+                expectError: 허용되지 않은 속성 birthDate
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+                  birthDate: "1990-01-01"
+              clientTimeSent:
+                expectError: 허용되지 않은 속성 acceptedAt
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+                      acceptedAt: "2026-12-29T09:00:00Z"
       responses:
         "202":
           description: 접수됨. 인증 메일 확인 필요
@@ -67,10 +185,126 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          description: 동의한 문구 버전이 현재 버전이 아님 (AUTH_REGISTRATION_CONSENT_OUTDATED, 새로 동의받아 새 Idempotency-Key로 요청) 또는 같은 Idempotency-Key 처리 중 (IDEMPOTENCY_REQUEST_IN_PROGRESS, 잠시 뒤 같은 키와 본문으로 요청). 둘 다 저장하지 않는다
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                consentOutdated:
+                  value:
+                    type: urn:team-jegl:problem:auth-registration-consent-outdated
+                    title: Registration consent outdated
+                    status: 409
+                    instance: /api/v1/accounts
+                    code: AUTH_REGISTRATION_CONSENT_OUTDATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                requestInProgress:
+                  value:
+                    type: urn:team-jegl:problem:idempotency-request-in-progress
+                    title: Idempotency request in progress
+                    status: 409
+                    instance: /api/v1/accounts
+                    code: IDEMPOTENCY_REQUEST_IN_PROGRESS
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+          description: 버전 조회·저장 실패 또는 시간 초과 (DEPENDENCY_UNAVAILABLE). 실패하면 계정과 동의를 일부만 남기지 않는다. 저장 결과를 확인하지 못한 경우도 포함하므로 같은 Idempotency-Key와 본문으로 다시 요청한다
+  /api/v1/registration-requirements:
+    get:
+      tags:
+        - accounts
+      operationId: getRegistrationRequirements
+      summary: 가입 화면의 현재 동의 문구·버전과 문서 링크
+      description: |
+        web-bff가 자신의 서비스 토큰으로 호출한다. 문구를 바꿀 때는 새 버전을 발급하며 이미 발급한 버전의 문구는 고치지 않는다.
+        규칙은 AUTH_INTERFACE.md §11.
+      security:
+        - platformOidc:
+            - auth.account:register
+      x-request-policy:
+        clientPerMinute: 1200
+        concurrentPerInstance: 16
+        timeoutMs: 1000
+      responses:
+        "200":
+          description: 현재 가입 요건
+          headers:
+            Cache-Control:
+              description: 'no-store. 이전 버전을 다시 보여 주지 않기 위해 호출자도 캐시하지 않는다'
+              schema:
+                const: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationRequirements"
+              examples:
+                requirements:
+                  value:
+                    adultConfirmation:
+                      version: tmp-2026-12-29
+                      text: "[임시 문구] 본인은 만 19세 이상입니다."
+                    termsOfService:
+                      version: tmp-2026-12-29
+                      text: "[임시 문구] 이용약관에 동의합니다."
+                      documentPath: /legal/terms/tmp-2026-12-29
+                    privacyPolicy:
+                      documentPath: /legal/privacy
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          description: 요청 한도 초과 (RATE_LIMITED). 자동으로 다시 조회하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                rateLimited:
+                  value:
+                    type: urn:team-jegl:problem:rate-limited
+                    title: Too many requests
+                    status: 429
+                    instance: /api/v1/registration-requirements
+                    code: RATE_LIMITED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "503":
+          description: 동시 처리 한도 초과, 시간 초과, 조회 또는 한도 확인 실패 (DEPENDENCY_UNAVAILABLE). 이전 문구로 대신하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unavailable:
+                  value:
+                    type: urn:team-jegl:problem:dependency-unavailable
+                    title: Dependency unavailable
+                    status: 503
+                    instance: /api/v1/registration-requirements
+                    code: DEPENDENCY_UNAVAILABLE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
   /api/v1/email-verifications:
     post:
       tags:
@@ -615,6 +849,7 @@ components:
         - email
         - password
         - locale
+        - consents
       properties:
         email:
           type: string
@@ -629,6 +864,96 @@ components:
         locale:
           type: string
           pattern: ^[a-z]{2,3}(-[A-Z]{2})?$
+        consents:
+          $ref: "#/components/schemas/RegistrationConsents"
+      additionalProperties: false
+    RegistrationConsentVersion:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z0-9]+([.-][a-z0-9]+)*$
+      description: 서버가 발급한 문구 버전. 임시 문구는 tmp- 로 시작한다
+    RegistrationConsent:
+      type: object
+      required:
+        - accepted
+        - version
+      properties:
+        accepted:
+          type: boolean
+          const: true
+          description: 사용자가 직접 선택한 동의. false는 거절한다
+        version:
+          $ref: "#/components/schemas/RegistrationConsentVersion"
+          description: 사용자에게 보여 준 문구의 버전
+      additionalProperties: false
+    RegistrationConsents:
+      type: object
+      description: 서로 다른 필수 동의 2건. 하나로 묶거나 다른 하나로 대신할 수 없다. 동의 시각은 서버가 기록하므로 받지 않는다
+      required:
+        - adultConfirmation
+        - termsOfService
+      properties:
+        adultConfirmation:
+          $ref: "#/components/schemas/RegistrationConsent"
+          description: 본인이 만 19세 이상이라는 확인. 생년월일·나이는 받지 않는다
+        termsOfService:
+          $ref: "#/components/schemas/RegistrationConsent"
+          description: 이용약관 동의
+      additionalProperties: false
+    RegistrationDocumentPath:
+      type: string
+      maxLength: 200
+      pattern: ^(/[a-z0-9][a-z0-9.-]*)+$
+      description: platform-web 같은 출처의 문서 경로. 외부 URL은 허용하지 않는다
+    RegistrationRequirements:
+      type: object
+      required:
+        - adultConfirmation
+        - termsOfService
+        - privacyPolicy
+      properties:
+        adultConfirmation:
+          type: object
+          required:
+            - version
+            - text
+          properties:
+            version:
+              $ref: "#/components/schemas/RegistrationConsentVersion"
+            text:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: 확인란 문구(ko-KR 일반 텍스트)
+          additionalProperties: false
+        termsOfService:
+          type: object
+          required:
+            - version
+            - text
+            - documentPath
+          properties:
+            version:
+              $ref: "#/components/schemas/RegistrationConsentVersion"
+            text:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: 확인란 문구(ko-KR 일반 텍스트)
+            documentPath:
+              $ref: "#/components/schemas/RegistrationDocumentPath"
+              description: 이 버전의 약관 전문
+          additionalProperties: false
+        privacyPolicy:
+          type: object
+          description: 개인정보 처리방침 링크. 안내용이며 동의 항목이 아니다
+          required:
+            - documentPath
+          properties:
+            documentPath:
+              $ref: "#/components/schemas/RegistrationDocumentPath"
+          additionalProperties: false
       additionalProperties: false
     RegistrationAccepted:
       type: object

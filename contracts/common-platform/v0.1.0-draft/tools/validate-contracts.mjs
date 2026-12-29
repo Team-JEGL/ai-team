@@ -11,7 +11,7 @@
 //   3. 예시: examples/<name>/valid-*.json 은 통과, invalid-*.json 은 실패해야 함 (스키마 오류 + 의미 검사)
 //      의미 검사(이벤트): partitionkey == x-partition-key 가 가리키는 data 값 == subject 의 ID
 //   4. OpenAPI: 3.1.x, 로컬 $ref 해석, operationId 유일, path 파라미터 선언, 2xx 응답 존재,
-//      media-type examples 를 스키마로 검증, security scope ∈ auth-service/scopes.yaml,
+//      media-type examples 를 스키마로 검증(x-invalid-examples 는 expectError 사유로 거부돼야 함), security scope ∈ auth-service/scopes.yaml,
 //      공통 컴포넌트 복사본 == platform-common 원본
 //
 // 한계: 아래 SUPPORTED 키워드만 구현한 부분 검증기다(ajv 등 정식 구현 아님). 지원하지 않는 검증 키워드가
@@ -328,6 +328,11 @@ for (const [f, doc] of oasFiles) {
           const errs = validate(mo.schema, exv.value, doc);
           errs.length ? problems.push(`${label} example ${exName}: ${errs.slice(0, 3).join(' | ')}`) : ok(`openapi ${name} ${label} example ${exName} 스키마 일치`);
         }
+        for (const [exName, ex] of Object.entries(mo['x-invalid-examples'] || {})) {
+          const errs = mo.schema ? validate(mo.schema, ex.value, doc) : [];
+          if (!ex.expectError || !errs.some((e) => e.includes(ex.expectError))) problems.push(`${label} 무효 예시 ${exName}: '${ex.expectError}' 거부 기대, 결과: ${errs.join(' | ') || '통과'}`);
+          else ok(`openapi ${name} ${label} 무효 예시 ${exName} 거부됨: ${ex.expectError}`);
+        }
       }
     }
   }
@@ -417,6 +422,87 @@ for (const [f, doc] of oasFiles) {
     }
   }
   if (checks) problems.length ? problems.forEach((m) => bad(`cross ${name}: ${m}`)) : ok(`cross ${name} 교차 검사 ${checks}건 (복사본·하위 operation·브라우저 규칙)`);
+}
+
+// 재동의 판정표: 가입 동의 계약이 있으면 필수. 조합 누락·중복과 발급 금지 규칙을 검사한다.
+const authDoc = oasFiles.find(([f]) => rel(f) === 'auth-service/openapi/auth-service.openapi.yaml')?.[1];
+if (authDoc?.components?.schemas?.RegistrationConsents) {
+  const gate = [...parsed.entries()].find(([f]) => rel(f) === 'auth-service/consent-gate-cases.yaml')?.[1];
+  const problems = [];
+  // 축을 줄여 조합 검사를 피하지 못하도록 값 목록을 여기서 고정한다.
+  const axes = {
+    enforcement: [true, false],
+    principals: ['HUMAN', 'ADMINISTRATOR'],
+    steps: ['AUTHORIZE', 'CODE_EXCHANGE', 'REFRESH'],
+    consents: ['VALID', 'NONE', 'PROVISIONAL', 'ADULT_ONLY', 'TERMS_ONLY', 'LOOKUP_FAILED'],
+  };
+  let combos = 0;
+  if (!gate) problems.push('auth-service/consent-gate-cases.yaml 없음');
+  else {
+    for (const [k, v] of Object.entries(axes)) if (!deepEqual(gate[k], v)) problems.push(`${k} 값 목록이 다름`);
+    for (const e of axes.enforcement) for (const p of axes.principals) for (const s of axes.steps) for (const c of axes.consents) {
+      combos++;
+      const where = `강제=${e} ${p} ${s} ${c}`;
+      const hit = (gate.rules || []).filter((r) => r.enforcement?.includes(e) && r.principals?.includes(p) && r.steps?.includes(s) && r.consents?.includes(c));
+      if (hit.length !== 1) { problems.push(`${where}: 규칙 ${hit.length}개`); continue; }
+      const issue = !e || c === 'VALID';
+      const denied = c === 'LOOKUP_FAILED' ? 'UNAVAILABLE' : s === 'AUTHORIZE' ? 'CONSENT_PAGE' : 'INVALID_GRANT';
+      const want = issue ? 'ISSUE' : denied;
+      if (hit[0].expect !== want) problems.push(`${where}: ${want} 기대, ${hit[0].expect}`);
+    }
+    const age = `만 ${gate.adultMinimumAge}세 이상`;
+    if (gate.adultMinimumAge !== 19) problems.push('adultMinimumAge 는 19(D-B17)');
+    for (const [f, doc] of oasFiles) {
+      const media = doc.paths?.['/api/v1/registration-requirements']?.get?.responses?.['200']?.content?.['application/json'];
+      for (const [n, ex] of Object.entries(media?.examples || {})) if (!ex.value.adultConfirmation.text.includes(age)) problems.push(`${rel(f)} 예시 ${n}: 성인 확인 문구에 '${age}' 없음`);
+    }
+  }
+  if (gate) {
+    const same = (label, got, want) => { if (!deepEqual(got, want)) problems.push(`${label}: ${JSON.stringify(want)} 기대, ${JSON.stringify(got)}`); };
+    // 강제는 기본 OFF 이고 탈퇴 즉시 차단까지 확인해야 켤 수 있다.
+    same('enforcementDefault', gate.enforcementDefault, false);
+    same('enforcementPrerequisites', gate.enforcementPrerequisites, ['OFFICIAL_VERSIONS_CURRENT', 'GATE_READY_ON_ALL_AUTH_INSTANCES', 'REFUSER_WITHDRAWAL_READY', 'WITHDRAWAL_IMMEDIATE_REJECTION_VERIFIED']);
+    // 재동의의 15분 허용이 탈퇴로 번지지 않아야 한다.
+    same('existingAccessToken', gate.existingAccessToken, {
+      reconsentRequired: { expect: 'ALLOW_UNTIL_EXPIRY', maxMinutes: 15 },
+      withdrawn: { expect: 'REJECT_IMMEDIATELY', maxMinutes: 0 },
+    });
+    same('withdrawnRequests', gate.withdrawnRequests, [
+      ['ACCESS_TOKEN', 401, 'AUTH_UNAUTHENTICATED'], ['AUTH_SESSION', 302, 'LOGIN_REQUIRED'], ['CODE_EXCHANGE', 400, 'invalid_grant'],
+      ['REFRESH', 400, 'invalid_grant'], ['BFF_SESSION', 401, 'BFF_SESSION_REQUIRED'],
+    ].map(([target, status, code]) => ({ target, status, code, lookupFailed: 503 })));
+    same('submissions', gate.submissions, [
+      ['REGISTER', 'ACCEPTED', 202, 'VERIFICATION_PENDING', 2], ['REGISTER', 'REPLAY_SAME_KEY', 202, 'VERIFICATION_PENDING', 0],
+      ['REGISTER', 'CONCURRENT_SAME_KEY', 409, 'IDEMPOTENCY_REQUEST_IN_PROGRESS', 0], ['REGISTER', 'EXISTING_EMAIL', 202, 'VERIFICATION_PENDING', 0],
+      ['REGISTER', 'VERSION_MISMATCH', 409, 'AUTH_REGISTRATION_CONSENT_OUTDATED', 0], ['REGISTER', 'STORE_FAILED', 503, 'DEPENDENCY_UNAVAILABLE', 0],
+      ['RECONSENT', 'ACCEPTED', 303, 'RESUME_AUTHORIZATION', 2], ['RECONSENT', 'DUPLICATE', 303, 'RESUME_AUTHORIZATION', 0],
+      ['RECONSENT', 'VERSION_MISMATCH', 409, 'SHOW_CURRENT_UNCHECKED', 0], ['RECONSENT', 'STORE_FAILED', 503, 'SHOW_RETRY', 0],
+    ].map(([operation, situation, status, code, records]) => ({ operation, situation, status, code, records })));
+  }
+  // 가입 응답이 제출 결과 표를 모두 표현하는지, 공개 조회의 한도가 Auth/BFF 사이에서 맞는지 검사한다.
+  const bffDoc = oasFiles.find(([f]) => rel(f) === 'web-bff/openapi/web-bff.openapi.yaml')?.[1];
+  const policies = [];
+  for (const [n, doc, reg] of [['auth-service', authDoc, '/api/v1/accounts'], ['web-bff', bffDoc, '/api/v1/registrations']]) {
+    const post = doc?.paths?.[reg]?.post?.responses || {};
+    const conflictCodes = Object.values(post['409']?.content?.['application/problem+json']?.examples || {}).map((e) => e.value.code).sort();
+    if (!deepEqual(conflictCodes, ['AUTH_REGISTRATION_CONSENT_OUTDATED', 'IDEMPOTENCY_REQUEST_IN_PROGRESS'])) problems.push(`${n} 가입 409 예시 코드: ${conflictCodes.join(', ') || '없음'}`);
+    if (!post['503']) problems.push(`${n} 가입 503 없음`);
+    const get = doc?.paths?.['/api/v1/registration-requirements']?.get;
+    for (const [status, code] of [['429', 'RATE_LIMITED'], ['503', 'DEPENDENCY_UNAVAILABLE']]) {
+      const r = get?.responses?.[status];
+      if (r?.headers?.['Retry-After']?.required !== true) problems.push(`${n} 가입 요건 ${status}: 필수 Retry-After 없음`);
+      if (!Object.values(r?.content?.['application/problem+json']?.examples || {}).some((e) => e.value.code === code)) problems.push(`${n} 가입 요건 ${status}: ${code} 예시 없음`);
+    }
+    policies.push(get?.['x-request-policy'] || {});
+  }
+  const [ap, bp] = policies;
+  const positive = (o, keys, n) => keys.forEach((k) => { if (!Number.isInteger(o[k]) || o[k] < 1) problems.push(`${n} x-request-policy.${k} 없음 또는 1 미만`); });
+  positive(ap, ['clientPerMinute', 'concurrentPerInstance', 'timeoutMs'], 'auth-service');
+  positive(bp, ['sourcePerMinute', 'totalPerMinute', 'concurrentPerInstance', 'timeoutMs'], 'web-bff');
+  if (!(bp.sourcePerMinute <= bp.totalPerMinute && bp.totalPerMinute <= ap.clientPerMinute)) problems.push('요청 한도는 출처별 <= BFF 전체 <= Auth 여야 함');
+  if (!(ap.timeoutMs < bp.timeoutMs)) problems.push('시간 제한은 Auth < BFF 여야 함');
+  if (bp.automaticRetries !== 0) problems.push('BFF 자동 재시도는 0 이어야 함');
+  problems.length ? problems.forEach((m) => bad(`consent-gate: ${m}`)) : ok(`consent-gate 재동의 판정 ${combos}개 조합`);
 }
 
 // 공통 OpenAPI Problem 과 JSON Schema problem-details 의 규칙 일치 (주석 제외 비교)

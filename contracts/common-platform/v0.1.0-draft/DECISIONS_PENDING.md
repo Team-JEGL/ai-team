@@ -25,6 +25,7 @@
 | D-B14 † | 비밀번호 정책(최소 길이·구성·유출 비밀번호 차단) | SECURITY에 값 없음 | `password` 1~256자 기술 상한만 | WU-04a |
 | D-B15 † | 닉네임 규칙(길이·허용 문자·중복 허용·변경 빈도) | PLATFORM_REQUIREMENTS에 값 없음 | 1~64자 기술 상한만 | WU-05 |
 | D-B16 | 관리자 권한 매트릭스(역할 × 작업) | DECISIONS, SECURITY | AUTH_INTERFACE §6 표 **빈칸**, admin scope 존재만 예약 | WU-11 전체, 관리자 API |
+| D-B17 † | 가입·재동의의 성인 기준과 문구. **확정(사용자 결정 2026-12-29): 성인은 만 19세 이상, 정식 전환 때 기존 사람 계정 전원 재동의.** 미결: 정식 문구(Duet 초안 검토 후 확정), 정식 버전 이후 문구가 바뀔 때의 재동의 | R-16 | 두 동의를 각각 필수로 받고 버전·서버 시각을 기록(AUTH_INTERFACE §11), 재동의는 Auth 화면과 토큰 발급 지점에서 강제(§12). 문구는 `tmp-` 버전 자리표시자 | 정식 문구: 정식 가입 개방과 재동의 강제. 거부자 탈퇴 경로와 탈퇴 즉시 차단 검증(R-17): 재동의 강제 |
 
 ## D-C 계약·기술 선택 (이 초안의 제안 — 리뷰 승인 필요)
 
@@ -64,6 +65,9 @@
 | D-C32 | RP-Initiated Logout | `id_token_hint` 없이 `client_id`+`post_logout_redirect_uri`(OP 확인 화면 가능) | BFF가 서버 측에서 end_session 호출(OP 지원 여부 검증 필요) |
 | D-C33 | 외부 경로 분리 | Nginx: `/api/` → web-bff, OP 경로 → auth-service, 내부 서비스·`/api/v1/auth/backchannel-logout` 외부 차단, 같은 출처라 CORS 없음 | BFF를 별도 서브도메인(CORS·쿠키 설계 변경) |
 | D-C34 | 브라우저 요청 Idempotency-Key | 브라우저 생성 → BFF 그대로 전달 | BFF가 생성(브라우저 재시도 시 중복 위험) |
+| D-C35 | 가입 동의 문구·버전 전달 | auth-service가 현재 문구·버전을 조회 API로 제공, 가입 요청은 본 버전을 회신, 불일치는 409 | 화면에 문구를 내장하고 auth 설정과 버전을 맞춤(문구 교체마다 동시 배포 필요) |
+| D-C36 | 기존 계정 재동의 위치 | 인증·MFA 뒤 auth-service 화면에서 받고 인가·코드 교환·갱신에서 확인 | BFF API로 받기(동의 전 토큰 발급이 필요해 우회 위험) |
+| D-C37 | 가입 요건 조회의 한도·시간 제한 | web-bff 출처별 60회/분·전체 600회/분·동시 8건·2초, auth-service 1200회/분·동시 16건·1초. 설정으로 변경(AUTH_INTERFACE §11.2) | 짧은 서버 캐시로 부하를 줄임(전환 직후 이전 문구 노출) |
 
 ## P 경계·구조 제안 (변경 아님 — 승인 시 DECISIONS 변경 관리 양식으로 처리)
 
@@ -79,7 +83,7 @@
 
 | 항목 | 계약 영향 |
 |---|---|
-| JWT 즉시 폐기 | AUTH_INTERFACE §4.2-8, 전체 로그아웃·탈퇴 후 잔여 토큰 15분 위험 |
+| JWT 즉시 폐기 | AUTH_INTERFACE §4.2-8. 전체 로그아웃·비활성은 잔여 토큰 15분 위험. **탈퇴는 즉시 거절이 필수(§13)이며, 방식을 정하고 검증하기 전에는 탈퇴 기능과 재동의 강제를 켜지 않는다(R-17)** |
 | Refresh Token 재사용 감지 | §4.3 |
 | 발급자가 RFC 9068 claim(`roles`, `amr`, `sid`, `client_id`, `jti`)과 다중 `aud`를 발급할 수 있는지 | §4.1 — 불가하면 D-C01/D-C08 재검토 |
 | Timeout/Retry/Circuit Breaker 수치 | §7, CONVENTIONS 멱등성 |

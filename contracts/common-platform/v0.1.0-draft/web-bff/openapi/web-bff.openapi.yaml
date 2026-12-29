@@ -132,6 +132,7 @@ paths:
       description: |
         `state` 검증 → 코드 교환(토큰은 서버 측 세션 저장소에만) → ID Token 검증(iss, aud=web-bff, nonce, exp) → **세션 ID 재발급**(세션 고정 방어)
         → `returnTo`로 302. 실패도 브라우저 내비게이션이므로 JSON 오류 대신 `/login?error=<code>`(code는 Problem code 체계)로 302.
+        재동의가 필요한 계정은 auth-service가 코드 발급 전에 동의를 받는다. 코드 교환이 `invalid_grant`면 토큰과 로그인 세션을 만들지 않고 실패로 처리한다(AUTH_INTERFACE §12).
       x-oauth-standard: true
       security:
         - bffSession: []
@@ -256,13 +257,104 @@ paths:
                   error:
                     const: DEPENDENCY_UNAVAILABLE
                 additionalProperties: false
+  /api/v1/registration-requirements:
+    get:
+      tags:
+        - registration
+      operationId: bffGetRegistrationRequirements
+      summary: 가입 화면의 현재 동의 문구·버전과 문서 링크
+      description: 비로그인 조회. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 화면은 두 확인란을 선택되지 않은 상태로 따로 보여 주고, 받은 version을 가입 요청에 그대로 넣는다. BFF와 브라우저 모두 응답을 캐시하지 않는다.
+      security:
+        - {}
+        - bffSession: []
+      x-downstream:
+        - service: auth-service
+          operationId: getRegistrationRequirements
+      x-request-policy:
+        sourcePerMinute: 60
+        totalPerMinute: 600
+        concurrentPerInstance: 8
+        timeoutMs: 2000
+        automaticRetries: 0
+      responses:
+        "200":
+          description: 현재 가입 요건
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegistrationRequirements"
+              examples:
+                requirements:
+                  value:
+                    adultConfirmation:
+                      version: tmp-2026-12-29
+                      text: "[임시 문구] 본인은 만 19세 이상입니다."
+                    termsOfService:
+                      version: tmp-2026-12-29
+                      text: "[임시 문구] 이용약관에 동의합니다."
+                      documentPath: /legal/terms/tmp-2026-12-29
+                    privacyPolicy:
+                      documentPath: /legal/privacy
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "406":
+          $ref: "#/components/responses/NotAcceptable"
+        "429":
+          description: 요청 한도 초과 (RATE_LIMITED). 자동으로 다시 조회하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                rateLimited:
+                  value:
+                    type: urn:team-jegl:problem:rate-limited
+                    title: Too many requests
+                    status: 429
+                    instance: /api/v1/registration-requirements
+                    code: RATE_LIMITED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+        "503":
+          description: 동시 처리 한도 초과, 시간 초과, 조회 또는 한도 확인 실패 (DEPENDENCY_UNAVAILABLE). 이전 문구로 대신하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unavailable:
+                  value:
+                    type: urn:team-jegl:problem:dependency-unavailable
+                    title: Dependency unavailable
+                    status: 503
+                    instance: /api/v1/registration-requirements
+                    code: DEPENDENCY_UNAVAILABLE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
   /api/v1/registrations:
     post:
       tags:
         - registration
       operationId: bffRegister
       summary: 이메일/비밀번호 가입
-      description: 익명 세션 + CSRF 필요. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 응답은 계정 존재 여부와 무관하게 동일(D-C12).
+      description: 익명 세션 + CSRF 필요. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 응답은 계정 존재 여부와 무관하게 동일(D-C12). 만 19세 이상 확인과 이용약관 동의는 각각 필수이며 BFF는 값을 채우거나 바꾸지 않고 그대로 전달한다.
       security:
         - bffSession: []
           csrfToken: []
@@ -278,6 +370,19 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/RegisterAccountRequest"
+            examples:
+              basic:
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
       responses:
         "202":
           description: 접수됨
@@ -291,6 +396,29 @@ paths:
         "403":
           $ref: "#/components/responses/CsrfRejected"
           description: 출처·CSRF 검증 실패 (BFF_ORIGIN_NOT_ALLOWED, BFF_CSRF_INVALID) 또는 로그인 상태에서 익명 전용 작업 요청 (BFF_FORBIDDEN)
+        "409":
+          description: 동의한 문구 버전이 현재 버전이 아님 (AUTH_REGISTRATION_CONSENT_OUTDATED, 새로 동의받아 새 Idempotency-Key로 요청) 또는 같은 Idempotency-Key 처리 중 (IDEMPOTENCY_REQUEST_IN_PROGRESS, 잠시 뒤 같은 키와 본문으로 요청). 둘 다 저장하지 않는다
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                consentOutdated:
+                  value:
+                    type: urn:team-jegl:problem:auth-registration-consent-outdated
+                    title: Registration consent outdated
+                    status: 409
+                    instance: /api/v1/registrations
+                    code: AUTH_REGISTRATION_CONSENT_OUTDATED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                requestInProgress:
+                  value:
+                    type: urn:team-jegl:problem:idempotency-request-in-progress
+                    title: Idempotency request in progress
+                    status: 409
+                    instance: /api/v1/registrations
+                    code: IDEMPOTENCY_REQUEST_IN_PROGRESS
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
@@ -299,6 +427,7 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+          description: 버전 조회·저장 실패 또는 시간 초과 (DEPENDENCY_UNAVAILABLE). 실패하면 계정과 동의를 일부만 남기지 않는다. 저장 결과를 확인하지 못한 경우도 포함하므로 같은 Idempotency-Key와 본문으로 다시 요청한다
   /api/v1/email-verifications:
     post:
       tags:
@@ -1207,6 +1336,7 @@ components:
         - email
         - password
         - locale
+        - consents
       properties:
         email:
           type: string
@@ -1221,6 +1351,101 @@ components:
         locale:
           type: string
           pattern: ^[a-z]{2,3}(-[A-Z]{2})?$
+        consents:
+          $ref: "#/components/schemas/RegistrationConsents"
+      additionalProperties: false
+    RegistrationConsentVersion:
+      x-copied-from: auth-service#/components/schemas/RegistrationConsentVersion
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: ^[a-z0-9]+([.-][a-z0-9]+)*$
+      description: 서버가 발급한 문구 버전. 임시 문구는 tmp- 로 시작한다
+    RegistrationConsent:
+      x-copied-from: auth-service#/components/schemas/RegistrationConsent
+      type: object
+      required:
+        - accepted
+        - version
+      properties:
+        accepted:
+          type: boolean
+          const: true
+          description: 사용자가 직접 선택한 동의. false는 거절한다
+        version:
+          $ref: "#/components/schemas/RegistrationConsentVersion"
+          description: 사용자에게 보여 준 문구의 버전
+      additionalProperties: false
+    RegistrationConsents:
+      x-copied-from: auth-service#/components/schemas/RegistrationConsents
+      type: object
+      description: 서로 다른 필수 동의 2건. 하나로 묶거나 다른 하나로 대신할 수 없다. 동의 시각은 서버가 기록하므로 받지 않는다
+      required:
+        - adultConfirmation
+        - termsOfService
+      properties:
+        adultConfirmation:
+          $ref: "#/components/schemas/RegistrationConsent"
+          description: 본인이 만 19세 이상이라는 확인. 생년월일·나이는 받지 않는다
+        termsOfService:
+          $ref: "#/components/schemas/RegistrationConsent"
+          description: 이용약관 동의
+      additionalProperties: false
+    RegistrationDocumentPath:
+      x-copied-from: auth-service#/components/schemas/RegistrationDocumentPath
+      type: string
+      maxLength: 200
+      pattern: ^(/[a-z0-9][a-z0-9.-]*)+$
+      description: platform-web 같은 출처의 문서 경로. 외부 URL은 허용하지 않는다
+    RegistrationRequirements:
+      x-copied-from: auth-service#/components/schemas/RegistrationRequirements
+      type: object
+      required:
+        - adultConfirmation
+        - termsOfService
+        - privacyPolicy
+      properties:
+        adultConfirmation:
+          type: object
+          required:
+            - version
+            - text
+          properties:
+            version:
+              $ref: "#/components/schemas/RegistrationConsentVersion"
+            text:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: 확인란 문구(ko-KR 일반 텍스트)
+          additionalProperties: false
+        termsOfService:
+          type: object
+          required:
+            - version
+            - text
+            - documentPath
+          properties:
+            version:
+              $ref: "#/components/schemas/RegistrationConsentVersion"
+            text:
+              type: string
+              minLength: 1
+              maxLength: 500
+              description: 확인란 문구(ko-KR 일반 텍스트)
+            documentPath:
+              $ref: "#/components/schemas/RegistrationDocumentPath"
+              description: 이 버전의 약관 전문
+          additionalProperties: false
+        privacyPolicy:
+          type: object
+          description: 개인정보 처리방침 링크. 안내용이며 동의 항목이 아니다
+          required:
+            - documentPath
+          properties:
+            documentPath:
+              $ref: "#/components/schemas/RegistrationDocumentPath"
+          additionalProperties: false
       additionalProperties: false
     RegistrationAccepted:
       x-copied-from: auth-service#/components/schemas/RegistrationAccepted
@@ -2324,7 +2549,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     SessionRequired:
-      description: 로그인 세션 없음·만료, 또는 하위 토큰 갱신 실패로 세션이 종료됨 (BFF_SESSION_REQUIRED). 브라우저는 로그인 화면으로 이동
+      description: 로그인 세션 없음·만료, 또는 하위 토큰 갱신 실패(재동의 필요로 인한 invalid_grant 포함)로 세션이 종료됨 (BFF_SESSION_REQUIRED). 원인은 구분해 알리지 않는다. 브라우저는 로그인 화면으로 이동
       content:
         application/problem+json:
           schema:
