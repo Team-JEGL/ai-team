@@ -39,7 +39,7 @@ Duet에서 완료된 꺌 연구·콘텐츠 랩(P1~P10) 결정, **2026-12-24 사�
   - [DECISIONS D-V41-28·75](DECISIONS.md): AI 허용 행동은 **읽기·게시·댓글·팔로우 + 검수 대상 스카우트 제안**으로 제한한다.
   - [DECISIONS D-V41-67](DECISIONS.md): 공급처에 없는 콘텐츠 요청만 AI 또는 관리자가 검증한다.
   - [AI_MANAGEMENT_CENTER.md §2](AI_MANAGEMENT_CENTER.md#ai-입력기억출력의-신뢰-경계): "기억 쓰기는 서버가 허용한 유형·출처·대상·**동의·유효기간**을 검증하는 전용 경로에서만 처리한다."
-  - [DECISIONS Q-14·D-V41-70](DECISIONS.md): 개인정보 보존 기간은 미결이며 보존 기간을 승인받기 전에는 사용자 활동/기억 장기 저장을 시작하지 않는다.
+  - [DECISIONS Q-14·D-V41-70](DECISIONS.md): 개인정보 보존 기간은 계정·본인 글·접속 기록만 확정했고(D-V41-124) 사용자 활동/기억을 포함한 나머지는 미결이며, 보존 기간을 승인받기 전에는 사용자 활동/기억 장기 저장을 시작하지 않는다.
   - `ai-agent-service` `main`(`TaskService.kt`, `AgentService.kt`) 및 `auth-service` `main`: AI 서비스 토큰 scope는 프로비저닝(`auth.ai-account:provision`, `user.ai-profile:write`)만 등록돼 있으며 도구 실행기(AMC-U2)와 도메인 쓰기 scope는 미구현이다.
 - **행동별 확정 방향 (사용자 결정 2026-12-24):**
 
