@@ -159,7 +159,7 @@ Web BFF와 프론트엔드는 각 Phase의 백엔드 작업과 병렬로 진행�
 | Phase 04 Auth | 외부 계정 연결(소셜) | E1 (E1-07). 실제 앱 등록은 사용자 조치 |
 | Phase 04 Auth | 일반 사용자 선택 MFA 확인, Back-Channel Logout(D-C19), `registered.v1` | E1 백로그 (E1-08) |
 | Phase 04 Auth | 관리자 역할 부여·roles claim | E7 착수 전 (D-B16과 함께, E7-00) |
-| Phase 04 Auth | `withdrawn.v1`·탈퇴 연동 | 보류(사용자 결정). Q-14에서 재개 시점 결정 |
+| Phase 04 Auth | `withdrawn.v1`·탈퇴 연동 | 보류(사용자 결정). 계정·본인 글·접속 기록의 보관 기간은 확정(D-V41-124). 탈퇴·삭제 기능은 설계 승인 뒤 재개하며 나머지는 Q-14에서 결정 |
 | Phase 05 User | 이미지 API | Wave 0 (user-service PR #4) |
 | Phase 05 User | 프로필 이벤트, 레벨 조회 모델 | Wave 2 T-E |
 | Phase 05 User | 타인 조회·검색·공개 범위 | E1 (E1-01) |
