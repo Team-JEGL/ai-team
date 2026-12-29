@@ -424,6 +424,42 @@ for (const [f, doc] of oasFiles) {
   if (checks) problems.length ? problems.forEach((m) => bad(`cross ${name}: ${m}`)) : ok(`cross ${name} 교차 검사 ${checks}건 (복사본·하위 operation·브라우저 규칙)`);
 }
 
+// 재동의 판정표: 가입 동의 계약이 있으면 필수. 조합 누락·중복과 발급 금지 규칙을 검사한다.
+const authDoc = oasFiles.find(([f]) => rel(f) === 'auth-service/openapi/auth-service.openapi.yaml')?.[1];
+if (authDoc?.components?.schemas?.RegistrationConsents) {
+  const gate = [...parsed.entries()].find(([f]) => rel(f) === 'auth-service/consent-gate-cases.yaml')?.[1];
+  const problems = [];
+  // 축을 줄여 조합 검사를 피하지 못하도록 값 목록을 여기서 고정한다.
+  const axes = {
+    enforcement: [true, false],
+    principals: ['HUMAN', 'ADMINISTRATOR'],
+    steps: ['AUTHORIZE', 'CODE_EXCHANGE', 'REFRESH'],
+    consents: ['VALID', 'NONE', 'PROVISIONAL', 'ADULT_ONLY', 'TERMS_ONLY', 'LOOKUP_FAILED'],
+  };
+  let combos = 0;
+  if (!gate) problems.push('auth-service/consent-gate-cases.yaml 없음');
+  else {
+    for (const [k, v] of Object.entries(axes)) if (!deepEqual(gate[k], v)) problems.push(`${k} 값 목록이 다름`);
+    for (const e of axes.enforcement) for (const p of axes.principals) for (const s of axes.steps) for (const c of axes.consents) {
+      combos++;
+      const where = `강제=${e} ${p} ${s} ${c}`;
+      const hit = (gate.rules || []).filter((r) => r.enforcement?.includes(e) && r.principals?.includes(p) && r.steps?.includes(s) && r.consents?.includes(c));
+      if (hit.length !== 1) { problems.push(`${where}: 규칙 ${hit.length}개`); continue; }
+      const issue = !e || c === 'VALID';
+      const denied = c === 'LOOKUP_FAILED' ? 'UNAVAILABLE' : s === 'AUTHORIZE' ? 'CONSENT_PAGE' : 'INVALID_GRANT';
+      const want = issue ? 'ISSUE' : denied;
+      if (hit[0].expect !== want) problems.push(`${where}: ${want} 기대, ${hit[0].expect}`);
+    }
+    const age = `만 ${gate.adultMinimumAge}세 이상`;
+    if (gate.adultMinimumAge !== 19) problems.push('adultMinimumAge 는 19(D-B17)');
+    for (const [f, doc] of oasFiles) {
+      const media = doc.paths?.['/api/v1/registration-requirements']?.get?.responses?.['200']?.content?.['application/json'];
+      for (const [n, ex] of Object.entries(media?.examples || {})) if (!ex.value.adultConfirmation.text.includes(age)) problems.push(`${rel(f)} 예시 ${n}: 성인 확인 문구에 '${age}' 없음`);
+    }
+  }
+  problems.length ? problems.forEach((m) => bad(`consent-gate: ${m}`)) : ok(`consent-gate 재동의 판정 ${combos}개 조합`);
+}
+
 // 공통 OpenAPI Problem 과 JSON Schema problem-details 의 규칙 일치 (주석 제외 비교)
 if (common) {
   const strip = (o) => JSON.parse(JSON.stringify(o, (k, v) => (['description', '$schema', '$id', 'title', '$defs'].includes(k) ? undefined : v)));

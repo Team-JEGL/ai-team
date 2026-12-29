@@ -32,9 +32,10 @@ paths:
         web-bff가 자신의 서비스 토큰으로 호출한다. 계정 열거 방지를 위해 이미 가입된 이메일이어도 같은 202 응답을
         반환하고 계정 ID를 노출하지 않는다(제안 D-C12). 신규 계정은 PENDING_VERIFICATION 상태로 생성되고
         `auth.account.registered.v1` 이벤트와 인증 메일이 발생한다. 비밀번호 정책은 D-B14.
-        성인 확인과 이용약관 동의가 각각 필요하다. 하나라도 없거나 false면 400 VALIDATION_FAILED, 버전이 현재 버전과
+        만 19세 이상 확인과 이용약관 동의가 각각 필요하다. 하나라도 없거나 false면 400 VALIDATION_FAILED, 버전이 현재 버전과
         다르면 409이며 두 경우 모두 이메일 조회·계정 생성·메일 발송 전에 거절한다. 동의 버전과 서버 시각을 계정과 함께
-        기록한다. 생년월일은 받지 않는다. 규칙은 AUTH_INTERFACE.md §11.
+        기록한다. 생년월일은 받지 않는다. 이미 있는 계정의 동의는 이 익명 요청으로 추가하거나 고치지 않으며
+        로그인 후 재동의 화면에서만 받는다. 규칙은 AUTH_INTERFACE.md §11·§12.
       security:
         - platformOidc:
             - auth.account:register
@@ -112,6 +113,33 @@ paths:
                       version: tmp-2026-12-29
                     termsOfService:
                       accepted: true
+              adultDeclined:
+                expectError: /consents/adultConfirmation/accepted
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: false
+                      version: tmp-2026-12-29
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
+              ageSent:
+                expectError: 허용되지 않은 속성 age
+                value:
+                  email: player@example.com
+                  password: correct horse battery staple
+                  locale: ko-KR
+                  consents:
+                    adultConfirmation:
+                      accepted: true
+                      version: tmp-2026-12-29
+                      age: 19
+                    termsOfService:
+                      accepted: true
+                      version: tmp-2026-12-29
               birthDateSent:
                 expectError: 허용되지 않은 속성 birthDate
                 value:
@@ -191,6 +219,11 @@ paths:
       responses:
         "200":
           description: 현재 가입 요건
+          headers:
+            Cache-Control:
+              description: 'no-store. 이전 버전을 다시 보여 주지 않기 위해 호출자도 캐시하지 않는다'
+              schema:
+                const: no-store
           content:
             application/json:
               schema:
@@ -200,7 +233,7 @@ paths:
                   value:
                     adultConfirmation:
                       version: tmp-2026-12-29
-                      text: "[임시 문구] 본인은 성인입니다."
+                      text: "[임시 문구] 본인은 만 19세 이상입니다."
                     termsOfService:
                       version: tmp-2026-12-29
                       text: "[임시 문구] 이용약관에 동의합니다."
@@ -804,7 +837,7 @@ components:
       properties:
         adultConfirmation:
           $ref: "#/components/schemas/RegistrationConsent"
-          description: 본인이 성인이라는 확인. 생년월일·나이는 받지 않는다
+          description: 본인이 만 19세 이상이라는 확인. 생년월일·나이는 받지 않는다
         termsOfService:
           $ref: "#/components/schemas/RegistrationConsent"
           description: 이용약관 동의

@@ -132,6 +132,7 @@ paths:
       description: |
         `state` 검증 → 코드 교환(토큰은 서버 측 세션 저장소에만) → ID Token 검증(iss, aud=web-bff, nonce, exp) → **세션 ID 재발급**(세션 고정 방어)
         → `returnTo`로 302. 실패도 브라우저 내비게이션이므로 JSON 오류 대신 `/login?error=<code>`(code는 Problem code 체계)로 302.
+        재동의가 필요한 계정은 auth-service가 코드 발급 전에 동의를 받는다. 코드 교환이 `invalid_grant`면 토큰과 로그인 세션을 만들지 않고 실패로 처리한다(AUTH_INTERFACE §12).
       x-oauth-standard: true
       security:
         - bffSession: []
@@ -262,7 +263,7 @@ paths:
         - registration
       operationId: bffGetRegistrationRequirements
       summary: 가입 화면의 현재 동의 문구·버전과 문서 링크
-      description: 비로그인 조회. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 화면은 두 확인란을 선택되지 않은 상태로 따로 보여 주고, 받은 version을 가입 요청에 그대로 넣는다.
+      description: 비로그인 조회. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 화면은 두 확인란을 선택되지 않은 상태로 따로 보여 주고, 받은 version을 가입 요청에 그대로 넣는다. BFF와 브라우저 모두 응답을 캐시하지 않는다.
       security:
         - {}
         - bffSession: []
@@ -284,7 +285,7 @@ paths:
                   value:
                     adultConfirmation:
                       version: tmp-2026-12-29
-                      text: "[임시 문구] 본인은 성인입니다."
+                      text: "[임시 문구] 본인은 만 19세 이상입니다."
                     termsOfService:
                       version: tmp-2026-12-29
                       text: "[임시 문구] 이용약관에 동의합니다."
@@ -305,7 +306,7 @@ paths:
         - registration
       operationId: bffRegister
       summary: 이메일/비밀번호 가입
-      description: 익명 세션 + CSRF 필요. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 응답은 계정 존재 여부와 무관하게 동일(D-C12). 성인 확인과 이용약관 동의는 각각 필수이며 BFF는 값을 채우거나 바꾸지 않고 그대로 전달한다.
+      description: 익명 세션 + CSRF 필요. BFF는 자기 서비스 토큰(`auth.account:register`)으로 auth-service를 호출한다. 응답은 계정 존재 여부와 무관하게 동일(D-C12). 만 19세 이상 확인과 이용약관 동의는 각각 필수이며 BFF는 값을 채우거나 바꾸지 않고 그대로 전달한다.
       security:
         - bffSession: []
           csrfToken: []
@@ -1328,7 +1329,7 @@ components:
       properties:
         adultConfirmation:
           $ref: "#/components/schemas/RegistrationConsent"
-          description: 본인이 성인이라는 확인. 생년월일·나이는 받지 않는다
+          description: 본인이 만 19세 이상이라는 확인. 생년월일·나이는 받지 않는다
         termsOfService:
           $ref: "#/components/schemas/RegistrationConsent"
           description: 이용약관 동의
@@ -2491,7 +2492,7 @@ components:
           schema:
             $ref: "#/components/schemas/Problem"
     SessionRequired:
-      description: 로그인 세션 없음·만료, 또는 하위 토큰 갱신 실패로 세션이 종료됨 (BFF_SESSION_REQUIRED). 브라우저는 로그인 화면으로 이동
+      description: 로그인 세션 없음·만료, 또는 하위 토큰 갱신 실패(재동의 필요로 인한 invalid_grant 포함)로 세션이 종료됨 (BFF_SESSION_REQUIRED). 원인은 구분해 알리지 않는다. 브라우저는 로그인 화면으로 이동
       content:
         application/problem+json:
           schema:

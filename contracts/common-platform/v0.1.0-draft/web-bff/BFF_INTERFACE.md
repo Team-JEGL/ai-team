@@ -21,7 +21,7 @@
 | 값 | 불투명 세션 ID. 서버 측 저장소(Redis 우선 검토)에 사용자 토큰·`sid`·만료·CSRF 토큰을 둔다. 쿠키에 토큰·사용자 정보 저장 금지 |
 | 익명 세션 | `GET /api/v1/session`이 없으면 생성. 가입·이메일 인증 같은 비로그인 상태 변경도 CSRF로 보호하기 위함 |
 | 세션 고정 방어 | 로그인 콜백 성공 시 **세션 ID 재발급**, 익명 세션 데이터는 필요한 것만 이전(returnTo 등) |
-| 토큰 갱신 | 하위 호출 직전 Access Token 만료가 가까우면 BFF가 Refresh(회전). 갱신 실패·재사용 감지로 폐기되면 BFF 세션 삭제 → 401 `BFF_SESSION_REQUIRED` |
+| 토큰 갱신 | 하위 호출 직전 Access Token 만료가 가까우면 BFF가 Refresh(회전). `invalid_grant`(재동의 필요·재사용 감지 포함)이거나 요청을 보낸 뒤 5xx·시간 초과로 결과가 불분명하면 BFF 세션 삭제 → 401 `BFF_SESSION_REQUIRED`. 연결 전 실패가 확실할 때만 세션을 유지하고 503 `DEPENDENCY_UNAVAILABLE` |
 | 만료 | 유휴·절대 만료 시간은 **보안 정책 결정(D-C30) — 값 미정** |
 
 ## 3. 로그인·로그아웃 흐름
@@ -36,6 +36,10 @@ sequenceDiagram
   B->>B: state·nonce·code_verifier 서버 세션 저장
   B-->>W: 302 authorization_endpoint (code_challenge S256)
   W->>A: 로그인(+MFA)
+  opt 재동의 강제 중이고 유효한 동의가 없음 (AUTH_INTERFACE §12)
+    A-->>W: Auth의 재동의 화면 (만 19세 이상·이용약관, 미선택)
+    W->>A: 두 항목 동의 제출 (Auth CSRF)
+  end
   A-->>W: 302 /api/v1/auth/callback?code&state
   W->>B: GET /api/v1/auth/callback
   B->>A: token_endpoint (code + code_verifier, 클라이언트 인증 D-C02)
@@ -48,6 +52,7 @@ sequenceDiagram
 ```
 
 - `returnTo`: 같은 출처 상대 경로만(`/`로 시작, `//`·`/\` 금지) — D-C31.
+- 재동의 화면과 제출은 auth-service가 맡는다. BFF는 재동의 API를 두지 않고 동의 상태를 저장하거나 판단하지 않는다. 401을 받은 화면은 일반 로그인으로 보내면 된다.
 - 로그아웃 URL에 **`id_token_hint`를 넣지 않는다**(토큰을 브라우저에 노출하지 않기 위해). 그 결과 OP가 로그아웃 확인 화면을 보일 수 있다 — D-C32.
 - 다른 기기 세션 종료 전파: OIDC Back-Channel Logout(`POST /api/v1/auth/backchannel-logout`, 내부망 전용) — D-C19.
 
@@ -84,4 +89,5 @@ sequenceDiagram
 
 - 브라우저 쪽: Playwright로 쿠키 속성(`HttpOnly`, `Secure`, `SameSite`, `__Host-`), 응답 본문·헤더·`document.cookie`·저장소에 토큰 문자열이 없는지, CSRF 누락 시 403을 확인.
 - BFF 쪽: 하위 서비스를 OpenAPI 예시 기반 스텁으로 두고 `x-downstream` 호출·scope·`aud`를 확인. OP는 테스트 Discovery/JWKS 스텁.
+- 재동의: 갱신이 `invalid_grant`면 BFF 세션과 저장된 토큰이 지워지고 하위 호출 없이 401 `BFF_SESSION_REQUIRED`인지, 코드 교환이 `invalid_grant`면 로그인 세션이 생기지 않는지, `registration-requirements`를 매번 새로 조회하고 `no-store`로 응답하는지.
 - 세션 고정: 로그인 전후 세션 ID가 달라지는지.
