@@ -11,7 +11,7 @@
 //   3. 예시: examples/<name>/valid-*.json 은 통과, invalid-*.json 은 실패해야 함 (스키마 오류 + 의미 검사)
 //      의미 검사(이벤트): partitionkey == x-partition-key 가 가리키는 data 값 == subject 의 ID
 //   4. OpenAPI: 3.1.x, 로컬 $ref 해석, operationId 유일, path 파라미터 선언, 2xx 응답 존재,
-//      media-type examples 를 스키마로 검증, security scope ∈ auth-service/scopes.yaml,
+//      media-type examples 를 스키마로 검증(x-invalid-examples 는 expectError 사유로 거부돼야 함), security scope ∈ auth-service/scopes.yaml,
 //      공통 컴포넌트 복사본 == platform-common 원본
 //
 // 한계: 아래 SUPPORTED 키워드만 구현한 부분 검증기다(ajv 등 정식 구현 아님). 지원하지 않는 검증 키워드가
@@ -327,6 +327,11 @@ for (const [f, doc] of oasFiles) {
           exampleCount++;
           const errs = validate(mo.schema, exv.value, doc);
           errs.length ? problems.push(`${label} example ${exName}: ${errs.slice(0, 3).join(' | ')}`) : ok(`openapi ${name} ${label} example ${exName} 스키마 일치`);
+        }
+        for (const [exName, ex] of Object.entries(mo['x-invalid-examples'] || {})) {
+          const errs = mo.schema ? validate(mo.schema, ex.value, doc) : [];
+          if (!ex.expectError || !errs.some((e) => e.includes(ex.expectError))) problems.push(`${label} 무효 예시 ${exName}: '${ex.expectError}' 거부 기대, 결과: ${errs.join(' | ') || '통과'}`);
+          else ok(`openapi ${name} ${label} 무효 예시 ${exName} 거부됨: ${ex.expectError}`);
         }
       }
     }

@@ -167,3 +167,20 @@ AI 계정 프로비저닝(`POST /api/v1/internal/ai-accounts`)은 `svc-ai-agent`
 - 발급자: Discovery 필수 항목, JWKS 형식, 발급 토큰의 claim 표(§4.1)를 **JSON Schema로 검증하는 테스트**(구현 독립).
 - Resource Server(platform-common `common-security` 후보): 테스트용 RSA 키와 로컬 JWKS 스텁으로 §4.2 각 단계의 실패 케이스(잘못된 alg/kid/iss/aud/exp/scope/토큰 종류/MFA)를 표 기반 테스트. 실제 auth-service 없이 실행 가능.
 - 통합(Phase 13): 실제 auth-service 발급 토큰으로 각 서비스 호출.
+
+## 11. 가입 필수 동의
+
+가입(`registerAccount`)에는 **성인 확인**(`consents.adultConfirmation`)과 **이용약관 동의**(`consents.termsOfService`)가 각각 필요하다. 이메일 가입에만 적용하며 AI 계정 프로비저닝은 대상이 아니다.
+
+- **수집하지 않는 것**: 생년월일, 나이, 본인확인 정보. 계약에 없는 속성은 400으로 거절한다. 성인 확인은 본인의 진술이며 나이를 검증한 결과가 아니다.
+- **화면**: 확인란 두 개를 따로, 선택되지 않은 상태로 보여 준다. "모두 동의" 하나로 대신하지 않는다. 개인정보 처리방침은 링크로 안내하며 동의 항목으로 받지 않는다.
+- **거절**: 항목·버전 누락은 400 `VALIDATION_FAILED`(`errors[].code`는 `REQUIRED`), `accepted: false`는 같은 오류의 `UNSUPPORTED_VALUE`다. pointer는 `/consents/termsOfService/accepted`처럼 해당 위치를 가리킨다. 현재 버전이 아니면 409 `AUTH_REGISTRATION_CONSENT_OUTDATED`다. 어느 경우든 이메일을 조회하기 전에 거절해 계정 존재 여부가 드러나지 않게 한다.
+- **기록**: auth-service가 신규 계정과 같은 트랜잭션에서 항목별로 계정 ID, 항목 종류, 버전, 동의 시각을 남긴다. 시각은 auth-service 서버의 UTC 시각이며 클라이언트가 보낸 시각은 받지 않는다. 기록에 실패하면 계정도 만들지 않는다.
+- **중복 요청**: 같은 `Idempotency-Key`와 같은 본문의 재전송은 그 사이 문구 버전이 바뀌었더라도 최초 202를 재현하고 기록을 추가하지 않는다. 동의 내용도 본문 비교에 포함한다. 이미 가입된 이메일이면 같은 202를 반환하되(D-C12) 기존 계정에 동의 기록을 추가하거나 고치지 않는다.
+- **버전**: 현재 문구와 버전은 `getRegistrationRequirements`가 알려 준다. 항목마다 버전이 따로 있다. 이미 발급한 버전의 문구와 약관 전문은 고치지 않고, 바꿀 때 새 버전을 발급한다. 과거 버전의 문구는 기록과 대조할 수 있게 보존한다.
+- **임시 문구**: 정식 문구가 정해지기 전에는 `tmp-`로 시작하는 버전을 쓴다. 정식 문구로 바꿀 때는 새 버전만 등록하며 API 구조는 바뀌지 않는다. 임시 버전으로 받은 동의는 기록에 그대로 남고 정식 버전의 동의로 바꿔 적지 않는다.
+- **노출 금지**: 동의 기록은 이벤트(`auth.account.registered.v1` 등)·토큰·로그에 싣지 않는다.
+
+정하지 않은 것: 성인의 기준 나이와 정식 문구(D-B17), 이 계약 이전에 만든 계정과 임시 버전 동의자의 재동의(D-B17), 동의 기록의 보관 기간(D-B13).
+
+**전환 순서**: 필수 필드가 늘어나는 비호환 변경이다. auth-service가 `consents`를 검증·기록하도록 먼저 바꾸고 web-bff와 platform-web을 이어서 바꾼다. 그 사이 가입은 400으로 막힌다. 순서를 뒤집으면 auth-service가 모르는 필드를 무시해 동의 기록 없이 계정이 생길 수 있다.

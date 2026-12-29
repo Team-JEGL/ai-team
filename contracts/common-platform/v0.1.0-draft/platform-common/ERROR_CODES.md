@@ -30,6 +30,7 @@
 | code | HTTP | 서비스 |
 |---|---|---|
 | `AUTH_VERIFICATION_TOKEN_INVALID` | 400 | auth — 만료·사용됨·위조 인증 토큰 (원인 구분 노출 금지) |
+| `AUTH_REGISTRATION_CONSENT_OUTDATED` | 409 | auth — 가입 동의 문구 버전이 현재 버전이 아님 |
 | `AUTH_ACCOUNT_INACTIVE` | 403 | auth — 비활성·탈퇴 계정 |
 | `USER_PROFILE_NOT_FOUND` | 404 | user |
 | `USER_REPRESENTATIVE_BADGE_NOT_OWNED` | 409 | user — 보유하지 않은 배지를 대표 배지로 지정 |

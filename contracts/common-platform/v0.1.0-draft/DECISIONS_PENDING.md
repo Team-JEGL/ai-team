@@ -25,6 +25,7 @@
 | D-B14 † | 비밀번호 정책(최소 길이·구성·유출 비밀번호 차단) | SECURITY에 값 없음 | `password` 1~256자 기술 상한만 | WU-04a |
 | D-B15 † | 닉네임 규칙(길이·허용 문자·중복 허용·변경 빈도) | PLATFORM_REQUIREMENTS에 값 없음 | 1~64자 기술 상한만 | WU-05 |
 | D-B16 | 관리자 권한 매트릭스(역할 × 작업) | DECISIONS, SECURITY | AUTH_INTERFACE §6 표 **빈칸**, admin scope 존재만 예약 | WU-11 전체, 관리자 API |
+| D-B17 † | 가입 동의의 성인 기준 나이, 정식 성인 확인·이용약관·처리방침 문구, 기존 계정과 임시 버전 동의자의 재동의 | R-16 | 성인 확인과 약관 동의를 각각 필수로 받고 버전·서버 시각을 기록. 문구는 `tmp-` 버전 자리표시자(AUTH_INTERFACE §11) | 정식 가입 개방 |
 
 ## D-C 계약·기술 선택 (이 초안의 제안 — 리뷰 승인 필요)
 
@@ -64,6 +65,7 @@
 | D-C32 | RP-Initiated Logout | `id_token_hint` 없이 `client_id`+`post_logout_redirect_uri`(OP 확인 화면 가능) | BFF가 서버 측에서 end_session 호출(OP 지원 여부 검증 필요) |
 | D-C33 | 외부 경로 분리 | Nginx: `/api/` → web-bff, OP 경로 → auth-service, 내부 서비스·`/api/v1/auth/backchannel-logout` 외부 차단, 같은 출처라 CORS 없음 | BFF를 별도 서브도메인(CORS·쿠키 설계 변경) |
 | D-C34 | 브라우저 요청 Idempotency-Key | 브라우저 생성 → BFF 그대로 전달 | BFF가 생성(브라우저 재시도 시 중복 위험) |
+| D-C35 | 가입 동의 문구·버전 전달 | auth-service가 현재 문구·버전을 조회 API로 제공, 가입 요청은 본 버전을 회신, 불일치는 409 | 화면에 문구를 내장하고 auth 설정과 버전을 맞춤(문구 교체마다 동시 배포 필요) |
 
 ## P 경계·구조 제안 (변경 아님 — 승인 시 DECISIONS 변경 관리 양식으로 처리)
 
