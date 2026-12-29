@@ -270,6 +270,12 @@ paths:
       x-downstream:
         - service: auth-service
           operationId: getRegistrationRequirements
+      x-request-policy:
+        sourcePerMinute: 60
+        totalPerMinute: 600
+        concurrentPerInstance: 8
+        timeoutMs: 2000
+        automaticRetries: 0
       responses:
         "200":
           description: 현재 가입 요건
@@ -296,10 +302,52 @@ paths:
           $ref: "#/components/responses/MethodNotAllowed"
         "406":
           $ref: "#/components/responses/NotAcceptable"
+        "429":
+          description: 요청 한도 초과 (RATE_LIMITED). 자동으로 다시 조회하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                rateLimited:
+                  value:
+                    type: urn:team-jegl:problem:rate-limited
+                    title: Too many requests
+                    status: 429
+                    instance: /api/v1/registration-requirements
+                    code: RATE_LIMITED
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "500":
           $ref: "#/components/responses/InternalServerError"
         "503":
-          $ref: "#/components/responses/ServiceUnavailable"
+          description: 동시 처리 한도 초과, 시간 초과, 조회 또는 한도 확인 실패 (DEPENDENCY_UNAVAILABLE). 이전 문구로 대신하지 않는다
+          headers:
+            Retry-After:
+              required: true
+              description: 재시도까지 대기 초
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                unavailable:
+                  value:
+                    type: urn:team-jegl:problem:dependency-unavailable
+                    title: Dependency unavailable
+                    status: 503
+                    instance: /api/v1/registration-requirements
+                    code: DEPENDENCY_UNAVAILABLE
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
   /api/v1/registrations:
     post:
       tags:
@@ -349,7 +397,7 @@ paths:
           $ref: "#/components/responses/CsrfRejected"
           description: 출처·CSRF 검증 실패 (BFF_ORIGIN_NOT_ALLOWED, BFF_CSRF_INVALID) 또는 로그인 상태에서 익명 전용 작업 요청 (BFF_FORBIDDEN)
         "409":
-          description: 동의한 문구 버전이 현재 버전이 아님 (AUTH_REGISTRATION_CONSENT_OUTDATED). 현재 문구를 다시 보여 주고 새로 동의받아 새 Idempotency-Key로 요청한다
+          description: 동의한 문구 버전이 현재 버전이 아님 (AUTH_REGISTRATION_CONSENT_OUTDATED, 새로 동의받아 새 Idempotency-Key로 요청) 또는 같은 Idempotency-Key 처리 중 (IDEMPOTENCY_REQUEST_IN_PROGRESS, 잠시 뒤 같은 키와 본문으로 요청). 둘 다 저장하지 않는다
           content:
             application/problem+json:
               schema:
@@ -363,6 +411,14 @@ paths:
                     instance: /api/v1/registrations
                     code: AUTH_REGISTRATION_CONSENT_OUTDATED
                     traceId: 4bf92f3577b34da6a3ce929d0e0e4736
+                requestInProgress:
+                  value:
+                    type: urn:team-jegl:problem:idempotency-request-in-progress
+                    title: Idempotency request in progress
+                    status: 409
+                    instance: /api/v1/registrations
+                    code: IDEMPOTENCY_REQUEST_IN_PROGRESS
+                    traceId: 4bf92f3577b34da6a3ce929d0e0e4736
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
@@ -371,6 +427,7 @@ paths:
           $ref: "#/components/responses/InternalServerError"
         "503":
           $ref: "#/components/responses/ServiceUnavailable"
+          description: 버전 조회·저장 실패 또는 시간 초과 (DEPENDENCY_UNAVAILABLE). 실패하면 계정과 동의를 일부만 남기지 않는다. 저장 결과를 확인하지 못한 경우도 포함하므로 같은 Idempotency-Key와 본문으로 다시 요청한다
   /api/v1/email-verifications:
     post:
       tags:

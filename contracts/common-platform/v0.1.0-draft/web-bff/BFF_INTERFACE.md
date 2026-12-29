@@ -83,6 +83,9 @@ sequenceDiagram
 - 자체 500은 `INTERNAL_ERROR`, 하위 500은 검증한 `code`·`type`·`traceId`를 유지한다. 모두 `title`은 `Internal Server Error`로 고정하고 `status`와 BFF 경로 `instance`를 포함한 Problem 필수 6개 필드만 반환한다.
 - `Idempotency-Key`: 브라우저가 UUID v7을 만들어 보내고 BFF는 그대로 하위로 전달(D-C34). BFF는 키 없는 비멱등 요청을 재시도하지 않는다.
 - 가입 동의(`consents`)는 BFF가 기본값을 채우거나 버전을 고치지 않고 그대로 전달하며, `Idempotency-Key` 재사용 비교에도 포함한다. 필수 동의 2건과 버전·기록 규칙은 [AUTH_INTERFACE §11](../auth-service/AUTH_INTERFACE.md#11-가입-필수-동의)을 따른다.
+- 가입 요건 조회(`GET /registration-requirements`)의 요청·동시 처리 한도, 시간 제한, 429·503과 재시도는 [AUTH_INTERFACE §11.2](../auth-service/AUTH_INTERFACE.md#112-가입-요건-조회의-한도와-재시도)를 따른다. BFF는 이 조회를 자동으로 재시도하지 않고 익명 세션도 만들지 않는다.
+- 가입 409는 `AUTH_REGISTRATION_CONSENT_OUTDATED`와 `IDEMPOTENCY_REQUEST_IN_PROGRESS`를 구분해 전달한다. 503은 저장되지 않았거나 결과를 확인하지 못한 상태이므로 새 키로 바꾸지 않고 같은 키와 본문으로 다시 보낸다.
+- 탈퇴가 확정된 계정은 모든 기기의 BFF 세션을 폐기하고 401 `BFF_SESSION_REQUIRED`로 응답한다. 재동의 전환의 15분 허용을 적용하지 않는다([AUTH_INTERFACE §13](../auth-service/AUTH_INTERFACE.md#13-탈퇴-직후-차단-r-17-설계-요구)).
 - 사용자 ID는 항상 세션에서 얻는다. 브라우저가 보낸 userId로 "내" 리소스를 조회하지 않는다(`/me/badge-awards`는 BFF가 userId를 채움).
 
 ## 7. 계약 테스트 (구현 시)

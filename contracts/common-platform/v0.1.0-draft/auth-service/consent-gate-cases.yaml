@@ -13,3 +13,39 @@ rules:
   - { enforcement: [true], principals: [HUMAN, ADMINISTRATOR], steps: [AUTHORIZE], consents: [NONE, PROVISIONAL, ADULT_ONLY, TERMS_ONLY], expect: CONSENT_PAGE }
   - { enforcement: [true], principals: [HUMAN, ADMINISTRATOR], steps: [CODE_EXCHANGE, REFRESH], consents: [NONE, PROVISIONAL, ADULT_ONLY, TERMS_ONLY], expect: INVALID_GRANT }
   - { enforcement: [true], principals: [HUMAN, ADMINISTRATOR], steps: [AUTHORIZE, CODE_EXCHANGE, REFRESH], consents: [LOOKUP_FAILED], expect: UNAVAILABLE }
+
+# 강제는 기본 OFF. 아래 조건이 모두 확인되기 전에는 켤 수 없다(§12.5).
+enforcementDefault: false
+enforcementPrerequisites:
+  - OFFICIAL_VERSIONS_CURRENT
+  - GATE_READY_ON_ALL_AUTH_INSTANCES
+  - REFUSER_WITHDRAWAL_READY
+  - WITHDRAWAL_IMMEDIATE_REJECTION_VERIFIED
+
+# 이미 발급된 Access Token. 재동의 전환과 탈퇴는 규칙이 다르다(§12.3, §13).
+existingAccessToken:
+  reconsentRequired: { expect: ALLOW_UNTIL_EXPIRY, maxMinutes: 15 }
+  withdrawn: { expect: REJECT_IMMEDIATELY, maxMinutes: 0 }
+
+# 탈퇴 확정 뒤의 요청. enforcement 값과 무관하다. lookupFailed 는 계정 상태를 확인할 수 없을 때다.
+withdrawnRequests:
+  - { target: ACCESS_TOKEN, status: 401, code: AUTH_UNAUTHENTICATED, lookupFailed: 503 }
+  - { target: AUTH_SESSION, status: 302, code: LOGIN_REQUIRED, lookupFailed: 503 }
+  - { target: CODE_EXCHANGE, status: 400, code: invalid_grant, lookupFailed: 503 }
+  - { target: REFRESH, status: 400, code: invalid_grant, lookupFailed: 503 }
+  - { target: BFF_SESSION, status: 401, code: BFF_SESSION_REQUIRED, lookupFailed: 503 }
+
+# 동의 제출 결과(§11.1, §12.2). records 는 이 제출로 새로 저장되는 동의 기록 수다.
+# RECONSENT 에서 같은 버전 기록이 이미 있는 항목은 다시 추가하지 않으므로 ACCEPTED 의 2 는 두 항목 모두 없을 때의 값이다.
+# RECONSENT 는 Auth HTML 화면이라 code 대신 화면 상태를 쓴다.
+submissions:
+  - { operation: REGISTER, situation: ACCEPTED, status: 202, code: VERIFICATION_PENDING, records: 2 }
+  - { operation: REGISTER, situation: REPLAY_SAME_KEY, status: 202, code: VERIFICATION_PENDING, records: 0 }
+  - { operation: REGISTER, situation: CONCURRENT_SAME_KEY, status: 409, code: IDEMPOTENCY_REQUEST_IN_PROGRESS, records: 0 }
+  - { operation: REGISTER, situation: EXISTING_EMAIL, status: 202, code: VERIFICATION_PENDING, records: 0 }
+  - { operation: REGISTER, situation: VERSION_MISMATCH, status: 409, code: AUTH_REGISTRATION_CONSENT_OUTDATED, records: 0 }
+  - { operation: REGISTER, situation: STORE_FAILED, status: 503, code: DEPENDENCY_UNAVAILABLE, records: 0 }
+  - { operation: RECONSENT, situation: ACCEPTED, status: 303, code: RESUME_AUTHORIZATION, records: 2 }
+  - { operation: RECONSENT, situation: DUPLICATE, status: 303, code: RESUME_AUTHORIZATION, records: 0 }
+  - { operation: RECONSENT, situation: VERSION_MISMATCH, status: 409, code: SHOW_CURRENT_UNCHECKED, records: 0 }
+  - { operation: RECONSENT, situation: STORE_FAILED, status: 503, code: SHOW_RETRY, records: 0 }

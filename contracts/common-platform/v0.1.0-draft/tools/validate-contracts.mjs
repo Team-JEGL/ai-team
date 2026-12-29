@@ -457,6 +457,51 @@ if (authDoc?.components?.schemas?.RegistrationConsents) {
       for (const [n, ex] of Object.entries(media?.examples || {})) if (!ex.value.adultConfirmation.text.includes(age)) problems.push(`${rel(f)} 예시 ${n}: 성인 확인 문구에 '${age}' 없음`);
     }
   }
+  if (gate) {
+    const same = (label, got, want) => { if (!deepEqual(got, want)) problems.push(`${label}: ${JSON.stringify(want)} 기대, ${JSON.stringify(got)}`); };
+    // 강제는 기본 OFF 이고 탈퇴 즉시 차단까지 확인해야 켤 수 있다.
+    same('enforcementDefault', gate.enforcementDefault, false);
+    same('enforcementPrerequisites', gate.enforcementPrerequisites, ['OFFICIAL_VERSIONS_CURRENT', 'GATE_READY_ON_ALL_AUTH_INSTANCES', 'REFUSER_WITHDRAWAL_READY', 'WITHDRAWAL_IMMEDIATE_REJECTION_VERIFIED']);
+    // 재동의의 15분 허용이 탈퇴로 번지지 않아야 한다.
+    same('existingAccessToken', gate.existingAccessToken, {
+      reconsentRequired: { expect: 'ALLOW_UNTIL_EXPIRY', maxMinutes: 15 },
+      withdrawn: { expect: 'REJECT_IMMEDIATELY', maxMinutes: 0 },
+    });
+    same('withdrawnRequests', gate.withdrawnRequests, [
+      ['ACCESS_TOKEN', 401, 'AUTH_UNAUTHENTICATED'], ['AUTH_SESSION', 302, 'LOGIN_REQUIRED'], ['CODE_EXCHANGE', 400, 'invalid_grant'],
+      ['REFRESH', 400, 'invalid_grant'], ['BFF_SESSION', 401, 'BFF_SESSION_REQUIRED'],
+    ].map(([target, status, code]) => ({ target, status, code, lookupFailed: 503 })));
+    same('submissions', gate.submissions, [
+      ['REGISTER', 'ACCEPTED', 202, 'VERIFICATION_PENDING', 2], ['REGISTER', 'REPLAY_SAME_KEY', 202, 'VERIFICATION_PENDING', 0],
+      ['REGISTER', 'CONCURRENT_SAME_KEY', 409, 'IDEMPOTENCY_REQUEST_IN_PROGRESS', 0], ['REGISTER', 'EXISTING_EMAIL', 202, 'VERIFICATION_PENDING', 0],
+      ['REGISTER', 'VERSION_MISMATCH', 409, 'AUTH_REGISTRATION_CONSENT_OUTDATED', 0], ['REGISTER', 'STORE_FAILED', 503, 'DEPENDENCY_UNAVAILABLE', 0],
+      ['RECONSENT', 'ACCEPTED', 303, 'RESUME_AUTHORIZATION', 2], ['RECONSENT', 'DUPLICATE', 303, 'RESUME_AUTHORIZATION', 0],
+      ['RECONSENT', 'VERSION_MISMATCH', 409, 'SHOW_CURRENT_UNCHECKED', 0], ['RECONSENT', 'STORE_FAILED', 503, 'SHOW_RETRY', 0],
+    ].map(([operation, situation, status, code, records]) => ({ operation, situation, status, code, records })));
+  }
+  // 가입 응답이 제출 결과 표를 모두 표현하는지, 공개 조회의 한도가 Auth/BFF 사이에서 맞는지 검사한다.
+  const bffDoc = oasFiles.find(([f]) => rel(f) === 'web-bff/openapi/web-bff.openapi.yaml')?.[1];
+  const policies = [];
+  for (const [n, doc, reg] of [['auth-service', authDoc, '/api/v1/accounts'], ['web-bff', bffDoc, '/api/v1/registrations']]) {
+    const post = doc?.paths?.[reg]?.post?.responses || {};
+    const conflictCodes = Object.values(post['409']?.content?.['application/problem+json']?.examples || {}).map((e) => e.value.code).sort();
+    if (!deepEqual(conflictCodes, ['AUTH_REGISTRATION_CONSENT_OUTDATED', 'IDEMPOTENCY_REQUEST_IN_PROGRESS'])) problems.push(`${n} 가입 409 예시 코드: ${conflictCodes.join(', ') || '없음'}`);
+    if (!post['503']) problems.push(`${n} 가입 503 없음`);
+    const get = doc?.paths?.['/api/v1/registration-requirements']?.get;
+    for (const [status, code] of [['429', 'RATE_LIMITED'], ['503', 'DEPENDENCY_UNAVAILABLE']]) {
+      const r = get?.responses?.[status];
+      if (r?.headers?.['Retry-After']?.required !== true) problems.push(`${n} 가입 요건 ${status}: 필수 Retry-After 없음`);
+      if (!Object.values(r?.content?.['application/problem+json']?.examples || {}).some((e) => e.value.code === code)) problems.push(`${n} 가입 요건 ${status}: ${code} 예시 없음`);
+    }
+    policies.push(get?.['x-request-policy'] || {});
+  }
+  const [ap, bp] = policies;
+  const positive = (o, keys, n) => keys.forEach((k) => { if (!Number.isInteger(o[k]) || o[k] < 1) problems.push(`${n} x-request-policy.${k} 없음 또는 1 미만`); });
+  positive(ap, ['clientPerMinute', 'concurrentPerInstance', 'timeoutMs'], 'auth-service');
+  positive(bp, ['sourcePerMinute', 'totalPerMinute', 'concurrentPerInstance', 'timeoutMs'], 'web-bff');
+  if (!(bp.sourcePerMinute <= bp.totalPerMinute && bp.totalPerMinute <= ap.clientPerMinute)) problems.push('요청 한도는 출처별 <= BFF 전체 <= Auth 여야 함');
+  if (!(ap.timeoutMs < bp.timeoutMs)) problems.push('시간 제한은 Auth < BFF 여야 함');
+  if (bp.automaticRetries !== 0) problems.push('BFF 자동 재시도는 0 이어야 함');
   problems.length ? problems.forEach((m) => bad(`consent-gate: ${m}`)) : ok(`consent-gate 재동의 판정 ${combos}개 조합`);
 }
 
