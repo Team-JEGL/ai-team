@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:activity-service:event:activity.record.created.v1",
   "title": "activity.record.created.v1 — 감상 기록 생성",
-  "description": "감상 기록이 생성됐음을 알리는 이벤트(E2-01, D-V41-30~32, D-V41-67). platform-common common-contracts 1.4.0 봉투를 사용한다. Kafka 토픽 activity.record.events, key = partitionkey = data.recordId. 1차 구현은 SELF_REPORTED 상태·수준만 생성한다(D-V41-31). 접속/추정 활동 시간이나 챌린지 진행도는 싣지 않는다. 같은 (userId, contentId)의 첫 기록 확정 기준·표현·소비 세부 조건은 x-pending-decision으로 격리한다.",
+  "description": "감상 기록이 생성됐음을 알리는 이벤트(E2-01, D-V41-30~32, D-V41-67). platform-common common-contracts 1.4.0 봉투를 사용한다. Kafka 토픽 activity.record.events, key = partitionkey = data.recordId. 1차 구현은 SELF_REPORTED 상태·수준만 생성한다(D-V41-31). 접속/추정 활동 시간이나 챌린지 진행도는 싣지 않는다. 이 스키마는 생산자 계약 시험 전용(additionalProperties: false)이며 소비자 런타임 검증에 사용하지 않는다(소비자는 모르는 선택 필드와 enum 값을 무시한다). 같은 (userId, contentId)의 첫 기록 확정 기준·표현·소비 세부 조건은 x-pending-decision으로 격리한다.",
   "x-topic": "activity.record.events",
   "x-producer": "activity-service",
   "x-consumers": [
-    "challenge-service",
-    "reward-service"
+    "challenge-service (E3-02 SYSTEM_EVENT 자동 진행, 예정)",
+    "reward-service (DL-R03 런칭 기념 배지 Duet-D07, 예정)"
   ],
   "x-partition-key": "/data/recordId",
   "x-decision": [
@@ -55,6 +55,7 @@
   "$defs": {
     "data": {
       "type": "object",
+      "description": "생산자 계약 시험 전용 payload 스키마(additionalProperties: false). 소비자 런타임 검증에 사용하지 않으며 소비자는 모르는 선택 필드와 enum 값을 무시한다.",
       "required": [
         "recordId",
         "activityType",

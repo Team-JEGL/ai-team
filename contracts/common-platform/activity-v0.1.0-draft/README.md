@@ -14,7 +14,7 @@
 `type`의 `v1`은 개별 이벤트의 버전이다. 봉투는 서비스와 도메인을 각각 허용하며 개별 이벤트의 정확한 source/type 조합과 payload는 아래 스키마에서 정의한다.
 
 - [공통 봉투 1.4.0 제안](platform-common/schemas/cloudevent-envelope-1.4.0-proposed.schema.json)은 platform-common main의 고정 커밋 `00acb0329a3ebe0de375d39c2b87ab29e7a492d2`에 있는 1.3.0을 기준으로 `source`에 Activity 서비스, `type`에 Activity 도메인을 추가한다. `platform-common` `common-contracts 1.4.0`으로 이미 릴리스됐으며 `activity-service` `main`(`a93e5b8`)이 해당 배포 봉투를 검증에 사용한다. 공통 봉투 1.0.0~1.3.0과 T-0·E1·Community의 고정 사본·제안본, Asset의 1.3.0 참조는 각각 기존 버전을 유지한다.
-- 공통 이벤트 스키마:
+- 공통 이벤트 스키마 (**생산자 계약 시험 전용**, `additionalProperties: false`, 소비자 런타임 검증에 사용하지 않음):
   - [`activity.record.created.v1.schema.json`](activity-service/events/schemas/activity.record.created.v1.schema.json)
   - [`activity.record.corrected.v1.schema.json`](activity-service/events/schemas/activity.record.corrected.v1.schema.json)
 - 미결 정책 격리 목록: [DECISIONS_PENDING.md](DECISIONS_PENDING.md)
@@ -38,22 +38,22 @@ Q-07과 D-V41-50에 따라 열람자와 기록 작성자 중 어느 한쪽이라
 | 항목 | 확정 계약 (현재 기준) | 미결 격리 (`x-pending-decision`) |
 | --- | --- | --- |
 | 같은 사용자와 콘텐츠의 첫 기록 판정 기준 | `D-V41-32`에 따라 `(userId, contentId, viewedOn)`이 일별 멱등키다. 같은 키 재요청은 기존 기록을 `200 OK`로 반환하고 이벤트를 새로 발행하지 않는다. 날짜가 다르면 새 회차 기록을 생성한다. `platform`(`WEB`·`PROJECT_B`)은 출처 표시 전용이며 중복·첫 기록 판정에 쓰지 않는다. 1차 인증 상태·수준은 `SELF_REPORTED`이며 최소 수준은 소비 도메인이 정한다(`D-V41-31`). 현행 `activity.record.created.v1`에는 첫 기록 표시 필드가 없으며, API 응답 `round`는 조회 시 `(viewed_on, id)` 순으로 동적 계산된다. | [`AC-D01`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(첫 기록 확정 축: 서버 최초 생성 `createdAt` 불변 사실 vs 가장 이른 `viewedOn`, `viewedOn` 날짜 경계·시간대), [`AC-D02`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(이벤트 표현 방식) |
-| 삭제 후 재기록 | 현행 `activity-service` `main`과 이 계약에는 감상 기록 삭제 API와 삭제 이벤트가 없다. | [`AC-D03`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(추후 삭제 기능 도입 시 삭제 후 재기록의 첫 기록 자격 처리). 계정 탈퇴 시 보관·삭제(`D-V41-124`·`D-B13`)는 `Q-14` 보류. |
+| 삭제 후 재기록 | 현행 `activity-service` `main`과 이 계약에는 감상 기록 삭제 API와 삭제 이벤트가 없다. | [`AC-D03`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(추후 삭제 기능 도입 시 삭제 후 재기록의 첫 기록 자격 처리). 계정 탈퇴 보관·삭제는 `D-V41-124`에서 계정·본인 글(30일 내 삭제)·접속 기록(90일 뒤 삭제) 기간만 부분 확정됐으며, 감상 기록 보관 기간과 `D-B13`(탈퇴 후 데이터 처리 보류)과의 충돌은 계속 `Q-14` 보류다. |
 | 정정 | `POST /api/v1/viewing-records/{recordId}/corrections`는 감상일(`viewedOn`)만 정정하며 이력을 보존하고 `version`을 낙관적 잠금으로 증가시킨다. 정정 대상 날짜에 이미 같은 `(userId, contentId, viewedOn)` 기록이 있으면 `409 RECORD_DATE_TAKEN`으로 거부한다. 성공 시 같은 `recordId`로 `activity.record.corrected.v1`(`recordVersion >= 2`)을 발행한다. E3-02 1차 `challenge-service`는 `corrected.v1`을 소비하지 않는다. | [`AC-D04`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(날짜 정정 시 첫 기록 귀속 불변 여부, 기간·창 경계 이동에 따른 소비자 재계산·취소 정책, 날짜 외 필드 정정 허용 여부) |
 | 공개 범위 변경 | 생성 시 기본 공개 범위는 `PRIVATE`이며 `FOLLOWERS`·`PUBLIC`을 선택할 수 있다(`D-V41-32`). 현행 계약과 구현에는 공개 범위 변경 API·이벤트가 없으며, 동일 `(userId, contentId, viewedOn)` 재요청은 기존 `visibility`를 바꾸지 않는다. | [`AC-D05`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(`PRIVATE` 기록의 첫 기록·챌린지·보상 적격 여부 및 추후 공개 범위 변경 시 소비자 처리) |
-| 콘텐츠 승인 전 기록 | `D-V41-32`·`D-V41-67`에 따라 `content.catalog.events`(v2·`item-updated.v1`, `data.version` 단조 비교)로 유지하는 로컬 조회 모델 `content_reference`에서 `review_status = 'APPROVED'`인 콘텐츠만 기록할 수 있다(공급처 확인 자동 승인 포함). 승인 전 기록 요청은 `422 CONTENT_NOT_APPROVED`로 즉시 거부하며 기록과 이벤트를 생성하지 않는다. `D-V41-112`에 따라 상세 조회만 하고 저장하지 않는 AniList 항목은 `content_reference`에 존재하지 않으므로 단독 기록할 수 없다. | [`AC-D06`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(승인 후 반려/비공개 전환 시 기존·신규 기록 처리, 미승인 대기 기록 재개 기능 도입 여부) |
+| 콘텐츠 승인 전 기록 | `D-V41-32`·`D-V41-67` 및 `activity-service` `JdbcActivityStore.kt:67-72`에 따라 `content.catalog.events`(v2·`item-updated.v1`, `data.version` 단조 비교)로 유지하는 로컬 조회 모델 `content_reference`에서 생성 시점 `review_status = 'APPROVED'`인 콘텐츠만 기록할 수 있다(공급처 확인 자동 승인 포함). 승인 전이거나 승인 후 반려(`REJECTED`)된 콘텐츠의 신규 기록 요청은 모두 `422 CONTENT_NOT_APPROVED`로 즉시 거부하며 기록과 이벤트를 생성하지 않는다. `D-V41-112`에 따라 상세 조회만 하고 저장하지 않는 AniList 항목은 `content_reference`에 존재하지 않으므로 단독 기록할 수 없다. | [`AC-D06`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(승인 취소된 콘텐츠의 기존 기록 처리 및 미승인 대기 기록 재개 기능 도입 여부) |
 | 동시 요청 1회 확정 | 같은 `(userId, contentId, viewedOn)` 동시 요청은 DB 유일 제약(`viewing_record_daily`)으로 1건만 생성하고 `activity.record.created.v1`도 1건만 Outbox에 기록한다. **단, 현행 DB에는 같은 `(userId, contentId)`의 서로 다른 `viewedOn` 동시 요청을 직렬화하는 유일 제약이 없다.** | [`AC-D07`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(서로 다른 날짜 동시 요청에서 첫 기록 1회 확정 주체 및 유일 키 범위: `(userId, contentId)` vs `userId` vs 소비자 멱등) |
 | 중복·역순 수신 소비자 기준 | `D-V41-25`와 [EVENTS.md](../v0.1.0-draft/platform-common/EVENTS.md)에 따라 Outbox는 **at-least-once**로 전달하며 재발행 시 같은 CloudEvent `id`를 유지한다. 같은 `recordId` 안에서는 `outbox_event.sequence(= record.version)` 순으로 최초 발행 순서를 보장하지만, **`partitionkey = recordId`이므로 서로 다른 `recordId` 간에는 파티션과 도착 순서가 보장되지 않는다.** 소비자는 아래 소비자 규칙을 모두 지켜야 한다. | [`AC-D08`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(`reward-service` `Duet-D07`의 첫 기록 범위·14일 창 판정 기준·`SELF_REPORTED` 허용 여부 및 역순 수신 시 비첫기록 선도착 처리) |
 | 기존 이벤트와의 호환 | [EVENT_CONTRACT_PLAN §4.1](../../../docs/common-platfom/EVENT_CONTRACT_PLAN.md#41-이벤트)에 따라 토픽 `activity.record.events`, 봉투 `1.4.0`, `source=/activity-service`, `subject=record/<recordId>`, `partitionkey=recordId`, `correlationid` 필수 및 기존 `activity.record.created.v1`·`activity.record.corrected.v1`의 필수 필드와 의미를 유지한다. 새 scope, 새 Kafka 토픽, 새 ACL을 만들지 않는다. | [`AC-D02`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리)(첫 기록 표시 도입 시 v1 유지 vs 선택 필드 추가 vs 별도 이벤트/v2 선택) |
 
 ### 소비자 공통 규칙 (중복·역순·호환)
 
-1. **봉투 및 라우팅 검증:** `specversion == "1.0"`, `source == "/activity-service"`, `datacontenttype == "application/json"`, `subject == "record/<data.recordId>"`, `partitionkey == data.recordId`, `dataschema == "urn:team-jegl:contracts:activity-service:event:<type>"`를 확인한다.
+1. **봉투 및 라우팅 검증:** `specversion == "1.0"`, `source == "/activity-service"`, `datacontenttype == "application/json"`, `subject == "record/<data.recordId>"`, `partitionkey == data.recordId`, Kafka record key == `partitionkey`, `dataschema == "urn:team-jegl:contracts:activity-service:event:<type>"`를 확인한다.
 2. **Inbox 중복 제거:** 모든 소비자는 CloudEvent `id`(UUID v7)를 상태 변경과 같은 트랜잭션의 Inbox 테이블에 기록해 동일 `id` 재수신을 멱등 무시한다(`D-V41-25`).
 3. **비즈니스 멱등 키:** 재발행·재생·서로 다른 기록 경합에도 부수 효과가 중복되지 않도록 소비 도메인의 비즈니스 키 Unique 제약을 함께 둔다(예: `challenge-service`의 `(event_id, challenge_id, user_id)` 및 `completion(participation_id, sequence)`, `reward-service`의 `reward_inbox(event_id)` 및 `max_award_count = 1`(`D-V41-19`)·`(user_id, badge_id, award_sequence)`).
 4. **동일 `recordId` 내 버전 비교:** `activity.record.created.v1`은 해당 `recordId`의 버전 `1`에 해당하고, `activity.record.corrected.v1`은 `data.recordVersion >= 2`를 가진다. `recordId` 상태를 투영하는 소비자는 마지막 적용 버전 이하의 이벤트를 폐기한다(`D-V41-25`).
 5. **서로 다른 `recordId` 간 도착 순서 비의존:** `partitionkey = recordId`이므로 소비자는 먼저 도착한 `activity.record.created.v1`이 같은 사용자 또는 같은 `(userId, contentId)`의 첫 기록이라고 가정해서는 안 된다.
-6. **전방 호환:** 소비자는 모르는 선택 필드, 모르는 enum 값, 관심 없는 `type`을 오류로 실패시키지 않고 무시·커밋한다([EVENTS.md §1](../v0.1.0-draft/platform-common/EVENTS.md#1-봉투-cloudevents-10-json-structured-mode)).
+6. **전방 호환(생산자 스키마 분리):** `activity.record.created.v1.schema.json`과 `activity.record.corrected.v1.schema.json`은 `additionalProperties: false`가 적용된 **생산자 계약 시험 전용 스키마**이며, **소비자는 런타임 검증에 이 스키마를 사용하지 않는다.** 소비자는 모르는 선택 필드, 모르는 enum 값, 관심 없는 `type`을 오류로 실패시키지 않고 무시·커밋한다([EVENTS.md §1](../v0.1.0-draft/platform-common/EVENTS.md#1-봉투-cloudevents-10-json-structured-mode)).
 
 ## Challenge SYSTEM_EVENT 입력
 
@@ -70,7 +70,9 @@ Q-07과 D-V41-50에 따라 열람자와 기록 작성자 중 어느 한쪽이라
 [DUET_LAB_IMPLEMENTATION_PLAN DL-R03](../../../docs/common-platfom/DUET_LAB_IMPLEMENTATION_PLAN.md)과 [DECISIONS Duet-D07](../../../docs/common-platfom/DECISIONS.md#duet-dnn-결정-기록-및-d-v41-대조)에 따라 `reward-service`는 공개 조건인 런칭 기념 배지(정식 출시일부터 14일 안에 가입하고 첫 기록) 평가에 `activity.record.events`의 `activity.record.created.v1` 소비를 연계한다.
 
 - `reward-service`는 배지 정의의 `max_award_count = 1`(`D-V41-19`)과 `launch_flag` 차단 규칙(`D-V41-110`)을 유지한다.
+- **가입 시각 출처 부재:** `activity.record.created.v1`에는 사용자의 가입 시각이 포함되지 않으며, 현재 `reward-service`는 `auth.account.events` 등 계정 이벤트를 구독하지 않는다. 따라서 `Duet-D07`의 "정식 출시일부터 14일 안에 가입" 조건을 판정하려면 가입 시각 입력 출처가 별도로 필요하다.
+- **두 토픽 도착 순서 처리:** 가입 시각을 계정 이벤트 토픽에서 소비하고 감상 기록을 `activity.record.events`에서 소비할 경우 두 토픽 간 도착 순서는 보장되지 않는다. 감상 기록 이벤트가 계정 이벤트보다 먼저 도착하거나 그 반대로 도착하더라도 조건 판정이 누락·오거절되지 않도록 두 토픽 도착 순서 처리 기준이 필요하다.
 - 런칭 기념 배지의 '첫 기록' 범위, 14일 창 판정 기준(`recordedAt` vs `viewedOn`), `SELF_REPORTED` 허용 여부(`D-V41-69`), 비첫기록 선도착 처리는 [`AC-D08`](DECISIONS_PENDING.md#2-미결-결정--x-pending-decision-격리) 결정 전까지 임의로 고정하지 않는다.
-- `challenge-service`와 `reward-service`의 `activity.record.events` 실제 구독에는 `infrastructure`의 소비자·DLT·Kafka ACL 선언 및 적용 승인이 별도로 필요하다(이 계약에서는 새 토픽·ACL·scope를 추가하지 않는다).
+- **추가 Kafka ACL과 별도 운영 승인:** `challenge-service`와 `reward-service`의 `activity.record.events` 실제 구독과 `reward-service`의 계정 이벤트 토픽 추가 구독(도입 시)에는 `infrastructure`의 소비자·DLT·추가 Kafka ACL 선언과 별도 운영/MN56 적용 승인이 필요하다(이 계약에서는 새 토픽·ACL·scope를 추가하지 않는다).
 
 검증은 [공통 플랫폼 계약 로컬 검증](../README.md)을 따른다.

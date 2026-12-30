@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:activity-service:event:activity.record.corrected.v1",
   "title": "activity.record.corrected.v1 — 감상 기록 정정",
-  "description": "작성자가 감상 기록을 정정했음을 알리는 이벤트(E2-01, D-V41-30·32). 정정 이력을 보존하며 recordVersion(>= 2)으로 같은 recordId의 변경 순서를 매긴다(created.v1은 버전 1에 대응, D-V41-25). 1차는 viewedOn 정정만 허용한다. 정정에 따른 첫 기록 귀속과 소비자 재계산·취소 정책 및 날짜 외 필드 정정 허용 여부는 x-pending-decision으로 격리한다.",
+  "description": "작성자가 감상 기록을 정정했음을 알리는 이벤트(E2-01, D-V41-30·32). 정정 이력을 보존하며 recordVersion(>= 2)으로 같은 recordId의 변경 순서를 매긴다(created.v1은 버전 1에 대응, D-V41-25). 1차는 viewedOn 정정만 허용한다. 이 스키마는 생산자 계약 시험 전용(additionalProperties: false)이며 소비자 런타임 검증에 사용하지 않는다(소비자는 모르는 선택 필드와 enum 값을 무시한다). 정정에 따른 첫 기록 귀속과 소비자 재계산·취소 정책 및 날짜 외 필드 정정 허용 여부는 x-pending-decision으로 격리한다.",
   "x-topic": "activity.record.events",
   "x-producer": "activity-service",
   "x-consumers": [],
@@ -44,6 +44,7 @@
   "$defs": {
     "data": {
       "type": "object",
+      "description": "생산자 계약 시험 전용 payload 스키마(additionalProperties: false). 소비자 런타임 검증에 사용하지 않으며 소비자는 모르는 선택 필드와 enum 값을 무시한다.",
       "required": [
         "recordId",
         "activityType",

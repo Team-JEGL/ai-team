@@ -15,6 +15,8 @@ from referencing import Registry, Resource
 
 PIN = '00acb0329a3ebe0de375d39c2b87ab29e7a492d2'
 ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = ROOT.parents[2]
+DECISIONS_DOC = REPO_ROOT / 'docs/common-platfom/DECISIONS.md'
 EVENTS = ROOT / 'activity-service/events'
 SCHEMAS = 'common-contracts/src/main/resources/schemas'
 UPSTREAM_EXAMPLES = 'common-contracts/src/test/resources/examples/cloudevent-envelope'
@@ -22,6 +24,51 @@ SOURCE = '/activity-service'
 TOPIC = 'activity.record.events'
 TYPES = tuple(f'activity.record.{verb}.v1' for verb in ('created', 'verified', 'corrected'))
 DEFINED_EVENT_TYPES = ('activity.record.created.v1', 'activity.record.corrected.v1')
+EXPECTED_TOP_PROPERTIES = {'source', 'type', 'subject', 'dataschema', 'data'}
+EXPECTED_TARGET_FIELDS = {'namespace', 'type', 'id'}
+EXPECTED_VERIFICATION_FIELDS = {'status', 'level'}
+EXPECTED_DATA_REQUIRED = {
+    'activity.record.created.v1': {
+        'recordId',
+        'activityType',
+        'userId',
+        'target',
+        'viewedOn',
+        'visibility',
+        'platform',
+        'verification',
+        'recordedAt',
+    },
+    'activity.record.corrected.v1': {
+        'recordId',
+        'activityType',
+        'userId',
+        'target',
+        'recordVersion',
+        'correctionId',
+        'previousViewedOn',
+        'viewedOn',
+        'correctedAt',
+    },
+}
+EXPECTED_ENUMS = {
+    'visibility': ['PRIVATE', 'FOLLOWERS', 'PUBLIC'],
+    'platform': ['WEB', 'PROJECT_B'],
+    'verification.status': [
+        'SELF_REPORTED',
+        'PENDING',
+        'VERIFIED',
+        'NOT_VERIFIED',
+        'REVIEW_REQUIRED',
+        'INVALIDATED',
+    ],
+    'verification.level': [
+        'SELF_REPORTED',
+        'EVIDENCE_ATTACHED',
+        'PEER_CONFIRMED',
+        'EXTERNAL_VERIFIED',
+    ],
+}
 EXPECTED_INVALID = {
     'activity.record.created.v1': {
         'additional-property': 'schema:$.data',
@@ -114,6 +161,16 @@ def parse_decision_sections(markdown_text):
         if match and match.group(1) != 'ID':
             sections[current].add(match.group(1))
     return sections
+
+
+def parse_decisions_doc_ids(markdown_text):
+    ids = set()
+    row_re = re.compile(r'^\|\s*([A-Za-z][A-Za-z0-9-]*)\s*\|')
+    for line in markdown_text.splitlines():
+        match = row_re.match(line)
+        if match and match.group(1) != 'ID':
+            ids.add(match.group(1))
+    return ids
 
 
 class ActivityEnvelope(unittest.TestCase):
@@ -217,10 +274,52 @@ class ActivityEnvelope(unittest.TestCase):
                 self.assertEqual(schema['x-producer'], 'activity-service')
                 self.assertEqual(schema['x-partition-key'], '/data/recordId')
                 self.assertIn('correlationid', schema['required'])
+                self.assertEqual(set(schema['properties'].keys()), EXPECTED_TOP_PROPERTIES)
                 self.assertEqual(schema['properties']['source']['const'], SOURCE)
                 self.assertEqual(schema['properties']['type']['const'], event_type)
                 self.assertEqual(schema['properties']['dataschema']['const'], schema['$id'])
                 self.assertFalse(schema['$defs']['data']['additionalProperties'])
+        for consumer in self.event_schemas['activity.record.created.v1']['x-consumers']:
+            self.assertIn('예정', consumer)
+
+    def test_event_data_schema_fields_and_enums(self):
+        for event_type, schema in self.event_schemas.items():
+            with self.subTest(event_type=event_type):
+                data = schema['$defs']['data']
+                expected_fields = EXPECTED_DATA_REQUIRED[event_type]
+                self.assertEqual(set(data['required']), expected_fields)
+                self.assertEqual(len(data['required']), len(expected_fields))
+                self.assertEqual(set(data['properties'].keys()), expected_fields)
+                self.assertFalse(data['additionalProperties'])
+
+                props = data['properties']
+                self.assertEqual(props['activityType']['const'], 'CONTENT_VIEWING')
+
+                target = props['target']
+                self.assertEqual(set(target['required']), EXPECTED_TARGET_FIELDS)
+                self.assertEqual(set(target['properties'].keys()), EXPECTED_TARGET_FIELDS)
+                self.assertFalse(target['additionalProperties'])
+                self.assertEqual(target['properties']['namespace']['const'], 'platform')
+                self.assertEqual(target['properties']['type']['const'], 'content')
+
+                if event_type == 'activity.record.created.v1':
+                    self.assertEqual(props['visibility']['enum'], EXPECTED_ENUMS['visibility'])
+                    self.assertEqual(props['platform']['enum'], EXPECTED_ENUMS['platform'])
+                    verification = props['verification']
+                    self.assertEqual(set(verification['required']), EXPECTED_VERIFICATION_FIELDS)
+                    self.assertEqual(set(verification['properties'].keys()), EXPECTED_VERIFICATION_FIELDS)
+                    self.assertFalse(verification['additionalProperties'])
+                    self.assertEqual(
+                        verification['properties']['status']['enum'],
+                        EXPECTED_ENUMS['verification.status'],
+                    )
+                    self.assertEqual(
+                        verification['properties']['level']['enum'],
+                        EXPECTED_ENUMS['verification.level'],
+                    )
+                elif event_type == 'activity.record.corrected.v1':
+                    self.assertEqual(props['recordVersion']['type'], 'integer')
+                    self.assertEqual(props['recordVersion']['minimum'], 2)
 
     def test_event_examples_and_transport_rules(self):
         for event_type in DEFINED_EVENT_TYPES:
@@ -265,6 +364,11 @@ class ActivityEnvelope(unittest.TestCase):
         sections = parse_decision_sections((ROOT / 'DECISIONS_PENDING.md').read_text(encoding='utf-8'))
         decided = next(ids for heading, ids in sections.items() if heading.startswith('1.'))
         pending = next(ids for heading, ids in sections.items() if heading.startswith('2.'))
+        decisions_doc_ids = parse_decisions_doc_ids(DECISIONS_DOC.read_text(encoding='utf-8'))
+        self.assertTrue(
+            decided.issubset(decisions_doc_ids),
+            f'DECISIONS.md에 없는 결정 ID: {decided - decisions_doc_ids}',
+        )
         referenced_decided = set()
         referenced_pending = set()
         for schema in self.event_schemas.values():
@@ -273,6 +377,10 @@ class ActivityEnvelope(unittest.TestCase):
         self.assertTrue(referenced_decided)
         self.assertTrue(referenced_pending)
         self.assertTrue(referenced_decided.issubset(decided), f'Undefined x-decision: {referenced_decided - decided}')
+        self.assertTrue(
+            referenced_decided.issubset(decisions_doc_ids),
+            f'DECISIONS.md에 없는 x-decision: {referenced_decided - decisions_doc_ids}',
+        )
         self.assertEqual(referenced_pending, pending)
 
 
