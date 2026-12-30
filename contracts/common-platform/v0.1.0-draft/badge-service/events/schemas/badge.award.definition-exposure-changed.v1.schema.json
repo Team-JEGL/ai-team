@@ -9,6 +9,7 @@
     "user-service"
   ],
   "x-partition-key": "/data/badgeId",
+  "x-event-time": "/data/changedAt",
   "allOf": [
     {
       "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1"
@@ -51,12 +52,12 @@
             "PUBLIC",
             "HIDDEN"
           ],
-          "description": "정의의 공개 상태. 소비자가 값을 해석할 수 없으면 HIDDEN으로 다룬다."
+          "description": "정의의 공개 상태. 모르는 값은 소비자가 HIDDEN으로 다루며, 값을 추가할 때는 version을 올려 발행하거나 새 이벤트 버전을 쓴다."
         },
         "version": {
           "type": "integer",
           "minimum": 1,
-          "description": "정의별 단조 증가 버전. 소비자는 가장 큰 값만 유지한다."
+          "description": "정의별 단조 증가 버전. 생산자가 정의 행을 바꾸는 같은 트랜잭션과 공개 상태 계산 규칙 변경 시 올리며 삭제 후 재등록·복원으로 되돌아가지 않는다. 소비자는 가장 큰 값만 유지하며 같은 version에 다른 값이 오면 계약 위반으로 보고 HIDDEN을 택한다."
         },
         "changedAt": {
           "type": "string",

@@ -11,7 +11,7 @@
 | 속성 | 필수 | 규칙 |
 |---|---|---|
 | `specversion` | ✔ | `"1.0"` |
-| `id` | ✔ | UUID v7. Outbox 행 생성 시 부여, 재발행 시 동일 |
+| `id` | ✔ | UUID v7. Outbox 행 생성 시 부여, 재발행 시 동일(예외: 정의 공개 상태 이벤트의 상태 재발행은 새 `id`를 부여한다 — 아래 정의 공개 상태 절 참고) |
 | `source` | ✔ | `/<service-name>` (예 `/reward-service`) |
 | `type` | ✔ | `<domain>.<aggregate>.<event>.v<N>` |
 | `subject` | ✔ | `<aggregate-type>/<aggregate-id>` |
@@ -64,7 +64,11 @@
 - **칭호** [`title.award.definition-exposure-changed.v1`](../reward-service/events/schemas/title.award.definition-exposure-changed.v1.schema.json): 기존 토픽 `title.award.events`, `source=/reward-service`, `subject=title-definition/<titleId>`, Kafka record key 및 `partitionkey=data.titleId`를 쓴다.
 - 두 이벤트 모두 봉투 1.6.0 형식에 맞고 기존 지급 토픽을 쓰므로 새 토픽·DLT·ACL은 없다. `data`는 정의 ID, `visibility`(`PUBLIC` / `HIDDEN`), `version`(1 이상 정수), `changedAt`만 포함하며 이름·코드·조건·사유는 넣지 않는다.
 - `time`은 `data.changedAt`과 같다. 같은 상태를 재발행할 때는 이벤트 `id`만 새로 만들고 `version`과 `changedAt`은 유지한다.
-- **순서 규칙**: 지급 이벤트(`badge.award.granted.v1`, `title.award.granted.v1`)의 선택 필드 `definitionExposure`와 `*.award.definition-exposure-changed.v1`는 파티션 키(`awardId` vs 정의 ID)가 다르므로 정의별 `version`으로 순서를 정한다. 소비자는 정의별로 `version`이 가장 큰 값만 유지하며, 필드가 없으면 기존 상태를 바꾸지 않는다. 받은 상태가 없거나 값을 해석할 수 없으면 `HIDDEN`으로 다룬다.
+- **순서 및 버전 규칙**:
+  - 지급 이벤트(`badge.award.granted.v1`, `title.award.granted.v1`)의 선택 필드 `definitionExposure`와 `*.award.definition-exposure-changed.v1`는 파티션 키(`awardId` vs 정의 ID)가 다르므로 정의별 `version`으로 순서를 정한다.
+  - 생산자는 정의 행을 바꾸는 같은 트랜잭션에서 `version`을 올리며, 공개 상태 계산 규칙이 바뀔 때도 올린다. `version`은 삭제 후 재등록이나 복원으로 되돌아가지 않는다.
+  - 소비자는 정의별로 `version`이 가장 큰 값만 유지한다. 같은 `version`에 다른 `visibility` 값이 오면 생산자의 계약 위반이며 소비자는 `HIDDEN`을 택한다.
+  - 지급 이벤트에 `definitionExposure`가 없으면 기존 상태를 바꾸지 않는다. 받은 상태가 없거나 모르는 `visibility` 값은 `HIDDEN`으로 다루며, 앞으로 `visibility` 값을 추가할 때는 `version`을 올려 발행하거나 새 이벤트 버전을 쓴다.
 
 ### 봉투 허용 목록 (DL-P01)
 

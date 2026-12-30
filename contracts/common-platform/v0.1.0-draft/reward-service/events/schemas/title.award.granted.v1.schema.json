@@ -82,7 +82,7 @@
         },
         "definitionExposure": {
           "type": "object",
-          "description": "지급 시점의 정의 공개 상태. 선택 필드이며 지급 기록의 전시 설정과 다르다.",
+          "description": "지급 시점의 정의 공개 상태. 선택 필드다.",
           "required": [
             "visibility",
             "version"

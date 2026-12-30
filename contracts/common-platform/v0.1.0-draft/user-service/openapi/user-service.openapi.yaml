@@ -124,8 +124,9 @@ paths:
         `docs/profile-equipment-and-card.openapi.yaml`이다.
         배지·칭호 정의 공개 범위 규칙(`D-V41-132`)에 따라 `PublicProfileEquipment.maskedItems`
         (`#/components/schemas/PublicProfileMaskedItems`)는 프로필 상세의 다른 사용자 응답에서 공통 가림 표시가
-        필요한 항목이 있을 때만 선택 필드로 포함되며, 해당 항목의 기존 필드는 미장착과 같은 값이다.
-        검색, 채널 프로필, 본인 응답에는 이 필드가 없다.
+        필요한 항목이 있을 때만 선택 필드로 포함되며(`badge`·`title` 중 하나 이상 `true`), 소유자가 전시 설정으로
+        숨긴 항목에는 가림 표시도 하지 않는다. 해당 항목의 기존 필드는 미장착과 같은 값이다.
+        그 밖의 항목은 검색과 채널 프로필에서 미장착과 같게 응답하며, 검색·채널 프로필·본인 응답에는 `maskedItems`가 없다.
       x-pending-decision:
         - D-B12
       security:
@@ -138,6 +139,70 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicProfile"
+              examples:
+                basic:
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    imageUrl: null
+                    representativeBadgeId: null
+                    level: 2
+                withMaskedBadge:
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    imageUrl: null
+                    representativeBadgeId: null
+                    level: 2
+                    equipment:
+                      maskedItems:
+                        badge: true
+                        title: false
+              x-invalid-examples:
+                maskedItemsBothFalse:
+                  expectError: anyOf 중 일치 없음
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    equipment:
+                      maskedItems:
+                        badge: false
+                        title: false
+                maskedItemsMissingTitle:
+                  expectError: 필수 속성 누락 title
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    equipment:
+                      maskedItems:
+                        badge: true
+                maskedItemsMissingBadge:
+                  expectError: 필수 속성 누락 badge
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    equipment:
+                      maskedItems:
+                        title: true
+                maskedItemsNonBoolean:
+                  expectError: type boolean 기대
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    equipment:
+                      maskedItems:
+                        badge: "true"
+                        title: false
+                maskedItemsAdditionalProperty:
+                  expectError: 허용되지 않은 속성 extra
+                  value:
+                    userId: 01a22161-fe80-7000-8000-00000000a001
+                    nickname: player-a001
+                    equipment:
+                      maskedItems:
+                        badge: true
+                        title: false
+                        extra: true
         "404":
           $ref: "#/components/responses/NotFound"
 components:
@@ -413,13 +478,26 @@ components:
         level:
           type: integer
           minimum: 0
+        equipment:
+          $ref: "#/components/schemas/PublicProfileEquipment"
       additionalProperties: false
+    PublicProfileEquipment:
+      type: object
+      description: |
+        공개 프로필 장착 요약(발췌). 전체 필드(`badgeSlotCount`, `primarySlotIndex`, `badgeSlots`, `equippedTitle`)의
+        기준 명세는 `user-service` 저장소의 `docs/profile-equipment-and-card.openapi.yaml`이다.
+      properties:
+        maskedItems:
+          $ref: "#/components/schemas/PublicProfileMaskedItems"
     PublicProfileMaskedItems:
       type: object
       description: |
         `PublicProfileEquipment.maskedItems` 선택 필드 스키마(`D-V41-132`).
-        공통 가림 표시가 필요한 항목. 프로필 상세의 다른 사용자 응답에서 해당 항목이 있을 때만 존재한다.
-        해당 항목의 기존 필드는 미장착과 같은 값이며, 검색·채널 프로필·본인 응답에는 이 필드가 없다.
+        공통 가림 표시가 필요한 항목. 프로필 상세의 다른 사용자 응답에서 해당 항목이 있을 때만 존재하며
+        `badge`와 `title` 중 하나 이상은 `true`여야 한다(`{badge: false, title: false}` 금지).
+        소유자가 전시 설정으로 숨긴 항목에는 가림 표시도 하지 않는다.
+        해당 항목의 기존 필드는 미장착과 같은 값이며, 그 밖의 항목은 검색과 채널 프로필에서 미장착과 같게 응답하고
+        검색·채널 프로필·본인 응답에는 이 필드가 없다.
         `PublicProfileEquipment`를 포함한 공개 프로필 카드의 기준 명세는 `user-service` 저장소의
         `docs/profile-equipment-and-card.openapi.yaml`이다.
       required:
@@ -431,6 +509,13 @@ components:
           type: boolean
         title:
           type: boolean
+      anyOf:
+        - properties:
+            badge:
+              const: true
+        - properties:
+            title:
+              const: true
   parameters:
     PageNumber:
       name: page
