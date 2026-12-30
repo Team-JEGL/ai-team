@@ -15,7 +15,9 @@
     "D-V41-30",
     "D-V41-31",
     "D-V41-32",
-    "D-V41-67"
+    "D-V41-67",
+    "D-V41-125",
+    "D-V41-126"
   ],
   "x-pending-decision": [
     "AC-D01",
@@ -24,7 +26,8 @@
     "AC-D05",
     "AC-D06",
     "AC-D07",
-    "AC-D08"
+    "AC-D08",
+    "AC-D09"
   ],
   "type": "object",
   "allOf": [
@@ -114,7 +117,11 @@
             "FOLLOWERS",
             "PUBLIC"
           ],
-          "description": "생성 시점 기록 공개 범위(기본 PRIVATE, D-V41-32). 공개 범위가 첫 기록·소비 적격에 미치는 영향과 추후 변경 정책은 미결.",
+          "description": "생성 시점 기록 공개 범위(기본 PRIVATE, D-V41-32). 런칭 기념 배지(Duet-D07)는 PRIVATE 포함 모든 공개 범위를 인정한다(D-V41-126). 그 외 도메인 적격 기준과 추후 변경 정책은 미결(AC-D05).",
+          "x-decision": [
+            "D-V41-32",
+            "D-V41-126"
+          ],
           "x-pending-decision": [
             "AC-D05"
           ]
@@ -128,12 +135,10 @@
         },
         "verification": {
           "type": "object",
-          "description": "활동 인증 상태와 수준(D-V41-31). 최소 수준은 각 소비 도메인이 정한다.",
+          "description": "활동 인증 상태와 수준(D-V41-31). 최소 수준은 각 소비 도메인이 정하며, 런칭 기념 배지(Duet-D07)는 SELF_REPORTED를 인정한다(D-V41-126).",
           "x-decision": [
-            "D-V41-31"
-          ],
-          "x-pending-decision": [
-            "AC-D08"
+            "D-V41-31",
+            "D-V41-126"
           ],
           "required": [
             "status",
@@ -165,7 +170,13 @@
           "type": "string",
           "format": "date-time",
           "pattern": "Z$",
-          "description": "기록 생성 UTC 시각."
+          "description": "기록 생성 UTC 시각. 런칭 기념 배지(Duet-D07)의 출시 후 14일 기록 기한 판정 기준이다(D-V41-125). 정식 출시일과 14일 경계 시간대는 DL-R03 착수 전에 정한다(AC-D09).",
+          "x-decision": [
+            "D-V41-125"
+          ],
+          "x-pending-decision": [
+            "AC-D09"
+          ]
         }
       }
     }

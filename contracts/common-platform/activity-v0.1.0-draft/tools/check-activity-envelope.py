@@ -148,19 +148,23 @@ def collect_markers(node, key):
 
 def parse_decision_sections(markdown_text):
     sections = {}
+    section_rows = {}
     current = None
     row_re = re.compile(r'^\|\s*([A-Za-z][A-Za-z0-9-]*)\s*\|')
     for line in markdown_text.splitlines():
         if line.startswith('## '):
             current = line[3:].strip()
             sections[current] = set()
+            section_rows[current] = {}
             continue
         if current is None:
             continue
         match = row_re.match(line)
         if match and match.group(1) != 'ID':
+            cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
             sections[current].add(match.group(1))
-    return sections
+            section_rows[current][match.group(1)] = cells
+    return sections, section_rows
 
 
 def parse_decisions_doc_ids(markdown_text):
@@ -361,14 +365,25 @@ class ActivityEnvelope(unittest.TestCase):
                     self.assertIn(EXPECTED_INVALID[event_type][name], errors)
 
     def test_decision_and_pending_decision_markers_defined(self):
-        sections = parse_decision_sections((ROOT / 'DECISIONS_PENDING.md').read_text(encoding='utf-8'))
-        decided = next(ids for heading, ids in sections.items() if heading.startswith('1.'))
-        pending = next(ids for heading, ids in sections.items() if heading.startswith('2.'))
+        sections, section_rows = parse_decision_sections(
+            (ROOT / 'DECISIONS_PENDING.md').read_text(encoding='utf-8'),
+        )
+        decided_heading = next(h for h in sections if h.startswith('1.'))
+        pending_heading = next(h for h in sections if h.startswith('2.'))
+        decided = sections[decided_heading]
+        pending = sections[pending_heading]
         decisions_doc_ids = parse_decisions_doc_ids(DECISIONS_DOC.read_text(encoding='utf-8'))
         self.assertTrue(
             decided.issubset(decisions_doc_ids),
             f'DECISIONS.md에 없는 결정 ID: {decided - decisions_doc_ids}',
         )
+        self.assertTrue({'D-V41-125', 'D-V41-126'}.issubset(decided))
+        self.assertTrue({'AC-D08', 'AC-D09'}.issubset(pending))
+        for pending_id, cells in section_rows[pending_heading].items():
+            with self.subTest(pending_id=pending_id):
+                self.assertEqual(len(cells), 5, f'{pending_id} 행은 5개 열(ID·항목·정할 시점·사유·기본 동작)이어야 함')
+                self.assertTrue(cells[2], f'{pending_id} 정할 시점 누락')
+                self.assertTrue(cells[4], f'{pending_id} 확정 전 기본 동작 누락')
         referenced_decided = set()
         referenced_pending = set()
         for schema in self.event_schemas.values():
@@ -376,6 +391,7 @@ class ActivityEnvelope(unittest.TestCase):
             referenced_pending.update(collect_markers(schema, 'x-pending-decision'))
         self.assertTrue(referenced_decided)
         self.assertTrue(referenced_pending)
+        self.assertTrue({'D-V41-125', 'D-V41-126'}.issubset(referenced_decided))
         self.assertTrue(referenced_decided.issubset(decided), f'Undefined x-decision: {referenced_decided - decided}')
         self.assertTrue(
             referenced_decided.issubset(decisions_doc_ids),
