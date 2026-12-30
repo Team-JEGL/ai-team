@@ -1,4 +1,4 @@
-# community-service 거버넌스 확장 OpenAPI 3.1 계약 — community-v0.3.0 (DL-CM01 계약 초안).
+# community-service 거버넌스 확장 OpenAPI 3.1 계약 — community-v0.3.0 (DL-CM01, 독립 검토 완료, 서비스 구현 전).
 # community-v0.2.0(community-service.openapi.yaml)은 수정하지 않고 보존하며, 본 파일은 DL-CM01 신규 경로·스키마만 비충돌 확장한다.
 # components 중 platform-common/openapi/common-components.yaml 과 같은 이름의 항목은 공통 원본의 복사본이다(직접 수정 금지).
 # 신규 scope 는 생성하지 않는다(auth-service/scopes.yaml == community-v0.2.0 사본).
@@ -8,7 +8,7 @@ info:
   title: community-service Governance Extension API
   version: 0.3.0
   description: |
-    Wave 2 DL-CM01 계약 초안(community-v0.3.0). `community-v0.2.0`과 `community-service` main(`317b936`) 위에서
+    Wave 2 DL-CM01 계약(community-v0.3.0, 독립 검토 완료, 서비스 구현 전). `community-v0.2.0`과 `community-service` main(`317b936`) 위에서
     (1) 운영자 14일 미접속 자동 승계·선출(7+3+3일, Duet-D22, D-V41-129, D-V41-130),
     (2) 일반 모임 안건 투표(정족수 30%·최근 30일 모임 내 활동 구성원 분모·개설 시점 재적자 투표, Duet-D24·DC-06·D-V41-131),
     (3) 추방 후 90일 재가입 제한(Duet-D26·D-V41-73),
