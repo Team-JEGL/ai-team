@@ -461,7 +461,16 @@ for (const f of validFiles) {
     'F 전이별 이벤트 값 표가 허용 전이와 일치', docEdges.join(', '));
   check(edgeRows.length > 0 && edgeRows.every((r) => r.length === 6 && r.every(Boolean)), 'F 전이별 이벤트 값 표의 모든 칸이 채워짐');
   const returned = edgeRows.find((r) => /CANCELLED_OWNER_RETURNED/.test(r[0]))?.[5] || '';
-  check(/배치 SYSTEM/.test(returned) && !/직접 요청/.test(returned), 'F 운영자 복귀 취소는 배치(SYSTEM)가 실행해 접속 시각을 남기지 않음');
+  const returnActors = Object.fromEntries(returned.split(',').map((x) => [/수동 이전/.test(x) ? 'manual' : /복귀/.test(x) ? 'returned' : 'other', x.match(/SYSTEM|USER/g) || []]));
+  check(deepEqual(returnActors, { returned: ['SYSTEM'], manual: ['USER'] }) && !/직접 요청/.test(returned),
+    'F 복귀 취소는 배치 SYSTEM, 수동 이전 취소는 USER로 구분', returned);
+  const cancelActors = new Map(validFiles.filter((f) => /succession-changed\.v1[\\/]valid-/.test(f)).map((f) => [path.basename(f), readJson(f).data])
+    .filter(([, d]) => d.toStatus === 'CANCELLED_OWNER_RETURNED'));
+  const wrongActor = [...cancelActors].filter(([name, d]) => (/manual-transfer/.test(name)
+    ? d.actor.executedBy.type !== 'USER' || d.actor.principal.id !== d.previousOwnerId || d.actor.authority?.role !== 'OWNER'
+    : d.actor.executedBy.type !== 'SYSTEM' || d.actor.principal.type !== 'SYSTEM')).map(([name]) => name);
+  check(wrongActor.length === 0 && [...cancelActors.keys()].some((n) => /manual-transfer/.test(n)) && [...cancelActors.keys()].some((n) => !/manual-transfer/.test(n)),
+    'F 복귀 취소(SYSTEM)와 수동 이전(USER) 유효 예시의 실행자 구분', wrongActor.join(', '));
   const noDays = sec15.split('\n').find((l) => /미접속 일수는 남기지 않는다/.test(l)) || '';
   check(['space_succession', '이벤트', '조회 API', '로그'].every((x) => noDays.includes(x)) && /넣지 않는다/.test(noDays) &&
     !/previous_?owner_?inactivity_?days/i.test(readText('SUCCESSION_AND_VOTING.md')), 'F 미접속 일수를 저장·이벤트·조회·로그에 남기지 않음');
@@ -790,6 +799,15 @@ check(opById.getSpaceSuccession.op['x-feature-flag-mode'] === 'ANY' && opById.ge
   checkComparisons(sec44, 'currentDate - last_active_date', ['< 14'], '활동 중(적격 부운영자) 비교식');
   checkComparisons(svDoc, 'currentDate - last_active_date', ['< 14', '> 90'], '문서 전체 접속 날짜 비교식(활동 14일 미만·삭제 90일 초과)');
   check(/inactiveSince = GREATEST\(last_active_date, observation_started_date\)/.test(plain(sec44)), 'G 관측 시작 전 기간을 미접속 일수에서 제외');
+
+  checkComparisons(sec44, 'last_active_date', ['>= triggeredDate', '< 14'], '개시 이후 접속(개시 당일 포함) 취소 비교식');
+  checkComparisons(sec44, 'observation_started_date', ['>= triggeredDate'], '개시 이후 관측 공백 취소 비교식');
+  checkComparisons(sec44, 'currentDate - triggeredDate', ['> 90'], '접속 날짜 삭제 뒤 취소 비교식');
+  const cancelFirst = section(svDoc, '1.2').split('\n').map(plain).find((l) => /^복귀 취소 판정 우선:/.test(l)) || '';
+  check(['CANDIDACY', 'VOTING', 'ELECTED', 'EXPIRED_NO_SUCCESSOR'].every((t) => cancelFirst.includes(t)) && /먼저 거친다/.test(cancelFirst),
+    'G 진행 중 승계의 모든 배치 전이가 복귀 취소 판정을 먼저 거침');
+  check(['CANDIDACY', 'VOTING', 'ELECTED'].every((st) => /복귀 취소 판정\([^)]*\) 통과/.test(tableRows(section(svDoc, '1.2')).find((r) => r[0] === st)?.[2] || '')) &&
+    finalCheck.some((l) => /spaces\.lock/.test(l) && /복귀 취소 판정\([^)]*\)을 먼저/.test(l)), 'G 단계 진입·확정 조건과 확정 직전 재판정에 복귀 취소 판정 포함');
 
   const rows = tableRows(sec44);
   const states = rows.filter((r) => /^\d+$/.test(r[0])).map((r) => r[1]);

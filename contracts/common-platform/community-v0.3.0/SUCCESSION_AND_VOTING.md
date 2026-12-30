@@ -20,14 +20,15 @@
 |---|---|---|---|
 | `AUTO_SUCCEEDED` | 종결 | 공급 최신성 정상 + 운영자 14일 미접속 확인 + 확정 직전 조회 통과 시 **적격 `ADMIN` 존재** → 단일 트랜잭션 즉시 승계 | 없음(종결) |
 | `VACANCY_GRACE` | 진행 중(공백 7일) | 공급 최신성 정상 + 운영자 14일 미접속 확인 시 **적격 `ADMIN` 부재가 확인됨**(미확인·관측 중 `ADMIN` 없음, §4.4) → 7일 유예 개시 | `CANDIDACY`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
-| `CANDIDACY` | 진행 중(후보 3일) | `VACANCY_GRACE` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 운영자 미복귀 | `VOTING`, `EXPIRED_NO_SUCCESSOR`(후보 0명), `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
-| `VOTING` | 진행 중(투표 3일) | `CANDIDACY` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 유효 후보 1명 이상 | `ELECTED`, `EXPIRED_NO_SUCCESSOR`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
-| `ELECTED` | 종결 | `VOTING` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 당선자 확정 및 단일 트랜잭션 승계 | 없음(종결) |
-| `CANCELLED_OWNER_RETURNED` | 종결 | 비종결 단계(`VACANCY_GRACE`·`CANDIDACY`·`VOTING`) 중 기존 `OWNER` 복귀 또는 수동 `OWNER` 이전 | 없음(종결) |
+| `CANDIDACY` | 진행 중(후보 3일) | `VACANCY_GRACE` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 복귀 취소 판정(§4.4) 통과 | `VOTING`, `EXPIRED_NO_SUCCESSOR`(후보 0명), `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
+| `VOTING` | 진행 중(투표 3일) | `CANDIDACY` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 복귀 취소 판정(§4.4) 통과, 유효 후보 1명 이상 | `ELECTED`, `EXPIRED_NO_SUCCESSOR`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
+| `ELECTED` | 종결 | `VOTING` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 복귀 취소 판정(§4.4) 통과, 당선자 확정 및 단일 트랜잭션 승계 | 없음(종결) |
+| `CANCELLED_OWNER_RETURNED` | 종결 | 비종결 단계(`VACANCY_GRACE`·`CANDIDACY`·`VOTING`) 중 기존 `OWNER`의 개시 이후 접속, 개시 이후 접속이 없었음을 확인할 수 없는 경우(§4.4), 또는 수동 `OWNER` 이전 | 없음(종결) |
 | `CANCELLED_SPACE_CLOSED` | 종결 | 비종결 단계 중 공간 `CLOSED`·`ARCHIVED` 전이 | 없음(종결) |
 | `EXPIRED_NO_SUCCESSOR` | 종결 | 후보 0명·유효 후보 전원 이탈·투표 0표 (`CM03-D04`) | 없음(종결; 공간 자동 종료 금지) |
 
 **확정 직전 조회:** `AUTO_SUCCEEDED`·`VACANCY_GRACE`·`CANDIDACY`·`VOTING`·`ELECTED`로 가는 모든 전이는 커밋 직전에 §4.3의 5를 통과해야 한다.
+**복귀 취소 판정 우선:** 진행 중 승계의 `CANDIDACY`·`VOTING` 진입, `ELECTED` 확정, `EXPIRED_NO_SUCCESSOR` 만료는 모두 §4.4의 복귀 취소 판정을 먼저 거친다. 취소 대상이면 다른 전이를 하지 않는다.
 
 **금지 전이:**
 - 종결 상태(`AUTO_SUCCEEDED`, `ELECTED`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED`, `EXPIRED_NO_SUCCESSOR`)에서 어떤 상태로도 되돌아가거나 재개할 수 없다.
@@ -51,7 +52,7 @@
 ### 1.5 전이별 `community.space.succession-changed.v1` 값
 - **미접속 일수는 남기지 않는다:** 접속일, 미접속 일수, `inactiveSince`, 관측 시작일, 공급 확인일은 `space_succession`·이벤트·조회 API·감사 기록·업무 로그 어디에도 넣지 않는다. 개시 시각과 함께 보면 접속일을 계산할 수 있기 때문이다(`D-V41-124`·`D-V41-129`). 미접속 일수는 판정하는 동안 메모리에서만 쓰고 버린다.
   - 승계가 개시됐다는 사실이 곧 "정책 기준(14일) 이상 미접속이 확인됨"을 뜻하므로 별도 필드가 필요 없다. 화면 안내에는 개인별 값이 아닌 정책 기준값(`community.succession.owner-inactivity-days`)을 쓴다.
-- **복귀 취소는 배치만 실행한다:** 직접 요청은 접속 날짜만 갱신하고(§4.2), 진행 중 선출은 다음 배치가 `SYSTEM`으로 종결한다. 요청을 처리하면서 바로 종결하지 않으므로 `settledAt`·`time`·`actor`에 접속 시각이 남지 않는다. 그 사이의 교체는 확정 직전 조회(§4.3의 5)가 막는다.
+- **복귀 취소는 배치만 실행한다:** 직접 요청은 접속 날짜만 갱신하고(§4.2), 진행 중 선출은 다음 배치가 `SYSTEM`으로 종결한다. 요청을 처리하면서 바로 종결하지 않으므로 `settledAt`·`time`·`actor`에 접속 시각이 남지 않는다. 배치가 며칠 멈춰도 개시일과 접속 날짜를 비교하는 복귀 취소 판정(§4.4)이 다음 배치에서 복귀를 찾아낸다.
 - **모든 전이 공통:** `successionId`·`triggeredAt`은 개시 때 정한 값, `previousOwnerId`는 개시 때의 `owner_id`, `spaceId`·`spaceType`은 해당 공간 값이다. 봉투의 `time`은 전이 커밋에 쓴 서버 시각(`now`)이고 `subject`·`partitionkey`는 `spaceId`를 쓴다.
 - `phaseStartedAt`은 진입 전이에서는 `now`, 진행 중 선출의 종결 전이에서는 떠나는 단계의 시작 시각이다. 종결 전이의 `phaseEndsAt`은 예정 마감이 남아 있어도 `null`이다.
 
@@ -176,11 +177,11 @@
    - 이 날짜 비교는 **해제할 때 한 번만** 적용한다. 해제 뒤의 최신성은 1번 조건이 맡으므로, 복구 후 날짜가 지났다는 이유로 다시 정지하지 않는다.
    - 전체 응답에서 빠진 대상자는 `supply_confirmed_through_date`가 전진하지 않아 3번 규칙으로 해당 공간만 멈춘다.
 3. **대상자별 미확인 정지:** 공급이 정상이어도 §4.4에서 `UNCONFIRMED`로 판정된 `OWNER`·`ADMIN`이 있으면 **미접속으로 간주하지 않고** 해당 공간의 승계를 안전 정지하고 운영 경보를 발생시킨다. **행 부재나 `last_active_date`의 `NULL`만으로는 절대 교체하지 않는다.**
-4. **복귀 취소는 항상 허용:** 안전 정지는 교체 방향의 진행만 막는다. 정지 중에도 배치는 저장된 접속 날짜로 운영자가 `ACTIVE`인지 확인하고, 그렇다면 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
+4. **복귀 취소는 항상 허용:** 안전 정지는 교체 방향의 진행만 막는다. 배치는 정지 중에도 진행 중 승계마다 저장된 값으로 복귀 취소 판정(§4.4)을 가장 먼저 하고, 취소 대상이면 `CANCELLED_OWNER_RETURNED`로 종결한다.
 5. **확정 직전 조회(관측되지 않은 기간을 미접속으로 세지 않음):** 관측 완료일 뒤부터 지금까지의 접속은 공급 동기화만으로 알 수 없다. 이 공백은 장애 복구 때뿐 아니라 매일 생긴다. 그래서 교체 방향의 **모든 전이**(`AUTO_SUCCEEDED`, `VACANCY_GRACE` 개시, `CANDIDACY`·`VOTING` 진입, `ELECTED` 확정) 직전에 같은 절차를 거친다.
    - 해당 공간의 `OWNER`와 활성 `ADMIN` 전원을 공급 측에 즉시 조회한다. 응답 형식은 동기화와 같고 `lastActiveDate`에는 **조회 시점까지 공급 측이 기록한 오늘 접속**도 포함한다. 접속 시각은 받지 않으며, 저장된 응답이나 이전 조회의 응답은 쓰지 않는다.
-   - 응답을 §4.2 규칙으로 반영한 뒤 `spaces.lock(spaceId)` 안에서 1~3번과 §4.4를 다시 판정한다. 결과가 여전히 같은 전이를 허용할 때만 커밋하고, 운영자가 `ACTIVE`이면 개시를 취소하거나 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
-   - 조회 실패·시간 초과, 대상자 누락, 회차 불일치, 조회 뒤 새로 생긴 `ADMIN`이 있거나, 조회 요청부터 커밋까지 `community.succession.final-check-max-age`(계약 제안 기본 `PT1M`, `CM03-D01`)를 넘으면 전이하지 않고 다음 배치에서 다시 시도한다.
+   - 응답을 §4.2 규칙으로 반영한 뒤 `spaces.lock(spaceId)` 안에서 다시 판정한다. 진행 중 승계는 복귀 취소 판정(§4.4)을 먼저 하고, 취소 대상이면 `CANCELLED_OWNER_RETURNED`로 종결한다. 이어서 1~3번과 §4.4를 다시 판정해 같은 전이를 여전히 허용할 때만 커밋한다.
+   - 조회 실패·시간 초과, 대상자 누락, 회차 불일치, 조회 뒤 새로 생긴 `ADMIN`이 있거나, 조회 요청과 커밋의 날짜가 다르거나, 조회 요청부터 커밋까지 `community.succession.final-check-max-age`(계약 제안 기본 `PT1M`, `CM03-D01`)를 넘으면 전이하지 않고 다음 배치에서 다시 시도한다.
    - **경보:** 대상자 누락·회차 불일치는 3번과 같이 바로 운영 경보를 발생시키고, 그 밖의 조회 실패·시간 초과는 같은 공간에서 배치 2회 연속(계약 제안, `CM03-D01`) 이어지면 해당 공간의 운영 경보를 발생시킨다.
 
 ### 4.4 대상자별 접속 상태 판정 (장기 미접속 확인과 미확인의 구별)
@@ -195,11 +196,21 @@
 | 3 | `INACTIVE_CONFIRMED` | `confirmedInactiveDays >= 14` | 공급이 명시적으로 확인한 14일 이상 미접속. 90일 삭제로 접속 날짜가 없거나 도입 때부터 접속이 없던 사람도 포함 |
 | 4 | `OBSERVING` | 그 밖의 경우 | 공급은 정상이나 확인된 미접속이 아직 14일 미만. 접속이 없으면 관측이 14일을 채운 뒤 `INACTIVE_CONFIRMED`가 됨 |
 
-§4.3의 1·2를 통과한 공간의 판정은 다음과 같다. 교체 방향의 전이는 §4.3의 5를 거쳐야 확정된다.
+**진행 중 승계의 복귀 취소 판정.** 위 상태(최근 14일 기준)와 별개로, **개시 이후 한 번이라도 접속했는지**로 정한다. `triggeredDate`는 `triggered_at`을 접속 날짜와 같은 시간대의 날짜로 바꾼 값이다. 새로 저장하는 값은 없다. 아래 중 하나라도 해당하면 취소한다.
+
+| 조건 | 이유 |
+|---|---|
+| `last_active_date >= triggeredDate` | 개시 이후 접속했다. 그 뒤 다시 14일 넘게 미접속이어도 취소한다. 개시 당일은 확정 직전 조회까지 접속이 없었던 날이므로, 그날의 접속은 개시 뒤 접속이다 |
+| `observation_started_date >= triggeredDate` | 개시 이후 관측 공백이 있어 접속이 없었다고 확인할 수 없다 |
+| `currentDate - triggeredDate > 90` | 개시 이후의 접속 날짜가 90일 삭제됐을 수 있어 확인할 수 없다. 90일까지는 개시 이후 접속 날짜가 남아 있으므로 `NULL`이면 개시 이후 접속이 없는 것이다 |
+
+- 취소된 승계는 이어 가지 않는다. 운영자가 계속 미접속이면 재개시 대기(`CM03-D04`)가 끝난 뒤 새 승계로 처음부터 시작하므로 영구 정지하지 않는다.
+
+§4.3의 1·2를 통과한 공간의 판정은 다음과 같다. 진행 중 선출 열은 복귀 취소 판정을 통과한 경우에만 적용한다. 교체 방향의 전이는 §4.3의 5를 거쳐야 확정된다.
 
 | `OWNER` | 활성 `ADMIN` 전체 | 새 승계 | 진행 중 선출 |
 |---|---|---|---|
-| `ACTIVE` | 무관 | 개시하지 않음 | `CANCELLED_OWNER_RETURNED` |
+| `ACTIVE` | 무관 | 개시하지 않음 | 복귀 취소 판정으로 이미 `CANCELLED_OWNER_RETURNED` |
 | `UNCONFIRMED` | 무관 | 안전 정지 + 운영 경보 | 안전 정지 + 운영 경보 |
 | `OBSERVING` | 무관 | 관측 기간이 찰 때까지 대기 | 관측 기간이 찰 때까지 대기 |
 | `INACTIVE_CONFIRMED` | `UNCONFIRMED`가 1명 이상 | 안전 정지 + 운영 경보 | 안전 정지 + 운영 경보 |
@@ -217,6 +228,9 @@
 | 운영자만 미접속 | `OWNER` 접속일 06-15, `ADMIN` 접속일 06-28, 관측 시작 01-01 | `INACTIVE_CONFIRMED`(14일) / `ACTIVE` | 확정 직전 조회에도 접속이 없으면 `AUTO_SUCCEEDED` |
 | 관측이 하루 모자람 | `OWNER` 접속일 06-16, 나머지는 위와 같음 | `OWNER`가 `OBSERVING`(13일) | 대기. 다음 날 다시 판정 |
 | 오늘 다른 서비스에 접속 | `OWNER` 접속일 06-15로 저장돼 있으나 06-30에 다른 서비스 접속 | 확정 직전 조회에서 접속일 06-30, `ACTIVE` | 개시하지 않음. 진행 중 선출이면 취소 |
+| 투표 중 복귀 후 배치 장기 중단 | 06-05 개시, `OWNER`가 06-15에 접속한 뒤 다시 미접속, 배치는 06-15부터 멈췄다가 06-30 재개 | `OWNER`는 `INACTIVE_CONFIRMED`(14일)이지만 접속일 06-15가 개시일 이후 | `CANCELLED_OWNER_RETURNED`. 이 승계로 교체하지 않음 |
+| 개시 당일 복귀 | 06-20 개시, `OWNER` 접속일 06-20 | 접속일이 개시일과 같음 | `CANCELLED_OWNER_RETURNED` |
+| 배치가 90일 넘게 중단 | 03-31 개시, `OWNER` 접속일 `NULL` | 개시 후 91일이라 복귀 여부를 확인할 수 없음 | `CANCELLED_OWNER_RETURNED`. 계속 미접속이면 대기 뒤 새 승계 개시 |
 | 운영자·부운영자 모두 90일 초과 미접속 | 둘 다 접속일 `NULL`(삭제됨), 관측 시작 01-01, 공급 확인일 06-29 | 둘 다 `INACTIVE_CONFIRMED` | `VACANCY_GRACE` 개시 |
 | 도입 때부터 접속 없음 | 둘 다 접속일 `NULL`, 도입·관측 시작 06-10 | 06-24까지 `OBSERVING`, 06-25부터 `INACTIVE_CONFIRMED`(관측 완료일 06-24) | 06-24까지 대기, 06-25 `VACANCY_GRACE` 개시 |
 | 공급 중단 | `last_observed_date` 06-25에서 멈춤 | 워터마크 조건 위반 | 전체 안전 정지 + 운영 경보 |
@@ -235,7 +249,7 @@
 | 경합 시나리오 | 직렬화·판정 규칙 | 기대 결과 |
 |---|---|---|
 | **공급 지연·노후 날짜·재동기화 미완료·대상자 미확인 중 승계 배치 실행** | 배치 시작 및 `spaces.lock(spaceId)` 안에서 `liveness_feed_watermark`(`last_synced_at`·`last_observed_date`·`resync_required`)와 대상자별 상태(§4.4)를 다시 판정 | 워터마크·재동기화 조건 미충족이면 전체, 대상자 `UNCONFIRMED`면 해당 공간의 승계 개시·단계 전환·확정을 안전 정지 + 운영 경보 |
-| **승계 배치 직전·중 운영자 복귀** | 확정 직전 조회(§4.3의 5) 후 `spaces.lock(spaceId)` 안에서 `space_manager_liveness`를 다시 읽어 재판정 | 커밋 전 `currentDate - last_active_date < 14`이면 승계 개시 취소(진행 중 선출이면 `CANCELLED_OWNER_RETURNED`). 이미 `AUTO_SUCCEEDED`·`ELECTED` 커밋 후 복귀면 되돌리지 않음 |
+| **승계 배치 직전·중 운영자 복귀** | 확정 직전 조회(§4.3의 5) 후 `spaces.lock(spaceId)` 안에서 `space_manager_liveness`를 다시 읽어 재판정 | 커밋 전 `currentDate - last_active_date < 14`이면 승계를 개시하지 않음. 진행 중 선출은 복귀 취소 판정(§4.4)에 해당하면 `CANCELLED_OWNER_RETURNED`. 이미 `AUTO_SUCCEEDED`·`ELECTED` 커밋 후 복귀면 되돌리지 않음 |
 | **선출 7+3+3 중 운영자의 수동 `OWNER` 이전** | `MembershipService.changeRole`이 `spaces.lock(spaceId)` 안에서 진행 중 승계 레코드 확인 | 수동 이전(이전 `OWNER`→`ADMIN` 유지)과 같은 트랜잭션에서 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결 |
 | **자동 승계 직전 부운영자 탈퇴·강등·추방** | `spaces.lock(spaceId)` 안에서 `ended_at IS NULL AND role = 'ADMIN'` 및 `space_manager_liveness` 재조회 | 해당 부운영자 제외, 남은 `ADMIN`으로 §4.4를 다시 판정해 다음 적격 `ADMIN` 선택, 대기·정지, 또는 `VACANCY_GRACE` 진입 |
 | **선출 후보자 탈퇴·추방** | `MembershipService.remove`·추방 집행이 `spaces.lock(spaceId)` 안에서 후보 상태 갱신 | 후보 무효화(`WITHDRAWN_MEMBERSHIP_ENDED`). `VOTING` 중 남은 유효 후보가 0명이면 `EXPIRED_NO_SUCCESSOR` |
