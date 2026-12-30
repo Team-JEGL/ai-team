@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:community-service:event:community.space.succession-changed.v1",
   "title": "community.space.succession-changed.v1 — 운영자 승계·선출 상태 전이",
-  "description": "운영자 14일 미접속 자동 승계 및 선출(7+3+3일) 상태 전이·종결 이벤트(Duet-D22, D-V41-129, D-V41-130). 자동 승계와 선출 승계로 교체된 이전 운영자는 모두 MEMBER로 강등하며 기존 수동 이전 규칙(ADMIN)은 유지한다(D-V41-130 확정). 실제 OWNER 역할 변경은 기존 community.membership.role-changed.v1 2건과 같은 Outbox 트랜잭션·correlationid로 발행한다. 접속 날짜 원문·시각·세션 정보는 포함하지 않는다.",
+  "description": "운영자 14일 미접속 자동 승계 및 선출(7+3+3일) 상태 전이·종결 이벤트(Duet-D22, D-V41-129, D-V41-130). 자동 승계와 선출 승계로 교체된 이전 운영자는 모두 MEMBER로 강등하며 기존 수동 이전 규칙(ADMIN)은 유지한다(D-V41-130 확정). 실제 OWNER 역할 변경은 기존 community.membership.role-changed.v1 2건과 같은 Outbox 트랜잭션·correlationid로 발행한다. 접속 날짜·시각·세션 정보와 미접속 일수는 포함하지 않는다. 개시 자체가 정책 기준 이상 미접속이 확인됐음을 뜻한다.",
   "x-topic": "community.space.events",
   "x-producer": "community-service",
   "x-consumers": [
@@ -59,7 +59,6 @@
         "previousOwnerId",
         "newOwnerId",
         "previousOwnerNewRole",
-        "previousOwnerInactivityDays",
         "triggeredAt",
         "phaseStartedAt",
         "phaseEndsAt",
@@ -122,12 +121,6 @@
               "type": "null"
             }
           ]
-        },
-        "previousOwnerInactivityDays": {
-          "type": "integer",
-          "minimum": 14,
-          "maximum": 90,
-          "description": "개시 때 확정한 최소 미접속 일수(D-V41-129). 같은 successionId의 모든 전이에서 다시 계산하지 않고 이 값을 쓴다(최대 90, 장기 정지 시 14로 낮출 수 있음). 접속 날짜 원문은 포함하지 않는다."
         },
         "triggeredAt": {
           "$ref": "#/$defs/instant"

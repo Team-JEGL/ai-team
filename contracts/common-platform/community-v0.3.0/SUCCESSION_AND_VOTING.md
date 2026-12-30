@@ -49,24 +49,25 @@
 - 기본 동작은 **자동 처리 중단(집행 보류) + 플랫폼 관리자 알림 기록**이며, 운영자 계정이 실제로 종료·정지·추방될 때의 자동 승계·위임 상세 절차는 해당 기능 착수 전 `CM03-D13`에서 확정한다.
 
 ### 1.5 전이별 `community.space.succession-changed.v1` 값
-- **개시 때 확정한 미접속 일수:** `previousOwnerInactivityDays`는 개시 트랜잭션의 재판정(§4.3의 5) 결과로 한 번만 정하고(`LEAST(90, confirmedInactiveDays)`, 항상 14~90) 그 선출의 모든 이벤트에 같은 값을 쓴다. **이후 전이에서 다시 계산하지 않는다.** 복귀 뒤의 현재 일수는 14보다 작거나 음수일 수 있고, 공간 폐쇄 때는 계산할 접속 행이 없을 수도 있기 때문이다.
-  - **보관:** `space_succession.previous_owner_inactivity_days SMALLINT`(`NULL` 또는 14~90, 진행 중이면 `NULL` 불가). 진행 중인 선출의 이벤트와 조회 응답을 채우는 데만 쓴다. `AUTO_SUCCEEDED`는 개시와 종결이 한 트랜잭션이므로 이벤트에만 쓰고 저장하지 않는다.
-  - **삭제:** 종결 전이의 이벤트를 Outbox에 기록한 뒤 **같은 트랜잭션에서 `NULL`로 지운다.** 안전 정지가 길어져 `triggered_at`부터 90일이 지나도 진행 중이면 `14`로 낮춰, 접속 날짜를 추정할 수 있는 값을 90일 넘게 두지 않는다(`D-V41-124`). 그 뒤의 이벤트는 `14`를 쓴다.
-  - 조회 API(`getSpaceSuccession`)의 같은 필드는 진행 중이면 이 값, 종결 뒤에는 `null`이다.
+- **미접속 일수는 남기지 않는다:** 접속일, 미접속 일수, `inactiveSince`, 관측 시작일, 공급 확인일은 `space_succession`·이벤트·조회 API·감사 기록·업무 로그 어디에도 넣지 않는다. 개시 시각과 함께 보면 접속일을 계산할 수 있기 때문이다(`D-V41-124`·`D-V41-129`). 미접속 일수는 판정하는 동안 메모리에서만 쓰고 버린다.
+  - 승계가 개시됐다는 사실이 곧 "정책 기준(14일) 이상 미접속이 확인됨"을 뜻하므로 별도 필드가 필요 없다. 화면 안내에는 개인별 값이 아닌 정책 기준값(`community.succession.owner-inactivity-days`)을 쓴다.
+- **복귀 취소는 배치만 실행한다:** 직접 요청은 접속 날짜만 갱신하고(§4.2), 진행 중 선출은 다음 배치가 `SYSTEM`으로 종결한다. 요청을 처리하면서 바로 종결하지 않으므로 `settledAt`·`time`·`actor`에 접속 시각이 남지 않는다. 그 사이의 교체는 확정 직전 조회(§4.3의 5)가 막는다.
 - **모든 전이 공통:** `successionId`·`triggeredAt`은 개시 때 정한 값, `previousOwnerId`는 개시 때의 `owner_id`, `spaceId`·`spaceType`은 해당 공간 값이다. 봉투의 `time`은 전이 커밋에 쓴 서버 시각(`now`)이고 `subject`·`partitionkey`는 `spaceId`를 쓴다.
 - `phaseStartedAt`은 진입 전이에서는 `now`, 진행 중 선출의 종결 전이에서는 떠나는 단계의 시작 시각이다. 종결 전이의 `phaseEndsAt`은 예정 마감이 남아 있어도 `null`이다.
 
-| 전이 (`fromStatus` → `toStatus`) | `newOwnerId` / `previousOwnerNewRole` | `previousOwnerInactivityDays` | `phaseStartedAt` | `phaseEndsAt` | `settledAt` | `actor` 실행자 |
-|---|---|---|---|---|---|---|
-| `NONE` → `AUTO_SUCCEEDED` | 승계자 / `MEMBER` | 개시 때 확정값 | `now` | `null` | `now` | `SYSTEM` |
-| `NONE` → `VACANCY_GRACE` | `null` / `null` | 개시 때 확정값 | `now` | `now + P7D` | `null` | `SYSTEM` |
-| `VACANCY_GRACE` → `CANDIDACY` | `null` / `null` | 개시 때 확정값 | `now` | `now + P3D` | `null` | `SYSTEM` |
-| `CANDIDACY` → `VOTING` | `null` / `null` | 개시 때 확정값 | `now` | `now + P3D` | `null` | `SYSTEM` |
-| `VOTING` → `ELECTED` | 당선자 / `MEMBER` | 개시 때 확정값 | 투표 단계 시작 | `null` | `now` | `SYSTEM` |
-| `CANDIDACY` → `EXPIRED_NO_SUCCESSOR` | `null` / `null` | 개시 때 확정값 | 후보 단계 시작 | `null` | `now` | `SYSTEM` |
-| `VOTING` → `EXPIRED_NO_SUCCESSOR` | `null` / `null` | 개시 때 확정값 | 투표 단계 시작 | `null` | `now` | `SYSTEM` |
-| `VACANCY_GRACE`·`CANDIDACY`·`VOTING` → `CANCELLED_OWNER_RETURNED` | `null` / `null`(수동 이전도 같음. 새 운영자는 `role-changed.v1`로 전달) | 개시 때 확정값 | 떠나는 단계 시작 | `null` | `now` | 직접 요청·수동 이전은 `USER`, 배치 판정은 `SYSTEM` |
-| `VACANCY_GRACE`·`CANDIDACY`·`VOTING` → `CANCELLED_SPACE_CLOSED` | `null` / `null` | 개시 때 확정값 | 떠나는 단계 시작 | `null` | `now` | 종료를 실행한 `USER` 또는 `SYSTEM` |
+아래 표는 9행이며, 출발 상태가 여러 개인 행을 나누면 전이 13종이다.
+
+| 전이 (`fromStatus` → `toStatus`) | `newOwnerId` / `previousOwnerNewRole` | `phaseStartedAt` | `phaseEndsAt` | `settledAt` | `actor` 실행자 |
+|---|---|---|---|---|---|
+| `NONE` → `AUTO_SUCCEEDED` | 승계자 / `MEMBER` | `now` | `null` | `now` | `SYSTEM` |
+| `NONE` → `VACANCY_GRACE` | `null` / `null` | `now` | `now + P7D` | `null` | `SYSTEM` |
+| `VACANCY_GRACE` → `CANDIDACY` | `null` / `null` | `now` | `now + P3D` | `null` | `SYSTEM` |
+| `CANDIDACY` → `VOTING` | `null` / `null` | `now` | `now + P3D` | `null` | `SYSTEM` |
+| `VOTING` → `ELECTED` | 당선자 / `MEMBER` | 투표 단계 시작 | `null` | `now` | `SYSTEM` |
+| `CANDIDACY` → `EXPIRED_NO_SUCCESSOR` | `null` / `null` | 후보 단계 시작 | `null` | `now` | `SYSTEM` |
+| `VOTING` → `EXPIRED_NO_SUCCESSOR` | `null` / `null` | 투표 단계 시작 | `null` | `now` | `SYSTEM` |
+| `VACANCY_GRACE`·`CANDIDACY`·`VOTING` → `CANCELLED_OWNER_RETURNED` | `null` / `null`(수동 이전도 같음. 새 운영자는 `role-changed.v1`로 전달) | 떠나는 단계 시작 | `null` | `now` | 복귀는 배치 `SYSTEM`, 수동 이전은 실행한 `USER` |
+| `VACANCY_GRACE`·`CANDIDACY`·`VOTING` → `CANCELLED_SPACE_CLOSED` | `null` / `null` | 떠나는 단계 시작 | `null` | `now` | 종료를 실행한 `USER` 또는 `SYSTEM` |
 
 - `AUTO_SUCCEEDED`·`ELECTED`와 함께 발행하는 `community.membership.role-changed.v1` 2건은 `OWNER`→`MEMBER`(이전 운영자)와 기존 역할→`OWNER`(새 운영자)이며, `membershipVersion`은 변경으로 1 늘어난 값(항상 2 이상), `changedAt`은 같은 `now`, `changedBy`는 `SYSTEM`이다.
 
@@ -175,7 +176,7 @@
    - 이 날짜 비교는 **해제할 때 한 번만** 적용한다. 해제 뒤의 최신성은 1번 조건이 맡으므로, 복구 후 날짜가 지났다는 이유로 다시 정지하지 않는다.
    - 전체 응답에서 빠진 대상자는 `supply_confirmed_through_date`가 전진하지 않아 3번 규칙으로 해당 공간만 멈춘다.
 3. **대상자별 미확인 정지:** 공급이 정상이어도 §4.4에서 `UNCONFIRMED`로 판정된 `OWNER`·`ADMIN`이 있으면 **미접속으로 간주하지 않고** 해당 공간의 승계를 안전 정지하고 운영 경보를 발생시킨다. **행 부재나 `last_active_date`의 `NULL`만으로는 절대 교체하지 않는다.**
-4. **복귀 취소는 항상 허용:** 안전 정지는 교체 방향의 진행만 막는다. 정지 중에도 운영자 접속이 확인되면 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
+4. **복귀 취소는 항상 허용:** 안전 정지는 교체 방향의 진행만 막는다. 정지 중에도 배치는 저장된 접속 날짜로 운영자가 `ACTIVE`인지 확인하고, 그렇다면 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
 5. **확정 직전 조회(관측되지 않은 기간을 미접속으로 세지 않음):** 관측 완료일 뒤부터 지금까지의 접속은 공급 동기화만으로 알 수 없다. 이 공백은 장애 복구 때뿐 아니라 매일 생긴다. 그래서 교체 방향의 **모든 전이**(`AUTO_SUCCEEDED`, `VACANCY_GRACE` 개시, `CANDIDACY`·`VOTING` 진입, `ELECTED` 확정) 직전에 같은 절차를 거친다.
    - 해당 공간의 `OWNER`와 활성 `ADMIN` 전원을 공급 측에 즉시 조회한다. 응답 형식은 동기화와 같고 `lastActiveDate`에는 **조회 시점까지 공급 측이 기록한 오늘 접속**도 포함한다. 접속 시각은 받지 않으며, 저장된 응답이나 이전 조회의 응답은 쓰지 않는다.
    - 응답을 §4.2 규칙으로 반영한 뒤 `spaces.lock(spaceId)` 안에서 1~3번과 §4.4를 다시 판정한다. 결과가 여전히 같은 전이를 허용할 때만 커밋하고, 운영자가 `ACTIVE`이면 개시를 취소하거나 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
@@ -207,7 +208,7 @@
 | `INACTIVE_CONFIRMED` | 전원 `INACTIVE_CONFIRMED` 또는 `ADMIN` 없음 | `VACANCY_GRACE` 개시 | 다음 단계 진행 |
 
 - **적격 `ADMIN`은 `ACTIVE`인 `ADMIN`뿐이다.** `INACTIVE_CONFIRMED`인 `ADMIN`은 후보에서만 제외되고 공간의 승계를 막지 않는다.
-- **`previousOwnerInactivityDays`:** 개시 때의 `confirmedInactiveDays`, 즉 **확인된 최소 미접속 일수**다. 최대 `90`으로 제한해 관측 시작일을 추정할 수 없게 한다. 진행 중 선출에서는 다시 계산하지 않고 확정값을 쓴다(§1.5).
+- `confirmedInactiveDays`와 `inactiveSince`는 판정에만 쓰고 저장하거나 내보내지 않는다(§1.5).
 
 ### 4.5 판정 예시 (`currentDate` = 2027-06-30, 공급 정상 시 관측 완료일 = 2027-06-29)
 
@@ -215,7 +216,7 @@
 |---|---|---|---|
 | 운영자만 미접속 | `OWNER` 접속일 06-15, `ADMIN` 접속일 06-28, 관측 시작 01-01 | `INACTIVE_CONFIRMED`(14일) / `ACTIVE` | 확정 직전 조회에도 접속이 없으면 `AUTO_SUCCEEDED` |
 | 관측이 하루 모자람 | `OWNER` 접속일 06-16, 나머지는 위와 같음 | `OWNER`가 `OBSERVING`(13일) | 대기. 다음 날 다시 판정 |
-| 오늘 다른 서비스에 접속 | `OWNER` 접속일 06-15로 저장돼 있으나 06-30에 다른 서비스 접속 | 확정 직전 조회에서 접속일 06-30, `ACTIVE` | 개시하지 않음. 진행 중 선출이면 취소하고 이벤트에는 개시 때 확정한 일수를 사용(현재 값 -1은 쓰지 않음) |
+| 오늘 다른 서비스에 접속 | `OWNER` 접속일 06-15로 저장돼 있으나 06-30에 다른 서비스 접속 | 확정 직전 조회에서 접속일 06-30, `ACTIVE` | 개시하지 않음. 진행 중 선출이면 취소 |
 | 운영자·부운영자 모두 90일 초과 미접속 | 둘 다 접속일 `NULL`(삭제됨), 관측 시작 01-01, 공급 확인일 06-29 | 둘 다 `INACTIVE_CONFIRMED` | `VACANCY_GRACE` 개시 |
 | 도입 때부터 접속 없음 | 둘 다 접속일 `NULL`, 도입·관측 시작 06-10 | 06-24까지 `OBSERVING`, 06-25부터 `INACTIVE_CONFIRMED`(관측 완료일 06-24) | 06-24까지 대기, 06-25 `VACANCY_GRACE` 개시 |
 | 공급 중단 | `last_observed_date` 06-25에서 멈춤 | 워터마크 조건 위반 | 전체 안전 정지 + 운영 경보 |

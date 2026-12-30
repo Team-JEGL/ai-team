@@ -157,7 +157,7 @@ const checkRequired = (obj, fields, label) => {
 
 checkRequired(S.SpaceSuccession, [
   'successionId', 'spaceId', 'status', 'previousOwnerId', 'newOwnerId',
-  'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt',
+  'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt',
 ], 'SpaceSuccession');
 checkRequired(S.SuccessionCandidate, [
   'successionId', 'spaceId', 'userId', 'status', 'statement', 'registeredAt',
@@ -226,18 +226,30 @@ check(S.OfficialSpacePolicy.properties.successionEligible.const === false &&
   offSchema.properties.postingIntegrationStatus.const === 'PLANNED' &&
   offSchema.properties.executorIntegrationStatus.const === 'PLANNED',
   'D 공식 모임 불변식: successionEligible=false, aiManagementRolesAllowed=false, 통합 상태 PLANNED');
-check(deepEqual(S.SpaceSuccession.properties.previousOwnerInactivityDays.oneOf, [{ type: 'integer', minimum: 14, maximum: 90 }, { type: 'null' }]),
-  'D OpenAPI 운영자 미접속 일수 14~90 또는 null(종결 뒤 삭제)');
+// 접속일·미접속 일수·관측 날짜는 이름이 바뀌어도 이벤트와 조회 응답에 들어갈 수 없다
+const LIVENESS_FIELD = /inactiv|lastactive|lastaccess|lastseen|lastlogin|liveness|observ|confirmedthrough|appointmentno/i;
+const propertyNames = (node) => (!node || typeof node !== 'object' ? [] : Object.entries(node).flatMap(([k, v]) =>
+  (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v) : []).concat(propertyNames(v))));
+{
+  const leaked = [...events.map(([f, ev]) => [rel(f), propertyNames(ev)]), ['OpenAPI', propertyNames(oas.components.schemas)]]
+    .flatMap(([where, names]) => names.filter((n) => LIVENESS_FIELD.test(n)).map((n) => `${where}:${n}`));
+  check(leaked.length === 0, 'D 이벤트·OpenAPI 스키마에 접속일·미접속 일수·관측 날짜 필드 없음', leaked.join(', '));
+  check(deepEqual(Object.keys(S.SpaceSuccession.properties).sort(), ['ballotCount', 'candidateCount', 'newOwnerId', 'phaseEndsAt', 'phaseStartedAt',
+    'previousOwnerId', 'settledAt', 'spaceId', 'status', 'successionId', 'triggeredAt']) && S.SpaceSuccession.additionalProperties === false,
+    'D 승계 조회 응답 필드는 허용 목록만 사용');
+}
 
 for (const [f, ev] of events) {
   const type = ev.properties.type.const;
   const props = ev.$defs.data.properties;
   check(deepEqual(props.spaceType.enum, EXPECTED_SPACE_TYPES), `D ${type} spaceType enum 3종 일치`);
   if (type === 'community.space.succession-changed.v1') {
-    checkRequired(ev.$defs.data, ['successionId', 'spaceId', 'fromStatus', 'toStatus', 'previousOwnerId', 'newOwnerId', 'previousOwnerNewRole', 'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt', 'actor'], type);
+    checkRequired(ev.$defs.data, ['successionId', 'spaceId', 'fromStatus', 'toStatus', 'previousOwnerId', 'newOwnerId', 'previousOwnerNewRole', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt', 'actor'], type);
     check(deepEqual(props.fromStatus.enum, ['NONE', 'VACANCY_GRACE', 'CANDIDACY', 'VOTING']), 'D succession-changed.v1 fromStatus enum 4종 일치');
     check(deepEqual(props.toStatus.enum, EXPECTED_SUCC_STATUS), 'D succession-changed.v1 toStatus enum 8종 정확 일치');
-    check(props.previousOwnerInactivityDays.minimum === 14 && props.previousOwnerInactivityDays.maximum === 90, 'D succession-changed.v1 previousOwnerInactivityDays 14~90');
+    check(deepEqual(Object.keys(props).sort(), ['actor', 'fromStatus', 'newOwnerId', 'phaseEndsAt', 'phaseStartedAt', 'previousOwnerId',
+      'previousOwnerNewRole', 'settledAt', 'spaceId', 'spaceType', 'successionId', 'toStatus', 'triggeredAt']) && ev.$defs.data.additionalProperties === false,
+      'D succession-changed.v1 data 필드는 허용 목록만 사용');
     check(deepEqual(props.previousOwnerNewRole.oneOf, [{ const: 'MEMBER' }, { type: 'null' }]),
       'D succession-changed.v1 previousOwnerNewRole == MEMBER|null (D-V41-130)');
   } else if (type === 'community.space.proposal-settled.v1') {
@@ -361,7 +373,6 @@ function checkSemantics(schemaName, doc, { enforceDefaultFixtureConstants = fals
     const d = doc.data;
     const edge = `${d.fromStatus}>${d.toStatus}`;
     if (!ALLOWED_SUCCESSION_TRANSITIONS.has(edge)) errs.push(`허용되지 않은 승계 상태 전이 ${edge}`);
-    if (d.previousOwnerInactivityDays < 14) errs.push('운영자 미접속 일수 14일 미만');
     if (Date.parse(d.phaseStartedAt) < Date.parse(d.triggeredAt)) errs.push('phaseStartedAt < triggeredAt');
     if (d.settledAt && Date.parse(d.settledAt) < Date.parse(d.phaseStartedAt)) errs.push('settledAt < phaseStartedAt');
     if (Date.parse(doc.time) !== Date.parse(d.settledAt || d.phaseStartedAt)) errs.push('봉투 time != 전이 시각');
@@ -448,10 +459,12 @@ for (const f of validFiles) {
   const docEdges = edgeRows.flatMap((r) => { const [from, to] = r[0].split('→').map((x) => x.trim()); return from.split('·').map((x) => `${x}>${to}`); });
   check(docEdges.length === ALLOWED_SUCCESSION_TRANSITIONS.size && docEdges.every((e) => ALLOWED_SUCCESSION_TRANSITIONS.has(e)),
     'F 전이별 이벤트 값 표가 허용 전이와 일치', docEdges.join(', '));
-  check(edgeRows.length > 0 && edgeRows.every((r) => r.length === 7 && r.every(Boolean) && r[2] === '개시 때 확정값'),
-    'F 모든 전이의 미접속 일수는 개시 때 확정값');
-  check(/previous_owner_inactivity_days/.test(sec15) && /종결 전이[^\n]*같은 트랜잭션에서[^\n]*NULL/.test(sec15.replace(/[*`]/g, '')),
-    'F 개시 때 확정한 일수의 보관 위치와 종결 시 삭제 명시');
+  check(edgeRows.length > 0 && edgeRows.every((r) => r.length === 6 && r.every(Boolean)), 'F 전이별 이벤트 값 표의 모든 칸이 채워짐');
+  const returned = edgeRows.find((r) => /CANCELLED_OWNER_RETURNED/.test(r[0]))?.[5] || '';
+  check(/배치 SYSTEM/.test(returned) && !/직접 요청/.test(returned), 'F 운영자 복귀 취소는 배치(SYSTEM)가 실행해 접속 시각을 남기지 않음');
+  const noDays = sec15.split('\n').find((l) => /미접속 일수는 남기지 않는다/.test(l)) || '';
+  check(['space_succession', '이벤트', '조회 API', '로그'].every((x) => noDays.includes(x)) && /넣지 않는다/.test(noDays) &&
+    !/previous_?owner_?inactivity_?days/i.test(readText('SUCCESSION_AND_VOTING.md')), 'F 미접속 일수를 저장·이벤트·조회·로그에 남기지 않음');
 }
 
 // 의미 무효 예시: 파일별 기대 실패 이유를 1:1 대조
@@ -532,8 +545,7 @@ for (const f of semInvalidFiles) {
 
 // 스키마 무효 예시: T-0 실제 실패 이유를 1:1 대조
 const EXPECTED_SCHEMA_INVALID = {
-  'community-service/events/examples/community.space.succession-changed.v1/invalid-inactivity-under-14-days.json': '/data/previousOwnerInactivityDays: minimum 14',
-  'community-service/events/examples/community.space.succession-changed.v1/invalid-inactivity-over-90-days.json': '/data/previousOwnerInactivityDays: maximum 90',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-exact-inactivity-days.json': '허용되지 않은 속성 previousOwnerInactivityDays',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-without-new-owner.json': '/data/newOwnerId: type string 기대',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-previous-owner-admin.json': '/data/previousOwnerNewRole: oneOf',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-vacancy-grace-without-phase-end.json': '/data/phaseEndsAt: type string 기대',

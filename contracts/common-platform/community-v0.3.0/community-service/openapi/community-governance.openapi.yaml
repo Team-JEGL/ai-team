@@ -59,7 +59,7 @@ paths:
         자동 승계와 선출 승계로 교체된 이전 운영자는 모두 `MEMBER`로 강등하며 수동 이전 기존 규칙(`ADMIN`)은 유지한다(D-V41-130).
         현재 멤버(`SPACE_VIEW`)만 조회 가능하며 비멤버·종료 공간 내부 기록은 404 `COMMUNITY_SPACE_NOT_FOUND`로 숨긴다.
         승계·선출 이력이 없으면 404 `COMMUNITY_SUCCESSION_NOT_FOUND`.
-        접속 날짜 원문·시각·세션 정보는 노출하지 않고 일수·단계 시각만 반환한다(D-V41-129·D-V41-124).
+        접속 날짜·시각·세션 정보와 미접속 일수는 노출하지 않고 상태와 단계 시각만 반환한다(D-V41-129·D-V41-124).
         공급 지연·노후 관측(`last_observed_date`, 접속일이 아닌 공급 측 관측 완료일)·대상자 미확인·장애 뒤 재동기화 미완료 상태에서는 승계를 개시·진행하지 않는다.
         접속 날짜가 없다는 사실만으로는 미접속으로 보지 않으며, 공급이 대상자별로 관측을 끝낸 14일 이상 미접속만 인정하고 확정 직전에 다시 조회한다.
         **활성화 조건:** `community.governance.auto-succession`과 `community.governance.succession-election` 중 하나라도 `true`이면 활성화되고,
@@ -107,7 +107,6 @@ paths:
                     status: CANDIDACY
                     previousOwnerId: 019b7000-0000-7000-8000-00000000a001
                     newOwnerId: null
-                    previousOwnerInactivityDays: 14
                     triggeredAt: '2026-12-20T00:00:00Z'
                     phaseStartedAt: '2026-12-27T00:00:00Z'
                     phaseEndsAt: '2026-12-30T00:00:00Z'
@@ -1209,13 +1208,13 @@ components:
 
     SpaceSuccession:
       type: object
+      description: 승계·선출 상태. 운영자의 접속일, 접속 시각, 미접속 일수는 포함하지 않는다(D-V41-124·D-V41-129).
       required:
         - successionId
         - spaceId
         - status
         - previousOwnerId
         - newOwnerId
-        - previousOwnerInactivityDays
         - triggeredAt
         - phaseStartedAt
         - phaseEndsAt
@@ -1235,25 +1234,23 @@ components:
           oneOf:
             - $ref: '#/components/schemas/Uuid7'
             - type: 'null'
-        previousOwnerInactivityDays:
-          oneOf:
-            - type: integer
-              minimum: 14
-              maximum: 90
-            - type: 'null'
-          description: 진행 중 선출은 개시 때 확정한 최소 미접속 일수(D-V41-129, 최대 90), 종결 뒤에는 삭제되어 null이다. 접속 날짜 원문은 포함하지 않는다.
+          description: AUTO_SUCCEEDED는 승계자, ELECTED는 당선자. 그 밖의 상태는 null(수동 이전으로 취소된 경우 포함)
         triggeredAt:
           $ref: '#/components/schemas/Instant'
+          description: 승계·선출을 개시한 배치 시각. 모든 상태에서 같은 값
         phaseStartedAt:
           $ref: '#/components/schemas/Instant'
+          description: 진행 중 상태는 현재 단계의 시작 시각, 종결 상태는 마지막 단계의 시작 시각(AUTO_SUCCEEDED는 triggeredAt과 같음)
         phaseEndsAt:
           oneOf:
             - $ref: '#/components/schemas/Instant'
             - type: 'null'
+          description: VACANCY_GRACE는 시작 후 7일, CANDIDACY·VOTING은 시작 후 3일. 종결 상태는 null
         settledAt:
           oneOf:
             - $ref: '#/components/schemas/Instant'
             - type: 'null'
+          description: 종결 상태는 종결 처리 시각, 진행 중 상태는 null. 운영자 복귀로 인한 종결은 배치 처리 시각이며 접속 시각이 아니다
         candidateCount:
           type: integer
           minimum: 0
