@@ -46,7 +46,7 @@
 **`DL-A01` 한정 승인(미적용).**
 - **[사용자 승인]** `svc-social` 등록, 기존 `community.access:check` 할당, `getSpaceOfficialPolicyInternal` 호출자의 `svc-social` 제한. 신규 scope·ACL 변경과 배포는 제외한다.
 - **[설계 판단, 사용자 선택지에 없음]** 이 내부 조회는 `client_credentials` 토큰만 허용하고 `acr` 포함 토큰은 거부한다.
-- **[승인 근거의 한계]** 할당이 적용되면 `svc-social`은 기존 `POST /api/v1/access-decisions`도 호출할 수 있다. 선택지 설명에 없던 효과이므로 확대 승인으로 보지 않으며, 적용 전에 사용자 확인이 필요하다.
+- **[사용자 결정 2026-12-31]** `svc-social`에는 공식 모임 정책 조회만 허용한다. 같은 scope로 열리는 기존 `POST /api/v1/access-decisions` 호출은 차단하며, [차단 설계와 검증 기준](../../../docs/common-platfom/DECISIONS.md#svc-social-권한-할당-선행조건-미구현) 충족이 scope 할당의 선행조건이다.
 - 이번 변경은 문서 기록이며 운영 데이터와 권한 설정 변경을 포함하지 않는다.
 
 ## 2. 지금 꼭 필요한 결정 (해당 기능 구현 PR 착수 전 필수)
@@ -72,7 +72,8 @@
 | 개설 주체 | `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 1항과 정책 스키마 설명이 플랫폼 운영자의 개설도 허용한다. | 최초 개설을 `SYSTEM` 소유의 운영 시드로 맞춘다. 개설 뒤 정책 변경·종료 주체는 사용자 선택에 없으므로 임의로 정하지 않는다. |
 | 일상 운영 | 자유 가입, 서버 관리, 직접 강퇴 제한이 공식 모임 계약에 없다. | 세 조건을 반영한다. 문제 구성원을 처리할 대체 절차는 **미결**이다. |
 | 호출자·scope | `getSpaceOfficialPolicyInternal` 설명이 호출자를 "`social-service` 등"으로 열어 두고 별도 scope 분리를 검토 대상으로 둔다. `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 3항과 `COMPATIBILITY.md` §4도 scope 분리를 후보로 둔다. `auth-service/scopes.yaml`의 `community.access:check`는 `clients: []`다. | 호출자를 `svc-social`로, scope를 기존 `community.access:check`로 맞춘다. `acr` 포함 토큰 거부는 설계 판단으로 표시한다. |
-| 기존 접근 판정 호출 | 같은 scope로 `POST /api/v1/access-decisions`도 호출할 수 있으며 이 경로에는 호출 서비스 제한이 없다. | 할당 적용 전에 이 효과를 사용자에게 확인받는다. **미확인** |
+| 기존 접근 판정 호출 | 같은 scope로 `POST /api/v1/access-decisions`도 호출할 수 있고 호출 서비스 제한이 없다. `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 3항과 `COMPATIBILITY.md` §1·§3·§4는 `social-service`의 `decideSpaceAccess` 사용을 전제한다. | `svc-social` 차단으로 결정됐다. `social-service` 의존을 제거하고 경로별 호출자 제한을 계약에 명시한다. **scope 할당 선행조건** |
+| 공간 상태 확인 | `social-service`는 게시 전에 공간이 `ACTIVE`인지 확인해야 하지만 `OfficialSpacePolicyDetail`에는 상태 필드가 없고, 비활성·일반 공간의 내부 조회 응답도 정의돼 있지 않다. | `decideSpaceAccess` 없이 상태를 확인할 방법은 **미결**이다. 일반 공간은 404로 응답한다는 검증 기준을 계약에 반영한다. |
 | `managedBy` 값 | OpenAPI와 정책 스키마가 `PLATFORM_SYSTEM`과 `PLATFORM_OPERATOR`를 모두 허용하고, 운영자 학교 예시는 `PLATFORM_OPERATOR`를 쓴다. | `PLATFORM_OPERATOR`를 유지할지는 **미결**이다. |
 | 게시 담당 AI | `allowedAiPosterIds`를 관리자가 등록한다(**계약 제안**). AI 계정을 구분할 `actorKind`는 공급되지 않는다(`COMPATIBILITY.md` §2 6행). | 등록 방식과 AI 계정 식별 방법은 **미결**이다. |
 | README 선행 조건 | `README.md` §5와 §7의 PR 6 선행 조건이 "`CM03-D10` 확정"뿐이다. | 이 표의 계약 동기화와 미결 정리를 선행 조건에 추가한다. |
