@@ -1,0 +1,31 @@
+[package]
+name = "poc-tauri"
+version = "0.1.0"
+edition = "2021"
+description = "Project-B PoC (Tauri 2 shell)"
+
+[lib]
+name = "poc_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+poc-core = { path = "../poc-core" }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
+reqwest = { version = "0.13", default-features = false, features = ["blocking"] }
+tauri-plugin-updater = "2"
+# updater가 reqwest를 rustls(공급자 없음)로 켜므로, 같은 reqwest를 쓰는 poc-core의 HTTP 클라이언트용 공급자를 앱 시작 시 설치한다.
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3", features = ["apple-native"] }
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", features = ["windows-native"] }
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3", features = ["sync-secret-service", "crypto-rust", "vendored"] }

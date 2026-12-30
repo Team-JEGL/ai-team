@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "popup-window",
+  "description": "알림 팝업 창(G-5): 메인 창 열기·이동, 팝업 닫기, 준비·로그·G-5 결과 보고만 허용한다. 민감한 명령은 권한 오류로 거부된다.",
+  "windows": ["popup-*"],
+  "permissions": [
+    "allow-popup-click", "allow-popup-close", "allow-ui-ready", "allow-log-ui", "allow-g5-report"
+  ]
+}

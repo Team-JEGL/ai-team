@@ -1,0 +1,18 @@
+[package]
+name = "poc-core"
+version = "0.1.0"
+edition = "2021"
+description = "Project-B PoC: GUI와 무관한 로직(PKCE 로그인, SSE, 프로세스 감시). Linux에서 시스템 GUI 라이브러리 없이 cargo test 가능."
+
+[dependencies]
+base64 = "0.22"
+getrandom = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "form"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
+url = "2"
+
+[dev-dependencies]
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
