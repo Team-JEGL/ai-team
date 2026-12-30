@@ -1577,7 +1577,46 @@ components:
         level:
           type: integer
           minimum: 0
+        equipment:
+          $ref: "#/components/schemas/PublicProfileEquipment"
       additionalProperties: false
+    PublicProfileEquipment:
+      x-copied-from: user-service#/components/schemas/PublicProfileEquipment
+      type: object
+      description: |
+        공개 프로필 장착 요약(발췌). 전체 필드(`badgeSlotCount`, `primarySlotIndex`, `badgeSlots`, `equippedTitle`)의
+        기준 명세는 `user-service` 저장소의 `docs/profile-equipment-and-card.openapi.yaml`이다.
+      properties:
+        maskedItems:
+          $ref: "#/components/schemas/PublicProfileMaskedItems"
+    PublicProfileMaskedItems:
+      x-copied-from: user-service#/components/schemas/PublicProfileMaskedItems
+      type: object
+      description: |
+        `PublicProfileEquipment.maskedItems` 선택 필드 스키마(`D-V41-132`).
+        공통 가림 표시가 필요한 항목. 프로필 상세의 다른 사용자 응답에서 해당 항목이 있을 때만 존재하며
+        `badge`와 `title` 중 하나 이상은 `true`여야 한다(`{badge: false, title: false}` 금지).
+        소유자가 전시 설정으로 숨긴 항목에는 가림 표시도 하지 않는다.
+        해당 항목의 기존 필드는 미장착과 같은 값이며, 그 밖의 항목은 검색과 채널 프로필에서 미장착과 같게 응답하고
+        검색·채널 프로필·본인 응답에는 이 필드가 없다.
+        `PublicProfileEquipment`를 포함한 공개 프로필 카드의 기준 명세는 `user-service` 저장소의
+        `docs/profile-equipment-and-card.openapi.yaml`이다.
+      required:
+        - badge
+        - title
+      additionalProperties: false
+      properties:
+        badge:
+          type: boolean
+        title:
+          type: boolean
+      anyOf:
+        - properties:
+            badge:
+              const: true
+        - properties:
+            title:
+              const: true
     Preferences:
       x-copied-from: user-service#/components/schemas/Preferences
       type: object

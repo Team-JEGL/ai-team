@@ -34,7 +34,7 @@
 - 유효하지 않은 토큰을 제출하면 401이다(비로그인 조회는 허용).
 - 공개 상세 조회 엔드포인트는 없다. 추가한다면 조건을 벗어난 정의는 없는 ID와 같은 404여야 한다.
 - 본인 목록(`/api/v1/badges/me`, `/api/v1/titles/me`)에는 이 조건을 적용하지 않는다. 본인이 얻은 숨김·INACTIVE·미출시 정의는 계속 보인다.
-- 다른 사용자 프로필에서 그 사용자가 얻은 숨은 배지를 어떻게 보여 줄지는 미정이다.
+- 다른 사용자 프로필의 배지·칭호 표시는 D-V41-132와 8절을 따른다. 정의가 공개인 항목은 다른 사용자에게 그대로 표시하며, 그 밖의 항목(공개 범위를 확인할 수 없는 정의, 미출시 정의, 분류 전 정의 포함)은 프로필 상세에서 공통 가림 표시로만 나타내고 응답에 식별자, 이름, 스타일, 테마, 사유를 넣지 않는다. 그 밖의 항목은 검색과 채널 프로필에서 미장착과 같게 응답한다. 소유자의 전시 설정이 먼저 적용되며, 소유자가 전시 설정으로 숨긴 항목에는 가림 표시도 하지 않는다. 본인에게는 자기 항목이 모두 보인다.
 
 ## 3. 배지 공개 보상 확인 API (D-V41-105·106)
 
@@ -105,3 +105,13 @@ reward-service main(PR #15 병합 후)의 지급 경로는 다음과 같다. 지
 
 - "공개 보상 목록에 HIDDEN 배지가 들어가면 빌드 실패" 검사를 둔다. 이 검사는 code 목록만 쓰는 **비공개 검증**이며 공개 저장소에는 넣지 않는다.
 - 이 문서에는 규칙이 있다는 사실만 적는다. 검사에 쓰는 코드 목록과 조건은 적지 않는다.
+
+## 8. 정의 공개 상태 전달과 프로필 표시 (D-V41-132)
+
+정의의 공개 상태는 `PUBLIC` 또는 `HIDDEN`이다. 공개 카탈로그 조건(ACTIVE·PUBLIC·출시)을 만족하고 `code`가 등록된 정의만 `PUBLIC`이다. 지급 기록의 `badgeVisibility`는 보유자의 전시 설정이며 정의의 공개 상태와 다르다.
+
+상태는 지급 이벤트의 선택 필드 `definitionExposure`와 `*.award.definition-exposure-changed.v1` 이벤트로 전달한다. 생산자는 정의 행을 바꾸는 같은 트랜잭션에서 `version`을 올리며, 공개 상태 계산 규칙이 바뀔 때도 올린다. `version`은 삭제 후 재등록이나 복원으로 되돌아가지 않는다. 소비자는 정의별로 `version`이 가장 큰 값만 유지한다. 같은 `version`에 다른 값이 오면 생산자의 계약 위반이며 소비자는 `HIDDEN`을 택한다. 필드가 없으면 기존 상태를 바꾸지 않는다. 받은 상태가 없거나 값을 해석할 수 없으면 `HIDDEN`으로 다루며, 앞으로 `visibility` 값을 추가할 때는 `version`을 올려 발행하거나 새 이벤트 버전을 쓴다.
+
+- 지급 이벤트 선택 필드: [`badge.award.granted.v1`](../badge-service/events/schemas/badge.award.granted.v1.schema.json), [`title.award.granted.v1`](events/schemas/title.award.granted.v1.schema.json)의 `data.definitionExposure`(`visibility`, `version`).
+- 정의 공개 상태 변경 이벤트: [`badge.award.definition-exposure-changed.v1`](../badge-service/events/schemas/badge.award.definition-exposure-changed.v1.schema.json), [`title.award.definition-exposure-changed.v1`](events/schemas/title.award.definition-exposure-changed.v1.schema.json). `time`은 `data.changedAt`과 같으며, 같은 상태를 재발행할 때는 이벤트 `id`만 새로 만들고 `version`과 `changedAt`은 유지한다. `data`에는 이름, 코드, 조건, 사유를 넣지 않는다.
+- 프로필 응답 표시: `user-service` `PublicProfileEquipment`의 선택 필드 `maskedItems`(`badge`, `title`)는 프로필 상세의 다른 사용자 응답에서 공통 가림 표시가 필요한 항목이 있을 때만 존재하며(`badge`와 `title` 중 하나 이상 `true`), 소유자가 전시 설정으로 숨긴 항목에는 가림 표시도 하지 않는다. 해당 항목의 기존 필드는 미장착과 같으며, 그 밖의 항목에 대해 검색·채널 프로필은 미장착과 같게 응답하고 검색·채널 프로필·본인 응답에는 `maskedItems`가 없다([user-service OpenAPI](../user-service/openapi/user-service.openapi.yaml)).

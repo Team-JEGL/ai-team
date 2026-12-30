@@ -231,6 +231,7 @@ for (const f of schemaFiles) {
   if (s.properties?.source?.const !== `/${s['x-producer']}`) problems.push('source const ≠ /x-producer');
   if (!f.split(path.sep).includes(s['x-producer'])) problems.push('생산 서비스 디렉터리가 아님');
   if (!/^\/data\/[A-Za-z]+$/.test(s['x-partition-key'] || '')) problems.push('x-partition-key 형식 오류');
+  if (s['x-event-time'] && !/^\/data\/[A-Za-z]+$/.test(s['x-event-time'])) problems.push('x-event-time 형식 오류');
   problems.length ? bad(`event-schema ${rel(f)}: ${problems.join('; ')}`) : ok(`event-schema ${rel(f)} 메타 일관성`);
 }
 
@@ -243,6 +244,11 @@ function semanticErrors(schema, inst) {
     if (inst.partitionkey !== key) errs.push(`의미: partitionkey(${inst.partitionkey}) ≠ ${ptr}(${key})`);
     const subjId = typeof inst.subject === 'string' ? inst.subject.split('/')[1] : undefined;
     if (subjId !== key) errs.push(`의미: subject ID(${subjId}) ≠ ${ptr}(${key})`);
+  }
+  const timePtr = schema['x-event-time'];
+  if (timePtr && inst && typeof inst === 'object') {
+    const evTime = pointerGet(inst, timePtr);
+    if (inst.time !== evTime) errs.push(`의미: time(${inst.time}) ≠ ${timePtr}(${evTime})`);
   }
   return errs;
 }
