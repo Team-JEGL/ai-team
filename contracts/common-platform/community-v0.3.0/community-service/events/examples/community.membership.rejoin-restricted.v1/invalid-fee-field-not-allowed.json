@@ -1,0 +1,37 @@
+{
+  "specversion": "1.0",
+  "id": "019b7000-0000-7000-8000-000000000001",
+  "source": "/community-service",
+  "type": "community.membership.rejoin-restricted.v1",
+  "subject": "space/019b7000-0000-7000-8000-00000000f201",
+  "time": "2026-12-30T00:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.membership.rejoin-restricted.v1",
+  "partitionkey": "019b7000-0000-7000-8000-00000000f201",
+  "correlationid": "019b7000-0000-7000-8000-000000000099",
+  "data": {
+    "restrictionId": "019b7000-0000-7000-8000-00000000e101",
+    "spaceId": "019b7000-0000-7000-8000-00000000f201",
+    "spaceType": "CREW",
+    "userId": "019b7000-0000-7000-8000-00000000a009",
+    "restrictionReason": "EXPULSION_CONFIRMED",
+    "sourceOrigin": "DELIBERATION_JURY",
+    "sourceCaseId": "019b7000-0000-7000-8000-00000000b101",
+    "targetJoinedAt": "2026-12-01T00:00:00Z",
+    "durationDays": 90,
+    "restrictedAt": "2026-12-30T00:00:00Z",
+    "restrictedUntil": "2027-03-30T00:00:00Z",
+    "enforcedBy": {
+      "principal": {
+        "type": "SYSTEM",
+        "id": "019b7000-0000-7000-8000-000000000000"
+      },
+      "executedBy": {
+        "type": "SYSTEM",
+        "id": "019b7000-0000-7000-8000-000000000000"
+      },
+      "authority": null
+    },
+    "filingFeeAmount": 20
+  }
+}

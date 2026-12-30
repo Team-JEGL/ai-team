@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:platform-common:schema:participation-scope:1.0.0",
+  "title": "ParticipationScope",
+  "enum": [
+    "INDIVIDUAL",
+    "GROUP",
+    "GLOBAL"
+  ]
+}

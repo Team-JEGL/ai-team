@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.membership.rejoin-restricted.v1",
+  "title": "community.membership.rejoin-restricted.v1 — 추방 후 90일 재가입 제한 등록",
+  "description": "확정 추방 집행에 따라 해당 공간의 재가입 제한(기본 90일, Duet-D26)이 등록되었음을 알린다. 재가입 회차 판별에는 역할 변경 때 증가하는 membershipVersion이 아니라 targetJoinedAt(space_membership.joined_at)을 사용한다. 배심 판정 원문·증거·접수료 정보는 싣지 않는다(D-V41-118).",
+  "x-topic": "community.membership.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "notification-service (예정)",
+    "deliberation-service (예정)",
+    "moderation-service (예정)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-decision": [
+    "Duet-D26",
+    "D-V41-73",
+    "D-V41-118"
+  ],
+  "x-pending-decision": [
+    "CM03-D09",
+    "CM03-D13",
+    "CM03-D14"
+  ],
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.5.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.membership.rejoin-restricted.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.membership.rejoin-restricted.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "restrictionId",
+        "spaceId",
+        "spaceType",
+        "userId",
+        "restrictionReason",
+        "sourceOrigin",
+        "sourceCaseId",
+        "targetJoinedAt",
+        "durationDays",
+        "restrictedAt",
+        "restrictedUntil",
+        "enforcedBy"
+      ],
+      "properties": {
+        "restrictionId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceType": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "userId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "restrictionReason": {
+          "const": "EXPULSION_CONFIRMED"
+        },
+        "sourceOrigin": {
+          "enum": [
+            "DELIBERATION_JURY",
+            "OPERATOR_MODERATION"
+          ]
+        },
+        "sourceCaseId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "targetJoinedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "durationDays": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "restrictedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "restrictedUntil": {
+          "$ref": "#/$defs/instant"
+        },
+        "enforcedBy": {
+          "$ref": "#/$defs/actorContext"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "actorContext": {
+      "type": "object",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "type": "null"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

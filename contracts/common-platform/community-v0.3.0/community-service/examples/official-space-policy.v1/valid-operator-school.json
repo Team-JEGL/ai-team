@@ -1,0 +1,15 @@
+{
+  "spaceId": "019b7000-0000-7000-8000-00000000f303",
+  "officialKind": "OPERATOR_SCHOOL",
+  "managedBy": "PLATFORM_OPERATOR",
+  "successionEligible": false,
+  "aiManagementRolesAllowed": false,
+  "aiAllowedActions": [
+    "ANNOUNCEMENT_POST",
+    "GUIDANCE_POST"
+  ],
+  "allowedAiPosterIds": [],
+  "postingIntegrationStatus": "PLANNED",
+  "executorIntegrationStatus": "PLANNED",
+  "updatedAt": "2026-12-30T00:00:00Z"
+}
