@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:community-service:event:community.space.proposal-settled.v1",
   "title": "community.space.proposal-settled.v1 — 일반 모임 안건 투표 종결",
-  "description": "일반 모임 안건 투표의 정산 종결 이벤트(Duet-D24, DC-06). 추방·제재(7인 무작위 배심)는 대상이 아니며 proposalCategory는 GENERAL_AGENDA만 허용한다.",
+  "description": "일반 모임 안건 투표의 정산 종결 이벤트(Duet-D24, DC-06, D-V41-131). 추방·제재(7인 무작위 배심·독립 모임 운영자 모더레이션)는 대상이 아니며 proposalCategory는 GENERAL_AGENDA만 허용한다.",
   "x-topic": "community.space.events",
   "x-producer": "community-service",
   "x-consumers": [
@@ -12,10 +12,10 @@
   "x-partition-key": "/data/spaceId",
   "x-decision": [
     "Duet-D24",
-    "D-V41-72"
+    "D-V41-72",
+    "D-V41-131"
   ],
   "x-pending-decision": [
-    "CM03-D05",
     "CM03-D06",
     "CM03-D07",
     "CM03-D08"

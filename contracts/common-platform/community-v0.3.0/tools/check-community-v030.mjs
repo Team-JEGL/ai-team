@@ -5,12 +5,14 @@
 //
 // 검사 항목:
 //   A. platform-common 정렬(T-A 1.0.0 5종 + 봉투 1.5.0 + resource-publication 1.0.0)
-//   B. community-v0.2.0 비파괴 호환(경로·operationId 비충돌, scopes.yaml 완전 일치 = 신규 scope 0개, 기존 3개 토픽만 사용 = 신규 토픽 0개)
+//   B. community-v0.2.0 비파괴 호환(경로·operationId 비충돌, scopes.yaml 완전 일치 = 신규 scope 0개, 기존 3개 토픽만 사용 = 신규 토픽 0개,
+//      필수 응답 400/401/403/409/503 선언, 멤버/내부 공식 정책 응답 분리, 후보 목록 조회 API 존재)
 //   C. Feature flag 전부 기본 OFF(default: false) 및 필수 4개 flag 선언
-//   D. 필수 필드·핵심 enum·불변식 정적 검증(OpenAPI + 이벤트 스키마 + official-space-policy 스키마)
+//   D. 필수 필드·핵심 enum·불변식 정적 검증(OpenAPI + 이벤트 스키마 4종 + official-space-policy 스키마 + OpenAPI 예시 의미 검사)
 //   E. DECISIONS_PENDING.md 결정 ID 정합성(확정 §1 ↔ 미결 §2·§3 서로소, 모든 x-decision/x-pending-decision 정의, 필수 결정 참조)
-//   F. 의미 규칙 검증: 모든 valid 예시 통과(0오류), 모든 semantic-invalid 예시 거부(>=1오류)
-//   G. 문서 교차 참조(ERROR_CODES.md, COMPATIBILITY.md, README.md) 및 공개 저장소 안전 검사
+//   F. 의미 규칙 및 기대 실패 이유 대조(valid 예시 통과 + 확정 기준 수치 90일/30% 확인, semantic-invalid 기대 오류 일치, schema-invalid T-0 기대 오류 일치)
+//   G. 문서 규칙·교차 참조(올림·동률·공급 안전 정지·OWNER/ADMIN 저장·단일 활성 승계 제약·DC-06 독립 모임 표현·PR 분할 순서) 및 공개 저장소 안전 검사
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -49,12 +51,14 @@ const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
 const METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 const ops = (doc) => Object.entries(doc.paths || {}).flatMap(([p, item]) =>
   METHODS.filter((m) => item[m]).map((m) => ({ path: p, method: m, op: item[m], item })));
+const DAY_MS = 86_400_000;
 
 const files = walk(ROOT);
 const oasFile = path.join(ROOT, 'community-service', 'openapi', 'community-governance.openapi.yaml');
 const oas = readYaml(oasFile);
 const S = oas.components.schemas;
 const v030Ops = ops(oas);
+const opById = Object.fromEntries(v030Ops.map((o) => [o.op.operationId, o]));
 const v020Oas = readYaml(path.join(v020Dir, 'community-service', 'openapi', 'community-service.openapi.yaml'));
 const v020Ops = ops(v020Oas);
 const eventFiles = files.filter((f) => f.endsWith('.schema.json') && f.includes(`${path.sep}events${path.sep}`));
@@ -77,7 +81,7 @@ const pub = readJson(path.join(pcSchemaDir, 'resource-publication-1.0.0.schema.j
 check(deepEqual(pub, readJson(path.join(pcDir, 'resource-publication-1.0.0.schema.json'))),
   'A resource-publication 1.0.0 사본 == platform-common 배포본');
 
-// ---------- B. community-v0.2.0 호환·무신규 scope/토픽 ----------
+// ---------- B. community-v0.2.0 호환·무신규 scope/토픽·필수 경로·응답 ----------
 const v020Scopes = readYaml(path.join(v020Dir, 'auth-service', 'scopes.yaml'));
 const v030Scopes = readYaml(path.join(ROOT, 'auth-service', 'scopes.yaml'));
 check(deepEqual(v020Scopes, v030Scopes), 'B auth-service/scopes.yaml == community-v0.2.0 (신규 scope 0개)');
@@ -89,6 +93,12 @@ const idCollisions = v030Ops.filter((o) => v020OpIds.has(o.op.operationId)).map(
 check(pathCollisions.length === 0, 'B v0.3.0 경로가 v0.2.0과 충돌하지 않음', pathCollisions.join(', '));
 check(idCollisions.length === 0, 'B v0.3.0 operationId가 v0.2.0과 충돌하지 않음', idCollisions.join(', '));
 check(deepEqual(S.SpaceRoleKey.enum, v020Oas.components.schemas.SpaceRoleKey.enum), 'B SpaceRoleKey enum == v0.2.0');
+check(Boolean(opById.listSuccessionCandidates) && opById.listSuccessionCandidates.method === 'get',
+  'B 선출 후보 목록 조회 API(listSuccessionCandidates) 존재');
+check(Boolean(opById.getSpaceOfficialPolicyInternal) &&
+  opById.getSpaceOfficialPolicyInternal.path === '/api/v1/internal/spaces/{spaceId}/official-policy' &&
+  deepEqual(opById.getSpaceOfficialPolicyInternal.op.security, [{ platformOidc: ['community.access:check'] }]),
+  'B 내부 서비스용 공식 정책 조회 API(getSpaceOfficialPolicyInternal, 기존 community.access:check) 존재');
 
 const ALLOWED_TOPICS = new Set(['community.space.events', 'community.membership.events', 'community.policy.events']);
 check(events.length === 4, 'B 신규 이벤트 스키마 4종 존재', events.length);
@@ -102,6 +112,9 @@ for (const [f, s] of events) {
   const adminOps = v030Ops.filter((o) => (o.op.security || []).some((r) => (r.platformOidc || []).includes('community.space:admin')));
   check(adminOps.length === 1 && adminOps[0].path.startsWith('/api/v1/admin/') && adminOps[0].op.security.length === 1,
     'B admin scope는 /api/v1/admin/ 경로 1개에서만 단독 사용(권한 격리)');
+  const missingResp = v030Ops.flatMap(({ op }) =>
+    ['400', '401', '403', '409', '503'].filter((c) => !op.responses?.[c]).map((c) => `${op.operationId}:${c}`));
+  check(missingResp.length === 0, 'B 모든 DL-CM01 operation에 400·401·403·409·503 응답 선언', missingResp.join(', '));
 }
 
 // ---------- C. Feature flags 전부 기본 OFF ----------
@@ -128,7 +141,7 @@ for (const fl of REQUIRED_FLAGS) {
   check(seenFlags.has(fl), `C 필수 flag ${fl} 선언됨`);
 }
 
-// ---------- D. 필수 필드·핵심 enum·불변식 정적 검증 ----------
+// ---------- D. 필수 필드·핵심 enum·불변식 정적 검증 (OpenAPI + 이벤트 + 스키마 + OpenAPI 예시) ----------
 const checkRequired = (obj, fields, label) => {
   const req = new Set(obj?.required || []);
   const missing = fields.filter((f) => !req.has(f));
@@ -139,6 +152,9 @@ checkRequired(S.SpaceSuccession, [
   'successionId', 'spaceId', 'status', 'previousOwnerId', 'newOwnerId',
   'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt',
 ], 'SpaceSuccession');
+checkRequired(S.SuccessionCandidate, [
+  'successionId', 'spaceId', 'userId', 'status', 'statement', 'registeredAt',
+], 'SuccessionCandidate');
 checkRequired(S.SpaceProposal, [
   'proposalId', 'spaceId', 'proposalCategory', 'status', 'quorumPercent',
   'activeMemberCountSnapshot', 'quorumRequired', 'approveCount', 'rejectCount',
@@ -146,60 +162,112 @@ checkRequired(S.SpaceProposal, [
 ], 'SpaceProposal');
 checkRequired(S.RejoinRestriction, [
   'restrictionId', 'spaceId', 'userId', 'status', 'restrictionReason',
-  'sourceOrigin', 'sourceCaseId', 'targetMembershipVersion', 'durationDays',
+  'sourceOrigin', 'sourceCaseId', 'targetJoinedAt', 'durationDays',
   'restrictedAt', 'restrictedUntil', 'liftedAt',
 ], 'RejoinRestriction');
+check(!('targetMembershipVersion' in S.RejoinRestriction.properties),
+  'D RejoinRestriction에 targetMembershipVersion 없음(targetJoinedAt 사용)');
 checkRequired(S.OfficialSpacePolicy, [
   'spaceId', 'officialKind', 'managedBy', 'successionEligible',
-  'aiManagementRolesAllowed', 'aiAllowedActions', 'postingIntegrationStatus', 'executorIntegrationStatus',
+  'aiManagementRolesAllowed', 'aiAllowedActions', 'postingIntegrationStatus', 'executorIntegrationStatus', 'updatedAt',
 ], 'OfficialSpacePolicy');
+check(!('allowedAiPosterIds' in S.OfficialSpacePolicy.properties),
+  'D 일반 멤버용 OfficialSpacePolicy에 allowedAiPosterIds 미포함');
+checkRequired(S.OfficialSpacePolicyDetail, [
+  'spaceId', 'officialKind', 'managedBy', 'successionEligible',
+  'aiManagementRolesAllowed', 'aiAllowedActions', 'allowedAiPosterIds',
+  'postingIntegrationStatus', 'executorIntegrationStatus', 'updatedAt',
+], 'OfficialSpacePolicyDetail');
 checkRequired(offSchema, [
   'spaceId', 'officialKind', 'managedBy', 'successionEligible',
-  'aiManagementRolesAllowed', 'aiAllowedActions', 'postingIntegrationStatus', 'executorIntegrationStatus',
+  'aiManagementRolesAllowed', 'aiAllowedActions', 'allowedAiPosterIds',
+  'postingIntegrationStatus', 'executorIntegrationStatus', 'updatedAt',
 ], 'official-space-policy.v1');
 
-check(deepEqual(S.SuccessionStatus.enum, [
+const EXPECTED_SUCC_STATUS = [
   'VACANCY_GRACE', 'CANDIDACY', 'VOTING', 'AUTO_SUCCEEDED', 'ELECTED',
   'CANCELLED_OWNER_RETURNED', 'CANCELLED_SPACE_CLOSED', 'EXPIRED_NO_SUCCESSOR',
-]), 'D SuccessionStatus enum 8종 일치');
-check(deepEqual(S.ProposalCategory.enum, ['GENERAL_AGENDA']), 'D ProposalCategory enum은 GENERAL_AGENDA 전용(추방·제재 배제, DC-06)');
-check(deepEqual(S.ProposalStatus.enum, [
-  'OPEN', 'PASSED', 'REJECTED', 'QUORUM_NOT_MET', 'CANCELLED_SPACE_CLOSED', 'CANCELLED_BY_PROPOSER',
-]), 'D ProposalStatus enum 6종 일치');
-check(deepEqual(S.BallotChoice.enum, ['APPROVE', 'REJECT', 'ABSTAIN']), 'D BallotChoice enum 3종 일치');
+];
+const EXPECTED_PROP_OUTCOMES = [
+  'PASSED', 'REJECTED', 'QUORUM_NOT_MET', 'CANCELLED_SPACE_CLOSED', 'CANCELLED_BY_PROPOSER',
+];
+const EXPECTED_ORIGINS = ['DELIBERATION_JURY', 'OPERATOR_MODERATION'];
+const EXPECTED_SPACE_TYPES = ['CHANNEL', 'CREW', 'TEAM'];
+const EXPECTED_OFFICIAL_KINDS = ['NEWCOMER_WELCOME', 'LIBRARY_READING', 'OPERATOR_SCHOOL'];
+const EXPECTED_AI_ACTIONS = ['ANNOUNCEMENT_POST', 'GUIDANCE_POST'];
+
+check(deepEqual(S.SuccessionStatus.enum, EXPECTED_SUCC_STATUS), 'D OpenAPI SuccessionStatus enum 8종 일치');
+check(deepEqual(S.ProposalCategory.enum, ['GENERAL_AGENDA']), 'D OpenAPI ProposalCategory enum은 GENERAL_AGENDA 전용(DC-06)');
+check(deepEqual(S.ProposalStatus.enum, ['OPEN', ...EXPECTED_PROP_OUTCOMES]), 'D OpenAPI ProposalStatus enum 6종 일치');
+check(deepEqual(S.BallotChoice.enum, ['APPROVE', 'REJECT', 'ABSTAIN']), 'D OpenAPI BallotChoice enum 3종 일치');
 check(deepEqual(S.RejoinRestrictionStatus.enum, [
   'ACTIVE', 'EXPIRED', 'LIFTED_ON_RETRIAL', 'LIFTED_BY_ADMIN',
-]), 'D RejoinRestrictionStatus enum 4종 일치');
-check(deepEqual(S.RejoinRestrictionOrigin.enum, ['DELIBERATION_JURY', 'OPERATOR_MODERATION']),
-  'D RejoinRestrictionOrigin enum 2종 일치(Duet-D25·D27)');
-check(deepEqual(S.OfficialSpaceKind.enum, ['NEWCOMER_WELCOME', 'LIBRARY_READING', 'OPERATOR_SCHOOL']),
-  'D OfficialSpaceKind enum 3종 일치(Duet-D23)');
-check(deepEqual(S.AiOfficialSpaceAction.enum, ['ANNOUNCEMENT_POST', 'GUIDANCE_POST']),
-  'D AiOfficialSpaceAction enum 2종(게시 한정, D-V41-28)');
+]), 'D OpenAPI RejoinRestrictionStatus enum 4종 일치');
+check(deepEqual(S.RejoinRestrictionOrigin.enum, EXPECTED_ORIGINS), 'D OpenAPI RejoinRestrictionOrigin enum 2종 일치');
+check(deepEqual(S.OfficialSpaceKind.enum, EXPECTED_OFFICIAL_KINDS), 'D OpenAPI OfficialSpaceKind enum 3종 일치');
+check(deepEqual(S.AiOfficialSpaceAction.enum, EXPECTED_AI_ACTIONS), 'D OpenAPI AiOfficialSpaceAction enum 2종 일치');
+check(deepEqual(offSchema.properties.officialKind.enum, EXPECTED_OFFICIAL_KINDS) &&
+  deepEqual(offSchema.properties.managedBy.enum, ['PLATFORM_SYSTEM', 'PLATFORM_OPERATOR']) &&
+  deepEqual(offSchema.properties.aiAllowedActions.items.enum, EXPECTED_AI_ACTIONS),
+  'D official-space-policy.v1 스키마 enum 정확 일치');
 check(S.OfficialSpacePolicy.properties.successionEligible.const === false &&
   S.OfficialSpacePolicy.properties.aiManagementRolesAllowed.const === false &&
+  S.OfficialSpacePolicyDetail.properties.successionEligible.const === false &&
+  S.OfficialSpacePolicyDetail.properties.aiManagementRolesAllowed.const === false &&
   offSchema.properties.successionEligible.const === false &&
-  offSchema.properties.aiManagementRolesAllowed.const === false,
-  'D 공식 모임 불변식: successionEligible=false, aiManagementRolesAllowed=false');
-check(S.SpaceSuccession.properties.previousOwnerInactivityDays.minimum === 14,
-  'D 운영자 미접속 최소 14일(Duet-D22)');
+  offSchema.properties.aiManagementRolesAllowed.const === false &&
+  offSchema.properties.postingIntegrationStatus.const === 'PLANNED' &&
+  offSchema.properties.executorIntegrationStatus.const === 'PLANNED',
+  'D 공식 모임 불변식: successionEligible=false, aiManagementRolesAllowed=false, 통합 상태 PLANNED');
+check(S.SpaceSuccession.properties.previousOwnerInactivityDays.minimum === 14, 'D 운영자 미접속 최소 14일(Duet-D22)');
 
 for (const [f, ev] of events) {
   const type = ev.properties.type.const;
-  const req = ev.$defs?.data?.required || [];
+  const props = ev.$defs.data.properties;
+  check(deepEqual(props.spaceType.enum, EXPECTED_SPACE_TYPES), `D ${type} spaceType enum 3종 일치`);
   if (type === 'community.space.succession-changed.v1') {
-    checkRequired(ev.$defs.data, ['successionId', 'spaceId', 'fromStatus', 'toStatus', 'previousOwnerId', 'newOwnerId', 'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt', 'actor'], type);
+    checkRequired(ev.$defs.data, ['successionId', 'spaceId', 'fromStatus', 'toStatus', 'previousOwnerId', 'newOwnerId', 'previousOwnerNewRole', 'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt', 'actor'], type);
+    check(deepEqual(props.fromStatus.enum, ['NONE', 'VACANCY_GRACE', 'CANDIDACY', 'VOTING']), 'D succession-changed.v1 fromStatus enum 4종 일치');
+    check(deepEqual(props.toStatus.enum, EXPECTED_SUCC_STATUS), 'D succession-changed.v1 toStatus enum 8종 정확 일치');
+    check(props.previousOwnerInactivityDays.minimum === 14, 'D succession-changed.v1 previousOwnerInactivityDays minimum == 14');
+    check(deepEqual(props.previousOwnerNewRole.oneOf, [{ const: 'MEMBER' }, { type: 'null' }]),
+      'D succession-changed.v1 previousOwnerNewRole == MEMBER|null (D-V41-130)');
   } else if (type === 'community.space.proposal-settled.v1') {
     checkRequired(ev.$defs.data, ['proposalId', 'spaceId', 'proposalCategory', 'outcome', 'quorumPercent', 'activeMemberCountSnapshot', 'quorumRequired', 'approveCount', 'rejectCount', 'abstainCount', 'totalBallotsCast', 'openedAt', 'closesAt', 'settledAt'], type);
-    check(ev.$defs.data.properties.proposalCategory.const === 'GENERAL_AGENDA', 'D proposal-settled.v1 proposalCategory const == GENERAL_AGENDA');
+    check(props.proposalCategory.const === 'GENERAL_AGENDA', 'D proposal-settled.v1 proposalCategory const == GENERAL_AGENDA');
+    check(deepEqual(props.outcome.enum, EXPECTED_PROP_OUTCOMES), 'D proposal-settled.v1 outcome enum 5종 정확 일치');
   } else if (type === 'community.membership.rejoin-restricted.v1') {
-    checkRequired(ev.$defs.data, ['restrictionId', 'spaceId', 'userId', 'restrictionReason', 'sourceOrigin', 'sourceCaseId', 'targetMembershipVersion', 'durationDays', 'restrictedAt', 'restrictedUntil', 'enforcedBy'], type);
-    check(ev.$defs.data.properties.restrictionReason.const === 'EXPULSION_CONFIRMED', 'D rejoin-restricted.v1 restrictionReason const == EXPULSION_CONFIRMED');
+    checkRequired(ev.$defs.data, ['restrictionId', 'spaceId', 'userId', 'restrictionReason', 'sourceOrigin', 'sourceCaseId', 'targetJoinedAt', 'durationDays', 'restrictedAt', 'restrictedUntil', 'enforcedBy'], type);
+    check(!('targetMembershipVersion' in props), 'D rejoin-restricted.v1 targetMembershipVersion 미사용');
+    check(props.restrictionReason.const === 'EXPULSION_CONFIRMED', 'D rejoin-restricted.v1 restrictionReason const == EXPULSION_CONFIRMED');
+    check(deepEqual(props.sourceOrigin.enum, EXPECTED_ORIGINS), 'D rejoin-restricted.v1 sourceOrigin enum 2종 정확 일치');
   } else if (type === 'community.membership.rejoin-restriction-lifted.v1') {
     checkRequired(ev.$defs.data, ['restrictionId', 'spaceId', 'userId', 'liftReason', 'retrialReferenceId', 'adminAuditRequestId', 'originalRestrictedUntil', 'liftedAt', 'liftedBy'], type);
+    check(deepEqual(props.liftReason.enum, ['LIFTED_ON_RETRIAL', 'LIFTED_BY_ADMIN']), 'D rejoin-restriction-lifted.v1 liftReason enum 2종 정확 일치');
   } else {
-    bad(`D 알 수 없는 이벤트 스키마: ${rel(f)} (${req.length})`);
+    bad(`D 알 수 없는 이벤트 스키마: ${rel(f)}`);
   }
+}
+
+// OpenAPI 예시 의미 검증 (정족수 30% 올림, 90일 제한, 공식 정책 응답 분리)
+{
+  const propEx = opById.createSpaceProposal.op.responses['201'].content['application/json'].examples.openedProposal.value;
+  const expectedQ = Math.max(1, Math.ceil((propEx.activeMemberCountSnapshot * 30) / 100));
+  check(propEx.quorumPercent === 30 && propEx.quorumRequired === expectedQ &&
+    propEx.totalBallotsCast === propEx.approveCount + propEx.rejectCount + propEx.abstainCount &&
+    Date.parse(propEx.closesAt) > Date.parse(propEx.openedAt),
+    'D OpenAPI openedProposal 예시 의미 일관성(30% 올림·합계·시각)');
+
+  const restEx = opById.listSpaceRejoinRestrictions.op.responses['200'].content['application/json'].examples.activeRestriction.value.items[0];
+  check(restEx.durationDays === 90 &&
+    Date.parse(restEx.restrictedUntil) - Date.parse(restEx.restrictedAt) === 90 * DAY_MS &&
+    Date.parse(restEx.targetJoinedAt) <= Date.parse(restEx.restrictedAt),
+    'D OpenAPI activeRestriction 예시 의미 일관성(90일·targetJoinedAt)');
+
+  const memOffEx = opById.getSpaceOfficialPolicy.op.responses['200'].content['application/json'].examples.newcomerWelcome.value;
+  const intOffEx = opById.getSpaceOfficialPolicyInternal.op.responses['200'].content['application/json'].examples.internalNewcomerWelcome.value;
+  check(!('allowedAiPosterIds' in memOffEx) && Array.isArray(intOffEx.allowedAiPosterIds),
+    'D OpenAPI 공식 정책 예시 분리(일반 멤버 미포함, 내부 서비스 포함)');
 }
 
 // ---------- E. 결정 ID 정합성 (DECISIONS_PENDING.md) ----------
@@ -217,7 +285,7 @@ const allPendingIds = new Set([...requiredPendingIds, ...laterPendingIds]);
 
 const overlap = [...confirmedIds].filter((id) => allPendingIds.has(id));
 check(overlap.length === 0, 'E 확정 결정(§1)과 미결 결정(§2·§3) 서로소(중복 0건)', overlap.join(', '));
-check(requiredPendingIds.size >= 6 && laterPendingIds.size >= 4,
+check(requiredPendingIds.size >= 5 && laterPendingIds.size >= 6,
   `E 미결 결정 분류 확인(필수 ${requiredPendingIds.size}건, 후속 ${laterPendingIds.size}건)`);
 
 const usedDecision = new Map();
@@ -243,13 +311,16 @@ for (const [id, where] of [...usedDecision].sort()) {
 for (const [id, where] of [...usedPending].sort()) {
   check(allPendingIds.has(id) && !confirmedIds.has(id), `E x-pending-decision ${id}가 §2·§3 미결 표에만 정의됨 (${where.size}개 파일)`);
 }
-const MUST_CONFIRM = ['Duet-D22', 'Duet-D23', 'Duet-D24', 'Duet-D26', 'D-V41-118', 'D-V41-124', 'D-V41-28', 'D-V41-72', 'D-V41-73'];
+const MUST_CONFIRM = [
+  'Duet-D22', 'Duet-D23', 'Duet-D24', 'Duet-D26',
+  'D-V41-118', 'D-V41-124', 'D-V41-129', 'D-V41-130', 'D-V41-131',
+  'D-V41-28', 'D-V41-72', 'D-V41-73',
+];
 for (const id of MUST_CONFIRM) {
   check(confirmedIds.has(id) && usedDecision.has(id), `E 필수 확정 결정 ${id} 정의 및 계약 참조`);
 }
 
-// ---------- F. 의미 규칙 검증 (valid 통과 + semantic-invalid 거부) ----------
-const DAY_MS = 86_400_000;
+// ---------- F. 의미 규칙 검증 + 무효 예시 기대 실패 이유 대조 ----------
 const ALLOWED_SUCCESSION_TRANSITIONS = new Set([
   'NONE>AUTO_SUCCEEDED',
   'NONE>VACANCY_GRACE',
@@ -266,7 +337,7 @@ const ALLOWED_SUCCESSION_TRANSITIONS = new Set([
   'VOTING>CANCELLED_SPACE_CLOSED',
 ]);
 
-function checkSemantics(schemaName, doc) {
+function checkSemantics(schemaName, doc, { enforceDefaultFixtureConstants = false } = {}) {
   const errs = [];
   if (schemaName === 'community.space.succession-changed.v1') {
     const d = doc.data;
@@ -284,11 +355,15 @@ function checkSemantics(schemaName, doc) {
     }
     if (['AUTO_SUCCEEDED', 'ELECTED'].includes(d.toStatus)) {
       if (d.newOwnerId === d.previousOwnerId) errs.push('신규 OWNER가 기존 OWNER와 동일');
+      if (d.previousOwnerNewRole !== 'MEMBER') errs.push('자동·선출 승계 이전 OWNER 강등 역할은 MEMBER여야 함(D-V41-130)');
       if (d.actor?.executedBy?.type !== 'SYSTEM') errs.push('자동·선출 승계 실행자는 SYSTEM이어야 함');
       if (Date.parse(d.settledAt) < Date.parse(d.triggeredAt)) errs.push('settledAt < triggeredAt');
     }
   } else if (schemaName === 'community.space.proposal-settled.v1') {
     const d = doc.data;
+    if (enforceDefaultFixtureConstants && d.quorumPercent !== 30) {
+      errs.push(`유효 예시 정족수 비율은 기본 30%여야 함(${d.quorumPercent})`);
+    }
     const sum = d.approveCount + d.rejectCount + d.abstainCount;
     if (d.totalBallotsCast !== sum) errs.push(`totalBallotsCast(${d.totalBallotsCast}) != 합계(${sum})`);
     const expectedQuorum = Math.max(1, Math.ceil((d.activeMemberCountSnapshot * d.quorumPercent) / 100));
@@ -306,8 +381,13 @@ function checkSemantics(schemaName, doc) {
     }
   } else if (schemaName === 'community.membership.rejoin-restricted.v1') {
     const d = doc.data;
+    if (enforceDefaultFixtureConstants && d.durationDays !== 90) {
+      errs.push(`유효 예시 재가입 제한 기간은 기본 90일이어야 함(${d.durationDays})`);
+    }
     const start = Date.parse(d.restrictedAt);
     const end = Date.parse(d.restrictedUntil);
+    const joined = Date.parse(d.targetJoinedAt);
+    if (joined > start) errs.push('targetJoinedAt > restrictedAt');
     if (end <= start) errs.push('restrictedUntil <= restrictedAt');
     if (end - start !== d.durationDays * DAY_MS) errs.push(`제한 기간 불일치(${(end - start) / DAY_MS}일 != ${d.durationDays}일)`);
   } else if (schemaName === 'community.membership.rejoin-restriction-lifted.v1') {
@@ -328,22 +408,101 @@ function checkSemantics(schemaName, doc) {
 }
 
 const validFiles = files.filter((f) => /[\\/]examples[\\/][^\\/]+[\\/]valid-[^\\/]+\.json$/.test(f));
-check(validFiles.length >= 15, `F 유효 예시 수 확인(${validFiles.length}건)`);
+check(validFiles.length >= 17, `F 유효 예시 수 확인(${validFiles.length}건)`);
 for (const f of validFiles) {
   const name = path.basename(path.dirname(f));
-  const errs = checkSemantics(name, readJson(f));
+  const errs = checkSemantics(name, readJson(f), { enforceDefaultFixtureConstants: true });
   check(errs.length === 0, `F 의미 통과 ${rel(f)}`, errs.join(' | '));
 }
 
+// 의미 무효 예시: 파일별 기대 실패 이유를 1:1 대조
+const EXPECTED_SEMANTIC_INVALID = {
+  'community-service/events/semantic-invalid/community.space.succession-changed.v1/invalid-same-owner-succeeded.json': '신규 OWNER가 기존 OWNER와 동일',
+  'community-service/events/semantic-invalid/community.space.succession-changed.v1/invalid-vacancy-grace-wrong-duration.json': 'VACANCY_GRACE 기간은 7일이어야 함',
+  'community-service/events/semantic-invalid/community.space.succession-changed.v1/invalid-candidacy-wrong-duration.json': 'CANDIDACY 기간은 3일이어야 함',
+  'community-service/events/semantic-invalid/community.space.succession-changed.v1/invalid-transition-skip-candidacy.json': '허용되지 않은 승계 상태 전이 VACANCY_GRACE>VOTING',
+  'community-service/events/semantic-invalid/community.space.succession-changed.v1/invalid-auto-succeeded-by-user-actor.json': '자동·선출 승계 실행자는 SYSTEM이어야 함',
+  'community-service/events/semantic-invalid/community.space.proposal-settled.v1/invalid-ballot-sum-mismatch.json': 'totalBallotsCast(5) != 합계(4)',
+  'community-service/events/semantic-invalid/community.space.proposal-settled.v1/invalid-quorum-ceil-mismatch.json': 'quorumRequired(3) != ceil(11*30%)=4',
+  'community-service/events/semantic-invalid/community.space.proposal-settled.v1/invalid-passed-below-quorum.json': 'PASSED인데 정족수 미달 또는 찬성 과반 미달',
+  'community-service/events/semantic-invalid/community.space.proposal-settled.v1/invalid-passed-on-tie.json': 'PASSED인데 정족수 미달 또는 찬성 과반 미달',
+  'community-service/events/semantic-invalid/community.space.proposal-settled.v1/invalid-settled-before-close.json': '정상 종결의 settledAt < closesAt',
+  'community-service/events/semantic-invalid/community.membership.rejoin-restricted.v1/invalid-until-before-restricted.json': 'restrictedUntil <= restrictedAt',
+  'community-service/events/semantic-invalid/community.membership.rejoin-restricted.v1/invalid-duration-window-mismatch.json': '제한 기간 불일치',
+  'community-service/events/semantic-invalid/community.membership.rejoin-restricted.v1/invalid-target-joined-after-restricted.json': 'targetJoinedAt > restrictedAt',
+  'community-service/events/semantic-invalid/community.membership.rejoin-restriction-lifted.v1/invalid-lifted-after-expiry.json': '만료 시각 이후 조기 해제 불가',
+  'community-service/events/semantic-invalid/community.membership.rejoin-restriction-lifted.v1/invalid-admin-lift-by-system.json': 'LIFTED_BY_ADMIN 실행자는 USER(관리자)여야 함',
+  'community-service/semantic-invalid/official-space-policy.v1/invalid-poster-id-equals-space-id.json': 'allowedAiPosterIds에 spaceId 자신 포함 불가',
+};
+
 const semInvalidFiles = files.filter((f) => /[\\/]semantic-invalid[\\/][^\\/]+[\\/]invalid-[^\\/]+\.json$/.test(f));
-check(semInvalidFiles.length >= 12, `F 의미 무효 예시 수 확인(${semInvalidFiles.length}건)`);
+check(semInvalidFiles.length === Object.keys(EXPECTED_SEMANTIC_INVALID).length,
+  `F 의미 무효 예시 전수 등록(${semInvalidFiles.length}건)`);
 for (const f of semInvalidFiles) {
+  const r = rel(f);
+  const expected = EXPECTED_SEMANTIC_INVALID[r];
   const name = path.basename(path.dirname(f));
   const errs = checkSemantics(name, readJson(f));
-  check(errs.length > 0, `F 의미 거부 ${rel(f)} (${errs[0] || '통과함'})`);
+  check(Boolean(expected) && errs.some((e) => e.includes(expected)),
+    `F 의미 기대 오류 일치 ${r}`, expected ? `기대="${expected}", 실제="${errs.join(' | ') || '통과함'}"` : '기대 오류 미등록');
 }
 
-// ---------- G. 문서 교차 참조 및 공개 저장소 안전 검사 ----------
+// 스키마 무효 예시: T-0 실제 실패 이유를 1:1 대조
+const EXPECTED_SCHEMA_INVALID = {
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-inactivity-under-14-days.json': '/data/previousOwnerInactivityDays: minimum 14',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-without-new-owner.json': '/data/newOwnerId: type string 기대',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-previous-owner-admin.json': '/data/previousOwnerNewRole: oneOf',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-vacancy-grace-without-phase-end.json': '/data/phaseEndsAt: type string 기대',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-global-space.json': '/data/spaceType: enum',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-partitionkey-mismatch.json': '의미: partitionkey(',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-additional-pii-ip.json': '허용되지 않은 속성 lastActiveIp',
+  'community-service/events/examples/community.space.proposal-settled.v1/invalid-expulsion-category.json': '/data/proposalCategory: const "GENERAL_AGENDA"',
+  'community-service/events/examples/community.space.proposal-settled.v1/invalid-zero-active-members.json': '/data/activeMemberCountSnapshot: minimum 1',
+  'community-service/events/examples/community.space.proposal-settled.v1/invalid-non-utc-closes-at.json': '/data/closesAt: pattern Z$',
+  'community-service/events/examples/community.space.proposal-settled.v1/invalid-missing-quorum-required.json': '필수 속성 누락 quorumRequired',
+  'community-service/events/examples/community.membership.rejoin-restricted.v1/invalid-reason-removed.json': '/data/restrictionReason: const "EXPULSION_CONFIRMED"',
+  'community-service/events/examples/community.membership.rejoin-restricted.v1/invalid-missing-source-case.json': '필수 속성 누락 sourceCaseId',
+  'community-service/events/examples/community.membership.rejoin-restricted.v1/invalid-zero-duration.json': '/data/durationDays: minimum 1',
+  'community-service/events/examples/community.membership.rejoin-restricted.v1/invalid-fee-field-not-allowed.json': '허용되지 않은 속성 filingFeeAmount',
+  'community-service/events/examples/community.membership.rejoin-restriction-lifted.v1/invalid-retrial-without-ref.json': '/data/retrialReferenceId: type string 기대',
+  'community-service/events/examples/community.membership.rejoin-restriction-lifted.v1/invalid-admin-without-audit-id.json': '/data/adminAuditRequestId: type string 기대',
+  'community-service/examples/official-space-policy.v1/invalid-succession-enabled.json': '/successionEligible: const false',
+  'community-service/examples/official-space-policy.v1/invalid-ai-management-allowed.json': '/aiManagementRolesAllowed: const false',
+  'community-service/examples/official-space-policy.v1/invalid-ai-action-member-remove.json': '/aiAllowedActions/0: enum',
+  'community-service/examples/official-space-policy.v1/invalid-unknown-official-kind.json': '/officialKind: enum',
+  'community-service/examples/official-space-policy.v1/invalid-active-integration-before-dl-so01.json': '/postingIntegrationStatus: const "PLANNED"',
+};
+
+const t0Path = path.resolve(v020Dir, '../v0.1.0-draft/tools/validate-contracts.mjs');
+const schemaInvalidFiles = files.filter((f) => /[\\/]examples[\\/][^\\/]+[\\/]invalid-[^\\/]+\.json$/.test(f));
+check(schemaInvalidFiles.length === Object.keys(EXPECTED_SCHEMA_INVALID).length,
+  `F 스키마 무효 예시 전수 등록(${schemaInvalidFiles.length}건)`);
+if (fs.existsSync(t0Path)) {
+  const t0Args = [t0Path, ROOT];
+  if (yamlPath) t0Args.push('--yaml', yamlPath);
+  let t0Out = '';
+  try {
+    t0Out = execFileSync(process.execPath, t0Args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    t0Out = `${err.stdout || ''}\n${err.stderr || ''}`;
+  }
+  const actualReasons = new Map();
+  for (const line of t0Out.split('\n')) {
+    const m = line.match(/^PASS\s+example\s+(\S+)\s+실패 기대 → 거부됨:\s+(.+)$/);
+    if (m) actualReasons.set(m[1], m[2]);
+  }
+  for (const f of schemaInvalidFiles) {
+    const r = rel(f);
+    const expected = EXPECTED_SCHEMA_INVALID[r];
+    const actual = actualReasons.get(r) || '';
+    check(Boolean(expected) && actual.includes(expected),
+      `F 스키마 무효 기대 오류 일치 ${r}`, `기대="${expected}", 실제="${actual || '(미검출)'}"`);
+  }
+} else {
+  bad(`F T-0 검증기 경로 없음: ${t0Path}`);
+}
+
+// ---------- G. 문서 규칙·교차 참조 및 공개 저장소 안전 검사 ----------
 const errDoc = readText('ERROR_CODES.md');
 const EXPECTED_ERRORS = [
   'COMMUNITY_SUCCESSION_NOT_FOUND',
@@ -378,6 +537,29 @@ const readmeDoc = readText('README.md');
 for (const fl of REQUIRED_FLAGS) {
   check(readmeDoc.includes(`\`${fl}\``), `G README.md에 flag ${fl} 문서화`);
 }
+check(readmeDoc.includes('구현 PR 분할 순서'), 'G README.md에 구현 PR 분할 순서 문서화');
+
+const svDoc = readText('SUCCESSION_AND_VOTING.md');
+check(/ceil\(activeMemberCountSnapshot\s*\*\s*quorumPercent\s*\/\s*100\)/.test(svDoc) && /max\(1,\s*ceil/.test(svDoc) &&
+  !/floor\(activeMemberCountSnapshot\s*\*\s*quorumPercent\s*\/\s*100\)/.test(svDoc),
+  'G SUCCESSION_AND_VOTING.md 정족수 올림·최소 1명 산식 유지');
+check(/approveCount > rejectCount/.test(svDoc) && !/approveCount >= rejectCount/.test(svDoc) &&
+  /동률은 부결/.test(svDoc) && !/동률은 가결/.test(svDoc),
+  'G SUCCESSION_AND_VOTING.md 찬성 과반·동률 부결 규칙 유지');
+check(/space_manager_liveness/.test(svDoc) && /liveness_feed_watermark/.test(svDoc) && /안전 정지/.test(svDoc),
+  'G SUCCESSION_AND_VOTING.md 운영자·부운영자 접속 날짜 저장 및 공급 장애 안전 정지 규칙 유지');
+check(/space_succession_one_active_idx/.test(svDoc) && /retry-cooldown-days/.test(svDoc),
+  'G SUCCESSION_AND_VOTING.md 공간당 진행 중 승계 1건 제약 및 재개시 대기 규칙 유지');
+
+const roDoc = readText('REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md');
+check(/targetJoinedAt/.test(roDoc) && /reason: "REMOVED"/.test(roDoc) && /플랫폼 관리자에게 알림/.test(roDoc),
+  'G REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md targetJoinedAt·member-left.v1 REMOVED·OWNER 추방 관리자 알림 유지');
+
+const narrowIndependentHits = files
+  .filter((f) => /\.(md|ya?ml|json)$/.test(f))
+  .filter((f) => /15명\s*미만\s*독립\s*모임/.test(fs.readFileSync(f, 'utf8')))
+  .map(rel);
+check(narrowIndependentHits.length === 0, 'G DC-06 독립 모임 범위 오기("15명 미만 독립 모임") 없음', narrowIndependentHits.join(', '));
 
 const FORBIDDEN_PATTERNS = [/BEGIN\s+PRIVATE\s+KEY/, /ghp_[A-Za-z0-9]{20,}/, /sk-[A-Za-z0-9]{20,}/];
 const secretHits = files

@@ -17,7 +17,7 @@
     "restrictionReason": "EXPULSION_CONFIRMED",
     "sourceOrigin": "DELIBERATION_JURY",
     "sourceCaseId": "019b7000-0000-7000-8000-00000000b101",
-    "targetMembershipVersion": 2,
+    "targetJoinedAt": "2026-12-01T00:00:00Z",
     "durationDays": 0,
     "restrictedAt": "2026-12-30T00:00:00Z",
     "restrictedUntil": "2027-03-30T00:00:00Z",

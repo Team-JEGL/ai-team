@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:community-service:schema:official-space-policy:1.0.0",
-  "title": "official-space-policy.v1 — AI 공식 모임 3종 정책 경계",
-  "description": "출시 AI 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교)에 대한 community-service 정책 경계. 운영자/서버만 개설·관리하고 AI는 관리 권한 없이 공지·안내 게시(DL-SO01·DL-AI03 예정)만 허용하며 14일 미접속 자동 승계에서 제외된다.",
+  "title": "official-space-policy.v1 — AI 공식 모임 3종 정책 상세(관리자·내부 서비스용)",
+  "description": "출시 AI 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교)에 대한 community-service 관리자·내부 서비스용 정책 상세 스키마. 운영자/서버만 개설·관리하고 AI는 관리 권한 없이 공지·안내 게시(DL-SO01·DL-AI03 예정)만 허용하며 14일 미접속 자동 승계에서 제외된다.",
   "x-decision": [
     "Duet-D23",
     "D-V41-28",

@@ -9,8 +9,8 @@ info:
   version: 0.3.0
   description: |
     Wave 2 DL-CM01 계약 초안(community-v0.3.0). `community-v0.2.0`과 `community-service` main(`317b936`) 위에서
-    (1) 운영자 14일 미접속 자동 승계·선출(7+3+3일, Duet-D22),
-    (2) 일반 모임 안건 투표(정족수 30%·활동 구성원 정의 계약 제안, Duet-D24·DC-06),
+    (1) 운영자 14일 미접속 자동 승계·선출(7+3+3일, Duet-D22, D-V41-129, D-V41-130),
+    (2) 일반 모임 안건 투표(정족수 30%·최근 30일 모임 내 활동 구성원 분모·개설 시점 재적자 투표, Duet-D24·DC-06·D-V41-131),
     (3) 추방 후 90일 재가입 제한(Duet-D26·D-V41-73),
     (4) AI 공식 모임 3종 정책 경계(Duet-D23·D-V41-28)를 정의한다.
 
@@ -18,7 +18,7 @@ info:
     AI 공지 게시(DL-SO01)·AI 실행기(DL-AI03)·web-bff 중계(DL-BF01)는 본 계약에서 구현하지 않고 `예정`으로 분리한다.
 
     **시각 기준:** 모든 시각은 UTC `Instant`(`Z`), 기간은 반열린 구간 `[startsAt, endsAt)`이다.
-    **개인정보 최소화:** IP·User-Agent·기기·원 세션·세밀한 접속 이력은 수집·노출하지 않는다(D-V41-70·D-V41-124).
+    **접속 날짜 예외(D-V41-129):** 운영자(`OWNER`)·부운영자(`ADMIN`)의 마지막 접속 날짜 1개(`YYYY-MM-DD`)만 별도 동의 없이 저장·안내문 고지한다(`D-V41-70`의 한정 예외). 시각·IP·User-Agent·기기·원 세션·이력은 수집·노출하지 않으며 90일 삭제(`D-V41-124`)를 유지한다.
   x-decision:
     - D-V41-17
     - D-V41-28
@@ -31,6 +31,9 @@ info:
     - D-V41-97
     - D-V41-118
     - D-V41-124
+    - D-V41-129
+    - D-V41-130
+    - D-V41-131
     - Duet-D22
     - Duet-D23
     - Duet-D24
@@ -52,19 +55,21 @@ paths:
       operationId: getSpaceSuccession
       summary: 공간 운영자 승계·선출 상태 조회 (현재 멤버)
       description: |
-        현재 진행 중이거나 가장 최근에 종결된 운영자 승계·선출 상태를 반환한다(Duet-D22).
+        현재 진행 중이거나 가장 최근에 종결된 운영자 승계·선출 상태를 반환한다(Duet-D22, D-V41-129, D-V41-130).
         현재 멤버(`SPACE_VIEW`)만 조회 가능하며 비멤버·종료 공간 내부 기록은 404 `COMMUNITY_SPACE_NOT_FOUND`로 숨긴다.
         승계·선출 이력이 없으면 404 `COMMUNITY_SUCCESSION_NOT_FOUND`.
-        접속 시각 원문이나 세션 정보는 절대 노출하지 않고 일수·단계 시각만 반환한다(D-V41-70·D-V41-124).
+        접속 날짜 원문·시각·세션 정보는 노출하지 않고 일수·단계 시각만 반환한다(D-V41-129·D-V41-124).
+        접속 날짜가 없거나 공급이 지연·중단된 동안에는 승계를 개시·진행하지 않는다.
       x-decision:
         - Duet-D22
-        - D-V41-70
         - D-V41-124
+        - D-V41-129
+        - D-V41-130
       x-pending-decision:
         - CM03-D01
         - CM03-D02
-        - CM03-D03
         - CM03-D04
+        - CM03-D13
       x-feature-flags:
         - name: community.governance.succession
           default: false
@@ -109,6 +114,61 @@ paths:
   /api/v1/spaces/{spaceId}/succession/candidates:
     parameters:
       - $ref: '#/components/parameters/SpaceId'
+    get:
+      operationId: listSuccessionCandidates
+      summary: 운영자 선출 후보 목록 조회 (현재 멤버)
+      description: |
+        현재 진행 중인(또는 최근 종결된) 운영자 선출의 후보 목록을 등록순 커서 페이지로 반환한다(Duet-D22).
+        현재 멤버(`SPACE_VIEW`)만 조회 가능하며 비멤버·종료 공간은 404 `COMMUNITY_SPACE_NOT_FOUND`,
+        진행·조회 가능한 선출이 없으면 404 `COMMUNITY_SUCCESSION_NOT_FOUND`다.
+      x-decision:
+        - Duet-D22
+      x-pending-decision:
+        - CM03-D04
+      x-feature-flags:
+        - name: community.governance.succession
+          default: false
+      security:
+        - platformOidc:
+            - community.space:read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/SuccessionCandidateStatus'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: 선출 후보 커서 페이지
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessionCandidatePage'
+              examples:
+                activeCandidates:
+                  value:
+                    items:
+                      - successionId: 019b7000-0000-7000-8000-00000000c101
+                        spaceId: 019b7000-0000-7000-8000-00000000f201
+                        userId: 019b7000-0000-7000-8000-00000000a002
+                        status: ACTIVE
+                        statement: 주 1회 정기 모임을 꾸준히 이어가겠습니다.
+                        registeredAt: '2026-12-27T01:00:00Z'
+                    nextCursor: null
+                    hasNext: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     post:
       operationId: registerSuccessionCandidate
       summary: 운영자 선출 후보 등록 (CANDIDACY 단계, 현재 멤버)
@@ -220,7 +280,7 @@ paths:
       operationId: castSuccessionBallot
       summary: 운영자 선출 투표 (VOTING 단계, 1인 1표)
       description: |
-        `VOTING` 단계(`now < phaseEndsAt`) 중 현재 재적 구성원이 유효 후보 1명에게 투표한다(Duet-D22).
+        `VOTING` 단계(`now < phaseEndsAt`) 중 현재 재적 구성원이 `listSuccessionCandidates`의 활성 후보 1명에게 투표한다(Duet-D22).
         `spaces.lock(spaceId)`로 마감·탈퇴·추방과 직렬화한다.
         중복 투표(다른 `Idempotency-Key`)는 409 `COMMUNITY_ALREADY_VOTED`, 마감 경과는 409 `COMMUNITY_SUCCESSION_PHASE_CLOSED`.
       x-decision:
@@ -288,16 +348,18 @@ paths:
       operationId: createSpaceProposal
       summary: 일반 모임 안건 발의 (정족수 30%, 추방·제재 제외)
       description: |
-        일반 모임 안건(`proposalCategory: GENERAL_AGENDA`)을 개설한다(Duet-D24, DC-06).
-        추방·제재는 7인 무작위 배심(`Duet-D25`, `DL-D01a` 예정) 또는 15명 미만 독립 모임 운영자 모더레이션(`Duet-D27`, `DL-D01b` 예정) 소관이므로 본 경로에서 금지된다(403 `COMMUNITY_PROPOSAL_SCOPE_FORBIDDEN`).
+        일반 모임 안건(`proposalCategory: GENERAL_AGENDA`)을 개설한다(Duet-D24, DC-06, D-V41-131).
+        추방·제재는 7인 무작위 배심(`Duet-D25`, `DL-D01a` 예정; 활동 15명 미만 공간 연결 모임은 상위 채널 배심 풀) 또는
+        공간에 연결되지 않은 독립 모임의 운영자 모더레이션(`Duet-D27`, `DL-D01b` 예정) 소관이므로 본 경로에서 금지된다(403 `COMMUNITY_PROPOSAL_SCOPE_FORBIDDEN`).
         AI 공식 모임 3종의 소유권·폐쇄 변경 안건도 금지된다(Duet-D23).
-        개설 시점 `openedAt`의 활동 구성원 수(`activeMemberCountSnapshot`, 계약 제안 `CM03-D05`)를 스냅샷 고정하고 `quorumRequired = max(1, ceil(active * 30 / 100))`(`계약 제안`, `CM03-D06`)을 계산한다.
+        정족수 30% 분모(`activeMemberCountSnapshot`)는 개설 시점 `openedAt` 기준 최근 30일 안에 그 모임에서 활동한 구성원 수로 고정하며(`D-V41-131`),
+        `quorumRequired = max(1, ceil(active * 30 / 100))`(`계약 제안`, `CM03-D06`)을 계산한다.
         활동 구성원이 0명이면 409 `COMMUNITY_NO_ACTIVE_MEMBERS`.
       x-decision:
         - Duet-D24
         - D-V41-72
+        - D-V41-131
       x-pending-decision:
-        - CM03-D05
         - CM03-D06
         - CM03-D08
       x-feature-flags:
@@ -425,6 +487,7 @@ paths:
       description: 안건 상세와 스냅샷 정족수·득표 집계를 반환한다. 개별 투표자의 선택은 비공개로 두며 집계만 노출한다.
       x-decision:
         - Duet-D24
+        - D-V41-131
       x-feature-flags:
         - name: community.governance.voting
           default: false
@@ -461,13 +524,16 @@ paths:
           $ref: '#/components/schemas/Uuid7'
     post:
       operationId: castProposalBallot
-      summary: 일반 안건 투표 (1인 1표, 반열린 마감 [openedAt, closesAt))
+      summary: 일반 안건 투표 (1인 1표, 개설 시점 재적자 전원, 반열린 마감 [openedAt, closesAt))
       description: |
-        현재 재적 구성원이 `OPEN` 안건(`now < closesAt`)에 찬성(`APPROVE`)·반대(`REJECT`)·기권(`ABSTAIN`) 중 하나를 투표한다(Duet-D24).
+        안건 개설 시점(`openedAt`)에 해당 공간에 재적(`joined_at <= openedAt`)했고 투표 시점에도 계속 재적(`ended_at IS NULL`)인
+        구성원 모두가 `OPEN` 안건(`now < closesAt`)에 찬성(`APPROVE`)·반대(`REJECT`)·기권(`ABSTAIN`) 중 하나를 투표한다(Duet-D24, D-V41-131).
+        최근 30일 비활동 구성원의 표도 정족수(`totalBallotsCast`)에 포함한다(`D-V41-131`). `openedAt` 이후 신규 가입자는 403 `COMMUNITY_PERMISSION_DENIED`.
         `spaces.lock(spaceId)`로 마감·탈퇴·추방·공간 종료와 직렬화한다.
         마감 경과 시 409 `COMMUNITY_VOTING_CLOSED`, 중복 투표(다른 `Idempotency-Key`)는 409 `COMMUNITY_ALREADY_VOTED`.
       x-decision:
         - Duet-D24
+        - D-V41-131
       x-pending-decision:
         - CM03-D06
         - CM03-D07
@@ -535,13 +601,14 @@ paths:
       description: |
         해당 공간의 추방 후 90일 재가입 제한 레코드를 조회한다(Duet-D26, D-V41-73).
         `MEMBER_REMOVE` 권한 보유자(`OWNER`·`ADMIN`)만 조회 가능하며 일반 `MEMBER`는 403 `COMMUNITY_PERMISSION_DENIED`, 비멤버는 404.
-        배심 판정 원문·증거·신고자 정보는 저장·노출하지 않으며 사건 참조 ID(`sourceCaseId`)와 만료 시각만 반환한다.
+        배심 판정 원문·증거·신고자 정보는 저장·노출하지 않으며 사건 참조 ID(`sourceCaseId`), 가입 회차 시각(`targetJoinedAt`), 만료 시각만 반환한다.
       x-decision:
         - Duet-D26
         - D-V41-73
         - D-V41-93
       x-pending-decision:
         - CM03-D09
+        - CM03-D14
       x-feature-flags:
         - name: community.membership.rejoin-restriction
           default: false
@@ -573,7 +640,7 @@ paths:
                         restrictionReason: EXPULSION_CONFIRMED
                         sourceOrigin: DELIBERATION_JURY
                         sourceCaseId: 019b7000-0000-7000-8000-00000000b101
-                        targetMembershipVersion: 2
+                        targetJoinedAt: '2026-12-01T00:00:00Z'
                         durationDays: 90
                         restrictedAt: '2026-12-30T00:00:00Z'
                         restrictedUntil: '2027-03-30T00:00:00Z'
@@ -634,9 +701,9 @@ paths:
       operationId: getSpaceOfficialPolicy
       summary: AI 공식 모임 3종 정책 경계 조회 (현재 멤버)
       description: |
-        해당 공간이 AI 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교) 중 하나인지와 정책 경계를 반환한다(Duet-D23, D-V41-28).
-        실제 공지·안내 게시글 작성(`DL-SO01`)과 AI 실행기(`DL-AI03`)는 모두 `예정`이며 본 API는 `community-service`의 소유·권한 경계만 제공한다.
-        일반 모임이면 404 `COMMUNITY_SPACE_NOT_FOUND`(또는 일반 공간용 404)이며 비멤버에게 존재를 드러내지 않는다.
+        해당 공간이 AI 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교) 중 하나인지와 일반 멤버용 정책 경계 메타를 반환한다(Duet-D23, D-V41-28).
+        실제 공지·안내 게시글 작성(`DL-SO01`)과 AI 실행기(`DL-AI03`)는 모두 `예정`이다.
+        일반 모임이거나 비멤버에게는 404 `COMMUNITY_SPACE_NOT_FOUND`로 응답한다.
       x-decision:
         - Duet-D23
         - D-V41-28
@@ -650,13 +717,67 @@ paths:
             - community.space:read
       responses:
         '200':
-          description: AI 공식 모임 정책 경계
+          description: AI 공식 모임 일반 멤버용 정책 경계
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/OfficialSpacePolicy'
               examples:
                 newcomerWelcome:
+                  value:
+                    spaceId: 019b7000-0000-7000-8000-00000000f301
+                    officialKind: NEWCOMER_WELCOME
+                    managedBy: PLATFORM_SYSTEM
+                    successionEligible: false
+                    aiManagementRolesAllowed: false
+                    aiAllowedActions:
+                      - ANNOUNCEMENT_POST
+                      - GUIDANCE_POST
+                    postingIntegrationStatus: PLANNED
+                    executorIntegrationStatus: PLANNED
+                    updatedAt: '2026-12-30T00:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /api/v1/internal/spaces/{spaceId}/official-policy:
+    parameters:
+      - $ref: '#/components/parameters/SpaceId'
+    get:
+      operationId: getSpaceOfficialPolicyInternal
+      summary: AI 공식 모임 3종 정책 경계 내부 조회 (서비스 전용)
+      description: |
+        `social-service`(`DL-SO01`, 예정) 등 데이터 소유 서비스가 `client_credentials` 서비스 토큰으로 공식 모임 정책 상세를 조회하는 내부 경로다(Duet-D23, D-V41-28).
+        사용자 토큰은 거부한다. 신규 scope를 만들지 않고 기존 `community.access:check` scope를 사용한다(별도 scope 분리 여부는 `COMPATIBILITY.md` §4 및 `CM03-D10` 참조).
+      x-decision:
+        - Duet-D23
+        - D-V41-28
+      x-pending-decision:
+        - CM03-D10
+      x-feature-flags:
+        - name: community.official-ai-spaces
+          default: false
+      security:
+        - platformOidc:
+            - community.access:check
+      responses:
+        '200':
+          description: AI 공식 모임 정책 상세(내부 서비스용)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfficialSpacePolicyDetail'
+              examples:
+                internalNewcomerWelcome:
                   value:
                     spaceId: 019b7000-0000-7000-8000-00000000f301
                     officialKind: NEWCOMER_WELCOME
@@ -735,11 +856,11 @@ paths:
                   reason: 잘못된 공식 모임 종류
       responses:
         '200':
-          description: 공식 모임 정책 경계 저장 완료
+          description: 공식 모임 정책 상세 저장 완료
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/OfficialSpacePolicy'
+                $ref: '#/components/schemas/OfficialSpacePolicyDetail'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1164,6 +1285,22 @@ components:
           $ref: '#/components/schemas/Instant'
       additionalProperties: false
 
+    SuccessionCandidatePage:
+      type: object
+      required: [items, nextCursor, hasNext]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuccessionCandidate'
+        nextCursor:
+          type:
+            - string
+            - 'null'
+        hasNext:
+          type: boolean
+      additionalProperties: false
+
     SuccessionBallotRequest:
       type: object
       required:
@@ -1299,6 +1436,7 @@ components:
         activeMemberCountSnapshot:
           type: integer
           minimum: 1
+          description: 개설 시점 기준 최근 30일 내 해당 모임 활동 구성원 수(D-V41-131)
         quorumRequired:
           type: integer
           minimum: 1
@@ -1397,7 +1535,7 @@ components:
         - restrictionReason
         - sourceOrigin
         - sourceCaseId
-        - targetMembershipVersion
+        - targetJoinedAt
         - durationDays
         - restrictedAt
         - restrictedUntil
@@ -1419,9 +1557,9 @@ components:
           $ref: '#/components/schemas/RejoinRestrictionOrigin'
         sourceCaseId:
           $ref: '#/components/schemas/Uuid7'
-        targetMembershipVersion:
-          type: integer
-          minimum: 1
+        targetJoinedAt:
+          $ref: '#/components/schemas/Instant'
+          description: 추방 대상 가입 회차 식별 시각(space_membership.joined_at). 역할 변경 시 증가하는 membershipVersion은 사용하지 않는다.
         durationDays:
           type: integer
           minimum: 1
@@ -1490,6 +1628,46 @@ components:
 
     OfficialSpacePolicy:
       type: object
+      description: 일반 멤버 조회용 AI 공식 모임 정책 경계 메타
+      required:
+        - spaceId
+        - officialKind
+        - managedBy
+        - successionEligible
+        - aiManagementRolesAllowed
+        - aiAllowedActions
+        - postingIntegrationStatus
+        - executorIntegrationStatus
+        - updatedAt
+      properties:
+        spaceId:
+          $ref: '#/components/schemas/Uuid7'
+        officialKind:
+          $ref: '#/components/schemas/OfficialSpaceKind'
+        managedBy:
+          $ref: '#/components/schemas/OfficialSpaceManagerType'
+        successionEligible:
+          const: false
+        aiManagementRolesAllowed:
+          const: false
+        aiAllowedActions:
+          type: array
+          minItems: 1
+          maxItems: 2
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/AiOfficialSpaceAction'
+        postingIntegrationStatus:
+          $ref: '#/components/schemas/IntegrationStatus'
+        executorIntegrationStatus:
+          $ref: '#/components/schemas/IntegrationStatus'
+        updatedAt:
+          $ref: '#/components/schemas/Instant'
+      additionalProperties: false
+
+    OfficialSpacePolicyDetail:
+      type: object
+      description: 플랫폼 관리자 및 내부 서비스 조회용 AI 공식 모임 정책 상세
       required:
         - spaceId
         - officialKind
