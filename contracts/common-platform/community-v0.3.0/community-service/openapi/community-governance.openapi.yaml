@@ -61,7 +61,7 @@ paths:
         승계·선출 이력이 없으면 404 `COMMUNITY_SUCCESSION_NOT_FOUND`.
         접속 날짜 원문·시각·세션 정보는 노출하지 않고 일수·단계 시각만 반환한다(D-V41-129·D-V41-124).
         공급 지연·노후 관측(`last_observed_date`, 접속일이 아닌 공급 측 관측 완료일)·대상자 미확인·장애 뒤 재동기화 미완료 상태에서는 승계를 개시·진행하지 않는다.
-        접속 날짜가 없다는 사실만으로는 미접속으로 보지 않으며, 공급이 대상자별로 확인한 14일 이상 미접속만 인정한다.
+        접속 날짜가 없다는 사실만으로는 미접속으로 보지 않으며, 공급이 대상자별로 관측을 끝낸 14일 이상 미접속만 인정하고 확정 직전에 다시 조회한다.
         **활성화 조건:** `community.governance.auto-succession`과 `community.governance.succession-election` 중 하나라도 `true`이면 활성화되고,
         둘 다 `false`이면 409 `COMMUNITY_FEATURE_DISABLED`다. 켜진 기능이 만든 기록만 생기며, 조회 활성화가 다른 쪽 기능을 켜지는 않는다.
       x-succession-policy:

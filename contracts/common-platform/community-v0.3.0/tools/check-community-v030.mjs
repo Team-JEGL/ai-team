@@ -601,6 +601,7 @@ for (const fl of ALL_DOC_FLAGS) {
 }
 check(readmeDoc.includes('구현 PR 분할 순서'), 'G README.md에 구현 PR 분할 순서 문서화');
 
+let dpRow;
 // 확정 수치·핵심 안전 규칙 검증 (구조화된 표·수치·금지 반전 위주, 문장 전체 고정 금지)
 {
   const scopeVoteRow = readmeDoc.split('\n').find((l) => /^\|\s*2\s*\|/.test(l)) || '';
@@ -612,7 +613,7 @@ check(readmeDoc.includes('구현 PR 분할 순서'), 'G README.md에 구현 PR �
   check(tableRow(readmeDoc, '`community.voting.default-duration`').includes('`P3D`'), 'G README.md 설정값 default-duration = P3D(72시간)');
   check(tableRow(readmeDoc, '`community.rejoin-restriction.duration`').includes('`P90D`'), 'G README.md 설정값 rejoin-restriction.duration = P90D(90일)');
 
-  const dpRow = (id) => dpMd.split('\n').find((l) => new RegExp(`^\\|\\s*\`?${id}\`?\\s*\\|`).test(l)) || '';
+  dpRow = (id) => dpMd.split('\n').find((l) => new RegExp(`^\\|\\s*\`?${id}\`?\\s*\\|`).test(l)) || '';
   check(dpRow('Duet-D24').includes('30%') && dpRow('D-V41-131').includes('30%') && dpRow('CM03-D06').includes('30%'),
     'G DECISIONS_PENDING.md 정족수 30% 유지');
   check(dpRow('D-V41-131').includes('30일') && dpRow('CM03-D06').includes('30일'),
@@ -715,8 +716,8 @@ check(opById.getSpaceSuccession.op['x-feature-flag-mode'] === 'ANY' && opById.ge
 {
   const ddl = svDoc.match(/space_manager_liveness\((user_id[^)]*)\)/)?.[1] || '';
   check(deepEqual(ddl.split(',').map((c) => c.trim()),
-    ['user_id UUID PRIMARY KEY', 'last_active_date DATE', 'observation_started_date DATE', 'supply_confirmed_through_date DATE']),
-    'G space_manager_liveness는 날짜 컬럼 3개만 사용(시각·갱신 시각 컬럼 없음)', ddl);
+    ['user_id UUID PRIMARY KEY', 'appointment_no BIGINT NOT NULL', 'last_active_date DATE', 'observation_started_date DATE', 'supply_confirmed_through_date DATE']),
+    'G space_manager_liveness는 임명 회차 번호와 날짜 컬럼 3개만 사용(시각·갱신 시각 컬럼 없음)', ddl);
   const sec42 = section(svDoc, '4.2');
   const cols = Object.fromEntries(tableRows(sec42).map((r) => [r[0], r]));
   check(/직접 인증 요청/.test(cols.last_active_date?.[2] || '') &&
@@ -735,7 +736,22 @@ check(opById.getSpaceSuccession.op['x-feature-flag-mode'] === 'ANY' && opById.ge
   check(comparisons(sec43, 'resync_required').includes('== false') && /resync_required == false일 때만/.test(plain(sec43)) &&
     !/resync_required\s*(==\s*true|!=\s*false)/.test(plain(sec43)), 'G resync_required == false일 때만 승계 진행');
   checkComparisons(sec44, 'currentDate - supply_confirmed_through_date', ['> maxLagDays'], '대상자별 공급 확인일 비교식');
-  checkComparisons(sec44, 'currentDate - inactiveSince', ['>= 14'], '장기 미접속 확인 비교식');
+  checkComparisons(sec44, 'confirmedInactiveDays', ['== supply_confirmed_through_date', '>= 14'], '장기 미접속 확인 비교식');
+  check(/confirmedInactiveDays = supply_confirmed_through_date - inactiveSince/.test(plain(sec44)) &&
+    !/currentDate - (inactiveSince|lastActiveDate)/.test(plain(svDoc)), 'G 미접속 일수는 오늘이 아니라 관측 완료일까지만 계산');
+  // 확정 직전 조회: 교체 방향 전이 5종 모두에 적용하고, 실패하면 전이하지 않아야 한다
+  const finalCheck = sec43.split('\n').slice(sec43.split('\n').findIndex((l) => /^5\. /.test(l)));
+  const finalRule = finalCheck[0] || '';
+  const replacing = ['AUTO_SUCCEEDED', 'VACANCY_GRACE', 'CANDIDACY', 'VOTING', 'ELECTED'];
+  const sec12Rule = section(svDoc, '1.2').split('\n').find((l) => /확정 직전 조회:/.test(plain(l)) && !l.startsWith('|')) || '';
+  check(replacing.every((t) => finalRule.includes(t) && sec12Rule.includes(t)), 'G 교체 방향 전이 5종 모두 확정 직전 조회 적용');
+  const failure = plain(finalCheck.find((l) => /조회 실패/.test(l)) || '');
+  check(/회차 불일치/.test(failure) && /final-check-max-age/.test(failure) && /전이하지 않/.test(failure), 'G 확정 직전 조회 실패·지연 시 전이 금지');
+  check(finalCheck.some((l) => /lastActiveDate/.test(l) && /오늘 접속/.test(l) && /포함한다/.test(plain(l))) &&
+    finalCheck.some((l) => /spaces\.lock/.test(l) && /다시 판정/.test(l)), 'G 확정 직전 조회는 오늘 접속을 포함하고 잠금 안에서 재판정');
+  const epoch = sentences(section(svDoc, '4.2')).filter((x) => /appointmentNo/.test(x) && /appointment_no/.test(x));
+  check(epoch.length > 0 && epoch.every((x) => /같을 때만/.test(x) && /다르거나 없으면[^.]*버린다/.test(x)), 'G 임명 회차가 다른 공급 응답 거부');
+  check(/appointmentNo/.test(dpRow('CM03-D01')) && /확정 직전 조회/.test(dpRow('CM03-D01')), 'G CM03-D01에 임명 회차·확정 직전 조회 공급 요구 사항 명시');
   checkComparisons(sec44, 'currentDate - last_active_date', ['< 14'], '활동 중(적격 부운영자) 비교식');
   checkComparisons(svDoc, 'currentDate - last_active_date', ['< 14', '> 90'], '문서 전체 접속 날짜 비교식(활동 14일 미만·삭제 90일 초과)');
   check(/inactiveSince = GREATEST\(last_active_date, observation_started_date\)/.test(plain(sec44)), 'G 관측 시작 전 기간을 미접속 일수에서 제외');

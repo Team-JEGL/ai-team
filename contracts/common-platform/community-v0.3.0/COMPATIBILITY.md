@@ -66,7 +66,7 @@
 
 | 구분 | 후보 이름 | 용도 | 필요 시점 |
 |---|---|---|---|
-| **scope 후보** | `auth.liveness.internal:read` (`CM03-D01` 확정 시) | `svc-community`가 **`OWNER`·`ADMIN` 대상자만** 대상으로 일 단위 마지막 접속 날짜(`YYYY-MM-DD`, 만료·폐기 세션 포함, `D-V41-129`)와 관측 시작일·관측 완료일을 조회하기 위한 `client_credentials` 서비스 전용 scope(전체 계정 저장·조회 금지, 대상자 등록·역할 해제 시 삭제 방식은 `CM03-D01` 선행 설계 항목) | PR 2(접속 날짜 수신) 전 `DL-A01` |
+| **scope 후보** | `auth.liveness.internal:read` (`CM03-D01` 확정 시) | `svc-community`가 **`OWNER`·`ADMIN` 대상자만** 대상으로 일 단위 마지막 접속 날짜(`YYYY-MM-DD`, 만료·폐기 세션 포함, `D-V41-129`)와 관측 시작일·관측 완료일·임명 회차 번호를 동기화하고 확정 직전에 조회하기 위한 `client_credentials` 서비스 전용 scope(전체 계정 저장·조회 금지, 대상자 등록·역할 해제 시 삭제 방식은 `CM03-D01` 선행 설계 항목) | PR 2(접속 날짜 수신) 전 `DL-A01` |
 | **scope 클라이언트 부여 후보** | 기존 `community.access:check`에 `svc-social` 추가 *(또는 별도 `community.official-policy:read` scope 분리 검토)* | `social-service`(`DL-SO01`)가 AI 공식 모임 공지 게시 전 `decideSpaceAccess`와 `getSpaceOfficialPolicyInternal` 호출 | `DL-SO01` 착수 시 `DL-A01` |
 | **scope 클라이언트 부여 후보** | 기존 `community.membership:read`에 `svc-deliberation`·`svc-moderation` 추가 | 7인 배심·독립 모임 운영자 모더레이션의 멤버십·가입 시각(`joined_at`) 조회 | Wave 3 저장소 승인(`D-V41-121`) 후 |
 | **Kafka 토픽·ACL 후보** | `infrastructure` `config/kafka/topic-contracts.json`·`acls.json`의 기존 `community.space.events`·`community.membership.events` `eventTypes` 목록에 신규 4종 추가 및 `notification-service` READ ACL | 기존 토픽 재사용(신규 토픽 불필요) | `community-service` DL-CM01 구현 PR |
