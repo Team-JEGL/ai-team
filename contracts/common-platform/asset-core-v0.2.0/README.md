@@ -2,7 +2,7 @@
 
 Wave 2 `DL-AS01a` 1단계 계약 초안이다. [asset-core-v0.1.0](../asset-core-v0.1.0/README.md)을 수정하지 않고 보존한 채, 다중 재화 지갑 구조를 유지하면서 기본 공통 재화의 정식 `currencyId`(`POINT`, 표시 이름 `G`, 내부 이름 `POINT` 유지), v0.1.0 호환·전환·롤백 규칙, 발행·회수 주간 지표 집계 정의, 0원 가상 원장(`DL-AS01b` `예정`) 및 feature flag OFF 유지 경계를 정의한다. 개설권 예약·확정·해제·fence·보상은 [asset-opening-v0.1.0](../asset-opening-v0.1.0/README.md)이 정의하며 이 계약은 그 경로를 바꾸지 않는다.
 
-근거 문서는 [DUET_LAB_IMPLEMENTATION_PLAN.md](../../../docs/common-platfom/DUET_LAB_IMPLEMENTATION_PLAN.md) §2.3(61~63행)·§4 `DL-AS01a` 행(146행), [DECISIONS.md](../../../docs/common-platfom/DECISIONS.md)(`D-V41-29`, `D-V41-98`~`103`, `D-V41-116`~`118`, `D-V41-123`, `Duet-D01`, `Duet-D21`), [E6-01_ASSET_DESIGN.md](../../../docs/common-platfom/E6-01_ASSET_DESIGN.md), [MIGRATION_PLAN.md](../../../docs/common-platfom/MIGRATION_PLAN.md) §1·§3·§6이다. 계약 폴더 버전과 HTTP 경로의 `v1`은 별개다.
+근거 문서는 [DUET_LAB_IMPLEMENTATION_PLAN.md](../../../docs/common-platfom/DUET_LAB_IMPLEMENTATION_PLAN.md) §2.3(61~63행)·§4 `DL-AS01a` 행(146행), [DECISIONS.md](../../../docs/common-platfom/DECISIONS.md)(`D-V41-29`, `D-V41-98`~`103`, `D-V41-116`~`118`, `D-V41-123`, `D-V41-127`, `D-V41-128`, `Duet-D01`, `Duet-D21`), [E6-01_ASSET_DESIGN.md](../../../docs/common-platfom/E6-01_ASSET_DESIGN.md), [MIGRATION_PLAN.md](../../../docs/common-platfom/MIGRATION_PLAN.md) §1·§3·§6이다. 계약 폴더 버전과 HTTP 경로의 `v1`은 별개다.
 
 | 파일 | 내용 |
 |---|---|
@@ -11,7 +11,7 @@ Wave 2 `DL-AS01a` 1단계 계약 초안이다. [asset-core-v0.1.0](../asset-core
 | [ERROR_CODES.md](ERROR_CODES.md) | 오류 코드 12종, 판정 순서, 멱등 재현 여부, `tmp-*` 400 거부 및 두 flag OFF 규칙 |
 | [COMPATIBILITY.md](COMPATIBILITY.md) | v0.1.0 → v0.2.0 API·이벤트·DB 변경점, `tmp-*` 거부·격리·저장 행 읽기 분리 규칙, 전환 전 드레인·대사·설정 정리 순서와 롤백, 다중 재화 확장 조건, 미구현 소비자·기능(`예정`) 목록 |
 | [WEEKLY_METRICS.md](WEEKLY_METRICS.md) | 발행·회수 주간 지표(`Duet-D21`)의 집계 대상, 주 경계·시간대, 마감 유예·늦은 커밋 재집계(계약 제안), 중복 방지, 정정·백필 처리 규범 |
-| [DECISIONS_PENDING.md](DECISIONS_PENDING.md) | 확정 결정(§1), 구현 전 필수 결정(§2, `AS02-D02`·`AS02-D04` 사용자 확인 대기), 단계별 후속 결정(§3, `AS02-D01`·`D03`·`D05`~`D09` 및 상위 잔여 미결) |
+| [DECISIONS_PENDING.md](DECISIONS_PENDING.md) | 확정 결정(§1, `D-V41-127`·`D-V41-128` 포함), 구현 전 필수 결정(§2, 0건 — 모두 확정), 단계별 후속 결정(§3, `AS02-D01`·`D03`·`D05`~`D09` 및 상위 잔여 미결) |
 | `asset-service/schemas/` | JSON Schema 2020-12 2종: `currency-definition.v1`(DB `currency_definition` 시드·참조 스키마), `weekly-currency-flow-metrics.v1`(주간 지표 스냅샷 스키마) |
 | `asset-service/examples/` · `asset-service/semantic-invalid/` | JSON Schema 유효·무효 예시 및 기대 사유가 연결된 교차 필드 의미 무효 예시 |
 | [tools/check-asset-core.mjs](tools/check-asset-core.mjs) | `asset-opening-v0.1.0`·`asset-core-v0.1.0` 교차 검증, 정식 `currencyId`·`tmp-*` 거부, 두 flag OFF, 주간 지표 구조·의미 검사(주 시작 요일·`weekKey`·마감 전 `FINAL`·`revision`·`PENDING` 정정값·`byReasonCode` 중복 포함), 결정 ID·오류 코드 정합성 검사 |
@@ -21,10 +21,10 @@ Wave 2 `DL-AS01a` 1단계 계약 초안이다. [asset-core-v0.1.0](../asset-core
 | 항목 | 0.2.0 계약 | 근거 결정 |
 |---|---|---|
 | 다중 재화 구조 | 유지(`currency_definition`, `WalletBalance(ownerRef, currencyId)`, `currencyId` 필터, `WalletBalanceList`). 출시 시점 활성 재화는 기본 공통 재화 1종 | `D-V41-98`, `DUET_LAB_IMPLEMENTATION_PLAN.md` 62행 |
-| 기본 공통 재화 정식 ID | `currencyId: "POINT"`, 내부 식별자 `POINT` 유지, 정식 표시 이름 `G`, `reward-service` `POINT`·`web-bff` `pointBalance` 유지 | `D-V41-116`, `Duet-D01` |
+| 기본 공통 재화 정식 ID·단위 | `currencyId: "POINT"`, 내부 식별자 `POINT` 유지, 정식 표시 이름 `G`, **정수만 사용(`1G` 최소 단위, `precision = 0`; 5% 수수료 끝자리 처리는 `DL-AS01b`에서 결정)**, `reward-service` `POINT`·`web-bff` `pointBalance` 유지 | `D-V41-116`, `D-V41-128`, `Duet-D01` |
 | 임시 `tmp-*` 식별자 | 새 환경 API 요청·쿼리에서 `400 VALIDATION_FAILED` 거부, 목록 조회 비노출, 허용 목록 설정 금지(신규 입력 검증과 저장 행 내부 읽기는 분리). MN56 기존 `tmp-*` 데이터는 이관 없이 폐기 방침이나 실제 조회·폐기는 별도 사용자 확인 후 실행(`AS02-D01`) | `D-V41-116`, `D-V41-98` |
 | 실제 재화 이동 제한 | **0원 가상 원장(`DL-AS01b` `예정`)과 flag OFF 유지.** 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인해야 하며(둘 다 기본 `false`), 둘 중 하나라도 OFF이면 실재화 발행·차감은 `409 ASSET_FEATURE_DISABLED`이며 잔액·원장·감사·멱등 기록 없음. 실제 `G` 잔액은 움직이지 않음 | `D-V41-118`, `D-V41-29`, `D-V41-98` |
-| 발행·회수 주간 지표 | `wallet_ledger_entry` 단일 정본 기반 재화별(`currencyId`) 주간 집계 규약(`weekly-currency-flow-metrics.v1`). `VIRTUAL_ZERO_TRANSFER`는 발행·회수 합계에서 제외하고 별도 건수로 관측. 회수율 목표 80~90%는 가설 시뮬레이션 참고치이며 하드코딩 금지, 회수율 산식·마감 유예·늦은 커밋 재집계는 계약 제안 | `Duet-D21` |
+| 발행·회수 주간 지표 | `wallet_ledger_entry` 단일 정본 기반 재화별(`currencyId`) 주간 집계 규약(`weekly-currency-flow-metrics.v1`). **한 주 시작은 월요일 0시 `Asia/Seoul`**(`D-V41-127`). `VIRTUAL_ZERO_TRANSFER`는 발행·회수 합계에서 제외하고 별도 건수로 관측. 회수율 목표 80~90%는 가설 시뮬레이션 참고치이며 하드코딩 금지, 회수율 산식·마감 유예·늦은 커밋 재집계는 계약 제안 | `Duet-D21`, `D-V41-127` |
 | 새 scope · 토픽 · ACL | 추가하지 않음. 기존 6개 scope(`clients: []` 유지), 기존 이벤트(`asset.wallet.*` 미발행) 유지 | 작업 범위 경계, `D-V41-98` |
 
 **범위 밖 (`예정` 또는 별도 작업).**

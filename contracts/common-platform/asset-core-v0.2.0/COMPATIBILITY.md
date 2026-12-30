@@ -14,7 +14,7 @@
 | `CurrencyId` 스키마 | `pattern: ^tmp-[a-z0-9]+(-[a-z0-9]+)*$` (`tmp-*`만 허용, `POINT` 거부) | `enum: [POINT]` (기본 공통 재화 `POINT` 허용, 표시 이름 `G`, **`tmp-*` 거부**) | **Breaking** (단, v0.1.0 지갑 API는 운영 flag OFF·허용 클라이언트 0개이므로 운영 소비자 영향 0건) |
 | 지갑 발행·차감 feature flag | `asset.wallet.internal-api` (`default: false`) | `asset.wallet.internal-api` (`default: false`) 및 `asset.wallet.real-currency-transfer` (`default: false`, `D-V41-118`) | 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인해야 하며, 둘 중 하나라도 OFF이면 `409 ASSET_FEATURE_DISABLED`를 반환한다 |
 | `listUserWalletBalances` 응답 | `currencyId`가 `tmp-*`인 행만 노출 | 정식 재화(`POINT`)만 노출(`tmp-*` 행 제외). `currencyId=tmp-*` 쿼리는 `400 VALIDATION_FAILED` | **Breaking** (`tmp-*` 테스트 호출 기준) |
-| `x-decision` / `x-pending-decision` | `CurrencyId`·지갑 경로에 `Q-26`·`Q-36` 미결 | 기본 재화 명칭은 `D-V41-116`·`Duet-D01` 확정 반영, 실재화 0원 가상 원장은 `D-V41-118` 확정 반영. 잔여 미결은 `Q-36`, `D-B16`, `AS02-D01`~`AS02-D09`로 분리 | 문서·메타 정비 |
+| `x-decision` / `x-pending-decision` | `CurrencyId`·지갑 경로에 `Q-26`·`Q-36` 미결 | 기본 재화 명칭(`D-V41-116`·`Duet-D01`), 실재화 0원 가상 원장(`D-V41-118`), 주간 지표 주 경계(`D-V41-127`), `G` 정수 단위 `precision = 0`(`D-V41-128`) 확정 반영. 잔여 미결은 `Q-36`, `D-B16`, `AS02-D01`·`D03`·`D05`~`D09`로 분리 | 문서·메타 정비 |
 | 인벤토리·User Lock·관리자 발급 | 개체형 `INSTANCE`만, `expiresAt` null, `asset.admin-item-grant` 기본 OFF | **동일(변경 없음)** | 하위 호환 |
 
 ### 1.2 이벤트 변경점
@@ -33,7 +33,7 @@
 
 | 테이블 / 제약 | `V1` 스키마 기준 | v0.2.0 구현 시 변경 방향 (Expand → Contract) | 직전 버전 호환 |
 |---|---|---|---|
-| `currency_definition` | `id CHECK (id ~ '^(POINT|tmp-[a-z0-9]+(-[a-z0-9]+)*)$' AND length(id) <= 40)`, `display_name`, `precision DEFAULT 0`, `active`, `created_at`, `updated_at` | **Expand(`V4+`):** `('POINT', 'G', <확정 precision>, TRUE)` 행을 멱등 시드(`ON CONFLICT (id) DO NOTHING`). `V1` CHECK는 `POINT`와 `tmp-*`를 모두 허용하므로 유지. **Contract(별도 승인 후):** 모든 환경(MN56 포함) `tmp-*` 데이터 0건 확인 뒤 CHECK에서 `tmp-*` 제거 | Expand 호환(구버전은 `tmp-*`만 노출하고 `POINT` 무시). Contract는 비호환·별도 승인 필수 |
+| `currency_definition` | `id CHECK (id ~ '^(POINT|tmp-[a-z0-9]+(-[a-z0-9]+)*)$' AND length(id) <= 40)`, `display_name`, `precision DEFAULT 0`, `active`, `created_at`, `updated_at` | **Expand(`V4+`):** `('POINT', 'G', 0, TRUE)` 행을 멱등 시드(`ON CONFLICT (id) DO NOTHING`, `D-V41-128` 확정 `precision = 0`). `V1` CHECK는 `POINT`와 `tmp-*`를 모두 허용하므로 유지. **Contract(별도 승인 후):** 모든 환경(MN56 포함) `tmp-*` 데이터 0건 확인 뒤 CHECK에서 `tmp-*` 제거 | Expand 호환(구버전은 `tmp-*`만 노출하고 `POINT` 무시). Contract는 비호환·별도 승인 필수 |
 | `wallet_balance` | PK `(owner_type, owner_id, currency_id)`, `available/reserved` 0..`2^53-1` CHECK | 스키마 변경 없음. 다중 재화 키 구조 유지. `wallet_ledger_entry`의 FK 제약 때문에 0원 가상 원장(`VIRTUAL_ZERO_TRANSFER`, `DL-AS01b` `예정`) 기록에도 해당 `(USER, owner_id, currency_id)`의 `wallet_balance` 행(예: `0/0` upsert)이 필요하다 | 호환 |
 | `wallet_ledger_entry` | `entry_type IN ('ISSUE', 'DEBIT', 'VIRTUAL_ZERO_TRANSFER')`, append-only 트리거, `(owner_type, owner_id, currency_id, entry_number DESC)` 인덱스 | **Expand(`V4+`, 선택):** 주간 지표 기간 집계를 위한 `(currency_id, created_at, entry_number)` 보조 인덱스 추가 가능. 기존 제약·append-only 트리거 유지 | 호환 |
 | `wallet_audit_record` | `action IN ('WALLET_ISSUE', 'WALLET_DEBIT', 'WALLET_VIRTUAL_ZERO_TRANSFER')`, `amount >= 0`, `entry_id UNIQUE`, append-only 트리거 | 스키마 변경 없음. `DL-AS01b`(`예정`)에서 0원 가상 원장을 기록할 때는 원장 유형(`VIRTUAL_ZERO_TRANSFER`)과 감사 행위(`WALLET_VIRTUAL_ZERO_TRANSFER`) 및 감사 금액 `0` 허용 제약을 일관되게 적용해야 한다 | 호환 |
@@ -71,10 +71,10 @@ DB 키(`(owner_type, owner_id, currency_id)`)와 응답 구조(`WalletBalanceLis
 
 | 단계 | 작업 내용 | 선행 조건 | 완료 확인 |
 |---|---|---|---|
-| **0. 계약 확정** | `asset-core-v0.2.0` 계약 리뷰·승인, 구현 전 필수 결정(`AS02-D02`·`AS02-D04`) 확정 | `asset-core-v0.1.0` 보존, CI 통과 | 리뷰 승인 및 결정 기록 |
-| **1. Expand (DB)** | `asset-service` 새 마이그레이션(`V4+`, `예정`): `currency_definition('POINT', 'G', <확정 precision>, TRUE)` 멱등 등록 + 주간 지표 인덱스 추가. `V1`~`V3` 무변경, `V1` CHECK 유지 | 단계 0, `AS02-D04`(precision) 확정 | 마이그레이션 성공, 직전 앱 버전 정상 기동 확인 |
+| **0. 계약 확정** | `asset-core-v0.2.0` 계약 리뷰·승인 (`D-V41-127`·`D-V41-128` 확정 반영 완료) | `asset-core-v0.1.0` 보존, CI 통과 | 리뷰 승인 및 결정 기록 |
+| **1. Expand (DB)** | `asset-service` 새 마이그레이션(`V4+`, `예정`): `currency_definition('POINT', 'G', 0, TRUE)` 멱등 등록(`D-V41-128`) + 주간 지표 인덱스 추가. `V1`~`V3` 무변경, `V1` CHECK 유지 | 단계 0 | 마이그레이션 성공, 직전 앱 버전 정상 기동 확인 |
 | **2. 전환 전 드레인·대사·설정 정리** | v0.2.0 배포 전에 아래 순서를 반드시 완료한다: ① **호출자의 신규 `tmp-*` 요청 중단** → ② **flag ON인 구버전에서 응답 유실 `tmp-*` 건 재시도**(저장된 멱등 결과 재현·종결) → ③ **모든 인스턴스에 지갑 API flag OFF 반영**(`asset.wallet.internal-api = false`, `asset.wallet.real-currency-transfer = false`; 기동 시 설정 로드이므로 전 인스턴스 반영 확인) → ④ **진행 중 트랜잭션 종료 대기** → ⑤ **남은 미확인 건을 원장(`wallet_ledger_entry`)·멱등 기록(`idempotency_record`)으로 대사** → ⑥ **`asset.wallet.issuance-permissions`·`debit-permissions`에서 모든 `tmp-*` 허용 설정 제거** | 단계 1 | 전 인스턴스 flag OFF 반영, 진행 중 지갑 쓰기 트랜잭션 0건, 응답 유실 `tmp-*` 미확인 건 0건, 설정에 `tmp-*` 항목 0건 |
-| **3. Switch (앱 배포)** | ⑦ `asset-service` v0.2.0 코드 배포(`예정`): `CurrencyId = POINT` 수용, 신규 `tmp-*` 입력 `400` 거부·목록 비노출(저장 행 내부 읽기는 분리 유지), 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인, 주간 지표 집계 반영 | 단계 2, `AS02-D02` 확정 | 기동 성공(fail-fast 통과), 계약 테스트·flag OFF 회귀 테스트·주간 지표 테스트 통과 |
+| **3. Switch (앱 배포)** | ⑦ `asset-service` v0.2.0 코드 배포(`예정`): `CurrencyId = POINT` 수용, 신규 `tmp-*` 입력 `400` 거부·목록 비노출(저장 행 내부 읽기는 분리 유지), 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인, 주간 지표 집계(`D-V41-127` 월요일 0시 `Asia/Seoul`) 반영 | 단계 2 | 기동 성공(fail-fast 통과), 계약 테스트·flag OFF 회귀 테스트·주간 지표 테스트 통과 |
 | **4. MN56 `tmp-*` 폐기 (게이트)** | MN56 `tmp-*` 데이터 존재 여부 확인 및 이관 없는 폐기 실행(`예정`) | **별도 사용자 확인(`AS02-D01`, `D-V41-116`)** | MN56 모든 지갑 테이블에 `tmp-*` 행 0건 확인 |
 | **5. Contract (DB 제약 축소, 게이트)** | 별도 마이그레이션 PR로 `currency_definition.id` CHECK에서 `tmp-*` 허용 패턴 제거(`예정`) | 단계 4 완료(전 환경 `tmp-*` 0건) + 별도 PR 승인(`MIGRATION_PLAN.md §1`) | `tmp-*` DB INSERT 거부 테스트 통과 |
 | **6. 후속 연계 (`예정`)** | `DL-AS01b`(에스크로·5% 수수료 소각, 0원 가상 원장·flag OFF) → `DL-AS01c`(`reward` `POINT` → `asset` `POINT` C0~C6 이관) → 실재화 이동 flag ON(별도 사용자 결정 `D-V41-118`) | 각 작업 선행 게이트 | 각 작업 종료 게이트 |

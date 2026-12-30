@@ -248,8 +248,11 @@ check(
     !currencySchema.properties.scope &&
     !currencySchema.properties.multiCurrencyEnabled &&
     deepEqual(currencySchema.properties.currencyId.enum, ['POINT']) &&
-    currencySchema.then?.properties?.displayName?.const === 'G',
-  'currency-definition.v1: V1 DB 열 일치 필수 필드·POINT/G 매핑 선언',
+    currencySchema.then?.properties?.displayName?.const === 'G' &&
+    currencySchema.then?.properties?.precision?.const === 0 &&
+    hasAll(currencySchema['x-decision'], ['D-V41-116', 'D-V41-128']) &&
+    !(currencySchema['x-pending-decision'] || []).includes('AS02-D04'),
+  'currency-definition.v1: V1 DB 열 일치 필수 필드·POINT/G/precision=0 확정 선언(D-V41-116·D-V41-128)',
 );
 
 check(
@@ -262,25 +265,20 @@ check(
   ]) &&
     !weeklyMetricsSchema.properties.internalCode &&
     deepEqual(weeklyMetricsSchema.properties.currencyId.enum, ['POINT']) &&
-    deepEqual(weeklyMetricsSchema.properties.timezone.enum, ['Asia/Seoul', 'UTC']) &&
-    deepEqual(weeklyMetricsSchema.properties.weekStartDay.enum, ['MONDAY', 'SUNDAY']) &&
+    weeklyMetricsSchema.properties.timezone.const === 'Asia/Seoul' &&
+    weeklyMetricsSchema.properties.weekStartDay.const === 'MONDAY' &&
     deepEqual(weeklyMetricsSchema.properties.status.enum, ['PROVISIONAL', 'FINAL', 'RESTATED']) &&
     weeklyMetricsSchema.properties.sourceTable.const === 'wallet_ledger_entry' &&
-    deepEqual(weeklyMetricsSchema.properties.adjustmentSummary.properties.policy.enum, ['PENDING', 'COMMIT_WEEK_SEPARATE', 'ORIGIN_WEEK_RESTATE']),
-  'weekly-currency-flow-metrics.v1: 필수 필드·enum·단일 정본 wallet_ledger_entry 선언(Duet-D21)',
+    deepEqual(weeklyMetricsSchema.properties.adjustmentSummary.properties.policy.enum, ['PENDING', 'COMMIT_WEEK_SEPARATE', 'ORIGIN_WEEK_RESTATE']) &&
+    hasAll(weeklyMetricsSchema['x-decision'], ['D-V41-127', 'D-V41-128']) &&
+    !(weeklyMetricsSchema['x-pending-decision'] || []).includes('AS02-D02'),
+  'weekly-currency-flow-metrics.v1: 필수 필드·Asia/Seoul MONDAY 확정·단일 정본 wallet_ledger_entry 선언(Duet-D21·D-V41-127)',
 );
 
 // 8. 주간 지표 교차 필드 의미 검증: valid 예시는 모두 통과, semantic-invalid 예시는 기대 사유로 거부돼야 한다.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
-const TZ_OFFSET_MS = {
-  'Asia/Seoul': 9 * 60 * 60 * 1000,
-  UTC: 0,
-};
-const EXPECTED_WEEKDAY = {
-  SUNDAY: 0,
-  MONDAY: 1,
-};
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 function isoWeekKeyForLocalDate(utcDateAtLocalMidnight) {
   const d = new Date(Date.UTC(utcDateAtLocalMidnight.getUTCFullYear(), utcDateAtLocalMidnight.getUTCMonth(), utcDateAtLocalMidnight.getUTCDate()));
@@ -299,20 +297,19 @@ const checkWeeklyMetricsSemantics = (doc) => {
   if (Number.isNaN(start) || Number.isNaN(end) || end - start !== WEEK_MS) {
     errs.push('WINDOW_DURATION_NOT_7D: windowEnd - windowStart !== 7d');
   }
-  const offset = TZ_OFFSET_MS[doc.timezone];
-  if (offset !== undefined && !Number.isNaN(start)) {
-    const localStart = new Date(start + offset);
+  if (doc.timezone !== 'Asia/Seoul' || doc.weekStartDay !== 'MONDAY') {
+    errs.push(`WEEK_BOUNDARY_NOT_KST_MONDAY: ${doc.timezone} ${doc.weekStartDay} (D-V41-127 위반)`);
+  } else if (!Number.isNaN(start)) {
+    const localStart = new Date(start + KST_OFFSET_MS);
     const atLocalMidnight =
       localStart.getUTCHours() === 0 &&
       localStart.getUTCMinutes() === 0 &&
       localStart.getUTCSeconds() === 0 &&
       localStart.getUTCMilliseconds() === 0;
-    const expectedDay = EXPECTED_WEEKDAY[doc.weekStartDay];
-    if (!atLocalMidnight || localStart.getUTCDay() !== expectedDay) {
-      errs.push(`WINDOW_START_MISALIGNED: ${doc.timezone} ${doc.weekStartDay} 00:00 불일치`);
+    if (!atLocalMidnight || localStart.getUTCDay() !== 1) {
+      errs.push('WINDOW_START_MISALIGNED: Asia/Seoul MONDAY 00:00 불일치');
     } else {
-      const refForIsoWeek = doc.weekStartDay === 'SUNDAY' ? new Date(localStart.getTime() + DAY_MS) : localStart;
-      const expectedWeekKey = isoWeekKeyForLocalDate(refForIsoWeek);
+      const expectedWeekKey = isoWeekKeyForLocalDate(localStart);
       if (doc.weekKey !== expectedWeekKey) {
         errs.push(`WEEK_KEY_MISMATCH: weekKey(${doc.weekKey}) !== ${expectedWeekKey}`);
       }
@@ -388,6 +385,7 @@ for (const [name, doc] of wmValid) {
 const EXPECTED_SEMANTIC_INVALID = {
   'invalid-window-not-7-days.json': 'WINDOW_DURATION_NOT_7D',
   'invalid-wednesday-start.json': 'WINDOW_START_MISALIGNED',
+  'invalid-utc-monday-window.json': 'WINDOW_START_MISALIGNED',
   'invalid-weekkey-mismatch.json': 'WEEK_KEY_MISMATCH',
   'invalid-final-before-window-end.json': 'FINALIZED_BEFORE_WINDOW_END',
   'invalid-final-revision-7.json': 'FINAL_REVISION_NOT_1',
@@ -425,12 +423,11 @@ const pendingNowIds = parseTableIds(section(decisionsDoc, '## 2. '));
 const pendingLaterIds = parseTableIds(section(decisionsDoc, '## 3. '));
 const pendingAllIds = new Set([...pendingNowIds, ...pendingLaterIds]);
 
-check(decidedIds.size > 0 && pendingNowIds.size > 0 && pendingLaterIds.size > 0, 'DECISIONS_PENDING.md §1 확정·§2 필수 미결·§3 후속 미결 표 모두 존재');
+check(decidedIds.size > 0 && pendingNowIds.size === 0 && pendingLaterIds.size > 0, 'DECISIONS_PENDING.md §1 확정·§2 필수 미결(0건)·§3 후속 미결 구조 확인');
 check([...decidedIds].every((id) => !pendingAllIds.has(id)), '확정 결정과 미결 결정 ID가 겹치지 않음');
-check([...pendingNowIds].every((id) => !pendingLaterIds.has(id)), '§2 지금 꼭 필요한 결정과 §3 나중에 정해도 되는 결정 ID가 겹치지 않음');
-check(deepEqual([...pendingNowIds].sort(), ['AS02-D02', 'AS02-D04']), '§2 지금 꼭 필요한 결정은 사용자 확인 대기 중인 AS02-D02·AS02-D04');
+check(!pendingAllIds.has('AS02-D02') && !pendingAllIds.has('AS02-D04'), '확정된 AS02-D02(D-V41-127)·AS02-D04(D-V41-128)가 미결 표에 남아 있지 않음');
 
-for (const reqDecided of ['D-V41-29', 'D-V41-98', 'D-V41-116', 'D-V41-117', 'D-V41-118', 'Duet-D01', 'Duet-D21']) {
+for (const reqDecided of ['D-V41-29', 'D-V41-98', 'D-V41-116', 'D-V41-117', 'D-V41-118', 'D-V41-127', 'D-V41-128', 'Duet-D01', 'Duet-D21']) {
   check(decidedIds.has(reqDecided), `DECISIONS_PENDING §1(확정)에 ${reqDecided} 포함`);
 }
 

@@ -20,13 +20,14 @@ info:
     - D-V41-116
     - D-V41-118
     - D-V41-123
+    - D-V41-127
+    - D-V41-128
     - Duet-D01
     - Duet-D21
   x-pending-decision:
     - Q-36
     - D-B16
     - AS02-D01
-    - AS02-D04
     - AS02-D05
     - AS02-D06
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
@@ -429,11 +430,11 @@ paths:
         - D-V41-98
         - D-V41-116
         - D-V41-118
+        - D-V41-128
         - Duet-D01
       x-pending-decision:
         - Q-36
         - AS02-D01
-        - AS02-D04
         - AS02-D05
         - AS02-D06
       x-idempotency-scope:
@@ -630,11 +631,11 @@ paths:
         - D-V41-98
         - D-V41-116
         - D-V41-118
+        - D-V41-128
         - Duet-D01
       x-pending-decision:
         - Q-36
         - AS02-D01
-        - AS02-D04
         - AS02-D05
         - AS02-D06
       x-idempotency-scope:
@@ -1281,7 +1282,10 @@ components:
       type: integer
       minimum: 1
       maximum: 9007199254740991
-      description: 고정 정밀도 정수 최소 단위. 재화별 정밀도는 CurrencyDefinition이 가진다. 소수와 0·음수는 받지 않는다.
+      description: 고정 정밀도 정수 최소 단위. 기본 공통 재화 POINT(G)는 정수만 사용하며 1G가 최소 단위다(precision = 0, D-V41-128). 5% 수수료 끝자리 처리는 DL-AS01b에서 정한다. 소수와 0·음수는 받지 않는다.
+      x-decision:
+        - D-V41-98
+        - D-V41-128
     BalanceAmount:
       type: integer
       minimum: 0

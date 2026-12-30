@@ -2,7 +2,7 @@
 
 `asset-core-v0.2.0`(`DL-AS01a`)에서 기본 공통 재화 `POINT`(표시 이름 `G`) 및 향후 다중 재화의 **주간 발행량·회수량·순유입량·회수율**을 집계하기 위한 규범 정의다. JSON Schema는 [weekly-currency-flow-metrics.v1.schema.json](asset-service/schemas/weekly-currency-flow-metrics.v1.schema.json)에 있다.
 
-- **근거:** [DECISIONS.md](../../../docs/common-platfom/DECISIONS.md) `Duet-D21`(재화 회수율 목표 80~90%는 가설 시뮬레이션 기준값이며 출시 뒤 실데이터로 조정, 발행·회수 주간 지표), `D-V41-98`(재화별 원장 분리), `D-V41-116`(기본 재화 `POINT` / 표시 `G`), `D-V41-118`(실재화 이동 0원 가상 원장·flag OFF 유지).
+- **근거:** [DECISIONS.md](../../../docs/common-platfom/DECISIONS.md) `Duet-D21`(재화 회수율 목표 80~90%는 가설 시뮬레이션 기준값이며 출시 뒤 실데이터로 조정, 발행·회수 주간 지표), `D-V41-98`(재화별 원장 분리), `D-V41-116`(기본 재화 `POINT` / 표시 `G`), `D-V41-118`(실재화 이동 0원 가상 원장·flag OFF 유지), `D-V41-127`(한 주 시작: 월요일 0시 `Asia/Seoul`), `D-V41-128`(`G` 정수만 사용, `1G` 최소 단위 `precision = 0`).
 - **원칙:** 회수율 목표 80~90%는 운영 관측 기준치이며 계약 스키마나 코드에 하드코딩하지 않는다. 새 Kafka 토픽·ACL·HTTP scope는 생성하지 않는다(외부 조회 노출 채널은 `AS02-D07` `예정`).
 
 ## 1. 집계 원천과 집계 대상
@@ -34,24 +34,22 @@
 | `byReasonCode` | `(direction ∈ {ISSUE, RECOVER}, reasonCode)`별 `amount`·`count` 합계 | `(direction, reasonCode)` 조합은 중복될 수 없다. `ISSUE` 합계·건수는 `issuedAmount`·`issuedCount`와, `RECOVER` 합계·건수는 `recoveredAmount`·`recoveredCount`와 각각 정확히 일치해야 한다 |
 | `realCurrencyTransferFlagEnabled` | 집계 계산 시점의 `asset.wallet.real-currency-transfer` flag 관측값 | **관측 메타데이터**이며 해당 주의 흐름이 0이어야 한다는 불변식이 아니다. `D-V41-118`에 따라 해당 주간 구간 전체 동안 flag가 한 번도 켜지지 않았을 때만 실재화 흐름이 0이다. 주중에 ON이었다가 마감 시점 OFF로 바뀐 주나, flag OFF 이후 과거 활성 주를 재계산(`RESTATED`)한 집계는 `realCurrencyTransferFlagEnabled = false`이면서 0이 아닌 정상 발행·회수 흐름을 가질 수 있다 |
 
-## 2. 주 경계와 시간대 (`AS02-D02` 미결 분리)
+## 2. 주 경계와 시간대 (`D-V41-127` 확정)
 
 1. **원장 기준 시각과 늦은 커밋 특성:**
    - 집계 기준 시각은 `wallet_ledger_entry.created_at`(서버가 부여한 UTC `TIMESTAMPTZ`)이다. 클라이언트 시각을 쓰지 않는다.
    - `asset-service`의 `WalletLedgerService`는 트랜잭션 내 멱등 락·행 락·커밋보다 먼저 `created_at`을 정하며, PostgreSQL `IDENTITY` 열인 `entry_number` 역시 동시 트랜잭션의 커밋 순서를 따르지 않는다.
    - 따라서 `windowEnd` 직전에 시작된 거래가 `windowEnd` 이후에 커밋되면, `windowEnd` 직후 실행한 집계에서 늦게 커밋된 원장 행이 누락될 수 있다.
-2. **반열린 구간 `[windowStart, windowEnd)`:**
+2. **확정 주 경계 및 반열린 구간 `[windowStart, windowEnd)` (`D-V41-127`):**
+   - **한 주 시작은 월요일 0시, 한국 시간(`Asia/Seoul`)**으로 확정됐다(`D-V41-127`, `AS02-D02` 해소).
+   - 따라서 `timezone`은 `"Asia/Seoul"`, `weekStartDay`는 `"MONDAY"`로 고정하며, `UTC` 기준이나 일요일 시작 창은 허용하지 않는다.
    - 포함 조건은 **`created_at >= windowStart AND created_at < windowEnd`**다.
-   - `windowStart`와 `windowEnd`는 모두 RFC 3339 UTC(`Z`)로 기록하며, `windowStart`는 `timezone` 기준 `weekStartDay`의 `00:00:00.000`에 정확히 정렬돼야 한다.
-   - DST(서머타임) 없는 고정 오프셋 시간대(`Asia/Seoul` UTC+09:00 또는 `UTC`)에서 주 길이는 항상 정확히 **7일(168시간 = 604,800,000ms)**이다.
+   - `windowStart`와 `windowEnd`는 모두 RFC 3339 UTC(`Z`)로 기록하며, `Asia/Seoul`(UTC+09:00) 월요일 `00:00:00.000`(UTC 일요일 `15:00:00Z`)에 정확히 정렬돼야 한다. `Asia/Seoul`은 DST(서머타임)가 없으므로 주 길이는 항상 정확히 **7일(168시간 = 604,800,000ms)**이다.
+   - `weekKey`는 `Asia/Seoul` 월요일 날짜의 ISO 주 식별자(`YYYY-Www`)와 정확히 일치해야 한다.
    - 반열린 구간은 경계 시각과 정확히 일치하는 원장 행(`created_at == windowEnd`)이 인접 두 주에 **중복 집계되지 않도록** 차단한다. 경계 직전 트랜잭션의 **늦은 커밋 누락**은 아래 §2.3 마감 유예와 늦은 커밋 재집계 규칙으로 다룬다.
 3. **마감 유예 및 늦은 커밋 재집계 규칙 *(계약 제안)*:**
    - **마감 유예(Grace Period):** `FINAL` 마감 집계는 `windowEnd` 즉시 실행하지 않고, 진행 중 트랜잭션이 커밋 또는 롤백으로 종결되기를 기다리는 설정 가능한 유예 시간(`gracePeriod`) 경과 뒤에 실행한다. 구체 유예 시간 수치는 근거 없이 계약에 고정하지 않으며, **트랜잭션 최대 제한 시간 설정과 마감 유예 시간은 구현 시 함께 정한다**.
    - **늦은 커밋 확인 및 재집계:** 유예 경과 뒤에도 마감된 주 구간(`[windowStart, windowEnd)`)에 뒤늦게 가시화된 원장 행이 존재할 수 있다. 배치가 여러 주 멈춘 경우까지 누락 없이 보정하기 위해, 후속 배치·대사 실행 시에는 직전 1주만이 아니라 **마지막 대조 이후 마감된 모든 주간 구간**의 원장 건수·합계·최대 `entry_number`를 저장된 최신 스냅샷과 대조한다. 미반영 행이 발견되면 기존 `FINAL` 스냅샷을 덮어쓰지 않고 `status = "RESTATED"`, `revision + 1`로 결정적 재계산 스냅샷을 추가한다.
-4. **미결 항목 (`AS02-D02` — 사용자 확인 대기):**
-   - `DECISIONS.md`에 반복 챌린지 초기화(`D-V41-38`)와 마을 시계(`D-V41-115`)의 KST 기준은 확정되어 있으나, **Asset 주간 지표의 주 시작 요일(`MONDAY` vs `SUNDAY`)과 집계 기준 시간대(`Asia/Seoul` vs `UTC`)**는 미확정이다.
-   - 스키마는 `timezone`(`Asia/Seoul` | `UTC`)과 `weekStartDay`(`MONDAY` | `SUNDAY`)를 명시 필드로 두고 `x-pending-decision: [AS02-D02]`로 분리한다.
-   - **권장안:** ISO 주 기준 **월요일 00:00:00 `Asia/Seoul`(KST) ~ 다음 주 월요일 00:00:00 `Asia/Seoul`(KST)** (`windowStart` 예: 일요일 `15:00:00Z`, `windowEnd`: 다음 주 일요일 `15:00:00Z`, `weekKey`: `YYYY-Www`).
 
 ## 3. 중복 방지
 

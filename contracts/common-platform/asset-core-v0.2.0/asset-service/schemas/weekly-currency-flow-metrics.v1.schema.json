@@ -2,16 +2,17 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:asset-core:schema:weekly-currency-flow-metrics:0.2.0",
   "title": "Asset Weekly Currency Issuance & Recovery Metrics (v0.2.0)",
-  "description": "Duet-D21 발행·회수 주간 지표 집계 스냅샷 계약. 단일 정본 wallet_ledger_entry에서 재화별(currencyId) 반열린 구간 [windowStart, windowEnd)으로 결정적 재계산하며, 마감 유예·늦은 커밋 재집계 및 회수율 산식은 계약 제안이다.",
+  "description": "Duet-D21 발행·회수 주간 지표 집계 스냅샷 계약. 단일 정본 wallet_ledger_entry에서 재화별(currencyId) 월요일 0시 Asia/Seoul 반열린 구간 [windowStart, windowEnd)(D-V41-127)으로 결정적 재계산하며, 마감 유예·늦은 커밋 재집계 및 회수율 산식은 계약 제안이다.",
   "x-decision": [
     "D-V41-98",
     "D-V41-116",
     "D-V41-118",
+    "D-V41-127",
+    "D-V41-128",
     "Duet-D01",
     "Duet-D21"
   ],
   "x-pending-decision": [
-    "AS02-D02",
     "AS02-D03",
     "AS02-D06",
     "AS02-D07",
@@ -73,35 +74,29 @@
     "weekKey": {
       "type": "string",
       "pattern": "^[0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])$",
-      "description": "주간 식별자(YYYY-Www). timezone·weekStartDay 기준 windowStart의 주 식별자와 일치해야 한다."
+      "description": "주간 식별자(YYYY-Www). Asia/Seoul 월요일 기준 windowStart의 ISO 주 식별자와 일치해야 한다(D-V41-127)."
     },
     "timezone": {
       "type": "string",
-      "enum": [
-        "Asia/Seoul",
-        "UTC"
-      ],
-      "description": "주 경계 산출 기준 시간대. 최종 선택은 AS02-D02 미결(사용자 확인 대기, 권장: Asia/Seoul).",
-      "x-pending-decision": [
-        "AS02-D02"
+      "const": "Asia/Seoul",
+      "description": "주 경계 산출 기준 시간대. 한국 시간 Asia/Seoul로 확정(D-V41-127, AS02-D02 해소).",
+      "x-decision": [
+        "D-V41-127"
       ]
     },
     "weekStartDay": {
       "type": "string",
-      "enum": [
-        "MONDAY",
-        "SUNDAY"
-      ],
-      "description": "주 시작 요일. 최종 선택은 AS02-D02 미결(사용자 확인 대기, 권장: MONDAY).",
-      "x-pending-decision": [
-        "AS02-D02"
+      "const": "MONDAY",
+      "description": "주 시작 요일. 월요일 0시(Asia/Seoul)로 확정(D-V41-127, AS02-D02 해소).",
+      "x-decision": [
+        "D-V41-127"
       ]
     },
     "windowStart": {
       "type": "string",
       "format": "date-time",
       "pattern": "Z$",
-      "description": "집계 시작 시각(UTC, 포함: created_at >= windowStart). timezone 기준 weekStartDay의 00:00:00.000에 정렬돼야 한다."
+      "description": "집계 시작 시각(UTC, 포함: created_at >= windowStart). Asia/Seoul 월요일 00:00:00.000(UTC 일요일 15:00:00Z)에 정렬돼야 한다(D-V41-127)."
     },
     "windowEnd": {
       "type": "string",
@@ -149,7 +144,7 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991,
-      "description": "해당 주 커밋된 ISSUE 원장 available_delta 합계(최소 단위 정수)."
+      "description": "해당 주 커밋된 ISSUE 원장 available_delta 합계(최소 단위 정수, POINT는 1G 단위 — D-V41-128)."
     },
     "issuedCount": {
       "type": "integer",

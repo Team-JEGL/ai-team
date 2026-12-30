@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:team-jegl:contracts:asset-core:schema:currency-definition:0.2.0",
   "title": "Asset Currency Definition Seed Record (v0.2.0)",
-  "description": "asset-service currency_definition 테이블(V1__asset_core.sql: id, display_name, precision, active, created_at, updated_at)의 정식 기본 공통 재화 POINT(표시 이름 G) 시드·참조 스키마(외부 HTTP API 아님). 임시 tmp-* 식별자와 표시 이름(G)의 currencyId 오용을 거부한다.",
+  "description": "asset-service currency_definition 테이블(V1__asset_core.sql: id, display_name, precision, active, created_at, updated_at)의 정식 기본 공통 재화 POINT(표시 이름 G, precision = 0 정수 1G 단위 — D-V41-116·D-V41-128) 시드·참조 스키마(외부 HTTP API 아님). 임시 tmp-* 식별자, 표시 이름(G)의 currencyId 오용, POINT의 소수 정밀도를 거부한다.",
   "x-decision": [
     "D-V41-98",
     "D-V41-116",
+    "D-V41-128",
     "Duet-D01"
   ],
   "x-pending-decision": [
-    "AS02-D04",
     "AS02-D06"
   ],
   "type": "object",
@@ -52,9 +52,9 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 8,
-      "description": "currency_definition.precision 고정 정밀도 소수 자릿수. V1__asset_core.sql 기본값은 0이며 POINT 정식 시드 전 최종 확정한다(AS02-D04, 사용자 확인 대기).",
-      "x-pending-decision": [
-        "AS02-D04"
+      "description": "currency_definition.precision 고정 정밀도 소수 자릿수. 기본 공통 재화 POINT(G)는 정수만 사용하며 1G가 최소 단위(precision = 0)로 확정(D-V41-128). 5% 수수료 끝자리 처리는 DL-AS01b에서 정한다.",
+      "x-decision": [
+        "D-V41-128"
       ]
     },
     "active": {
@@ -86,6 +86,9 @@
     "properties": {
       "displayName": {
         "const": "G"
+      },
+      "precision": {
+        "const": 0
       }
     }
   }
