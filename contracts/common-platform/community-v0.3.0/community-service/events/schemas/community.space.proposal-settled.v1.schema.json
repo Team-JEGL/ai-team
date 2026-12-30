@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.space.proposal-settled.v1",
+  "title": "community.space.proposal-settled.v1 — 일반 모임 안건 투표 종결",
+  "description": "일반 모임 안건 투표의 정산 종결 이벤트(Duet-D24, DC-06). 추방·제재(7인 무작위 배심)는 대상이 아니며 proposalCategory는 GENERAL_AGENDA만 허용한다.",
+  "x-topic": "community.space.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "notification-service (예정)",
+    "web-bff (예정)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-decision": [
+    "Duet-D24",
+    "D-V41-72"
+  ],
+  "x-pending-decision": [
+    "CM03-D05",
+    "CM03-D06",
+    "CM03-D07",
+    "CM03-D08"
+  ],
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.5.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.space.proposal-settled.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.space.proposal-settled.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "proposalId",
+        "spaceId",
+        "spaceType",
+        "proposalCategory",
+        "outcome",
+        "quorumPercent",
+        "activeMemberCountSnapshot",
+        "quorumRequired",
+        "approveCount",
+        "rejectCount",
+        "abstainCount",
+        "totalBallotsCast",
+        "openedAt",
+        "closesAt",
+        "settledAt"
+      ],
+      "properties": {
+        "proposalId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceType": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "proposalCategory": {
+          "const": "GENERAL_AGENDA"
+        },
+        "outcome": {
+          "enum": [
+            "PASSED",
+            "REJECTED",
+            "QUORUM_NOT_MET",
+            "CANCELLED_SPACE_CLOSED",
+            "CANCELLED_BY_PROPOSER"
+          ]
+        },
+        "quorumPercent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "activeMemberCountSnapshot": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "quorumRequired": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "approveCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejectCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "abstainCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalBallotsCast": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "openedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "closesAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "settledAt": {
+          "$ref": "#/$defs/instant"
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  }
+}

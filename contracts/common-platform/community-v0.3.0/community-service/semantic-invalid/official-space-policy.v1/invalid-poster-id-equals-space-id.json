@@ -1,0 +1,17 @@
+{
+  "spaceId": "019b7000-0000-7000-8000-00000000f301",
+  "officialKind": "NEWCOMER_WELCOME",
+  "managedBy": "PLATFORM_SYSTEM",
+  "successionEligible": false,
+  "aiManagementRolesAllowed": false,
+  "aiAllowedActions": [
+    "ANNOUNCEMENT_POST",
+    "GUIDANCE_POST"
+  ],
+  "allowedAiPosterIds": [
+    "019b7000-0000-7000-8000-00000000f301"
+  ],
+  "postingIntegrationStatus": "PLANNED",
+  "executorIntegrationStatus": "PLANNED",
+  "updatedAt": "2026-12-30T00:00:00Z"
+}

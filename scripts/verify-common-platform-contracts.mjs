@@ -11,6 +11,7 @@ const draft = 'v0.1.0-draft';
 const e1 = 'e1-v0.1.0';
 const community = 'community-v0.1.0';
 const community2 = 'community-v0.2.0';
+const community3 = 'community-v0.3.0';
 const asset = 'asset-opening-v0.1.0';
 const assetCore = 'asset-core-v0.1.0';
 const activity = 'activity-v0.1.0-draft';
@@ -181,6 +182,10 @@ function main() {
         generic(),
         node('check-community', 'tools/check-community.mjs', '.', '--e1', `../${e1}`, '--platform-common', community2Schemas),
         ['check-opening-matrix', communityPython, ['-I', 'tools/check-opening-matrix.py', '.']],
+      ]),
+      runPackage(community3, [
+        generic(),
+        node('check-community-v030', 'tools/check-community-v030.mjs', '.', '--v020', `../${community2}`, '--platform-common', community2Schemas),
       ]),
       runPackage(asset, [
         generic('--platform-common', repo),

@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:community-service:event:community.space.succession-changed.v1",
+  "title": "community.space.succession-changed.v1 — 운영자 승계·선출 상태 전이",
+  "description": "운영자 14일 미접속 자동 승계 및 선출(7+3+3일) 상태 전이·종결 이벤트(Duet-D22). 실제 OWNER 역할 변경은 기존 community.membership.role-changed.v1 2건과 같은 Outbox 트랜잭션·correlationid로 발행한다. 접속 시각 원문이나 세션 정보는 포함하지 않는다.",
+  "x-topic": "community.space.events",
+  "x-producer": "community-service",
+  "x-consumers": [
+    "notification-service (예정)",
+    "web-bff (예정)"
+  ],
+  "x-partition-key": "/data/spaceId",
+  "x-decision": [
+    "Duet-D22",
+    "D-V41-17",
+    "D-V41-70",
+    "D-V41-93",
+    "D-V41-124"
+  ],
+  "x-pending-decision": [
+    "CM03-D01",
+    "CM03-D02",
+    "CM03-D03",
+    "CM03-D04"
+  ],
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.5.0"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "community.space.succession-changed.v1"
+    },
+    "source": {
+      "const": "/community-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^space/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:community-service:event:community.space.succession-changed.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "successionId",
+        "spaceId",
+        "spaceType",
+        "fromStatus",
+        "toStatus",
+        "previousOwnerId",
+        "newOwnerId",
+        "previousOwnerNewRole",
+        "previousOwnerInactivityDays",
+        "triggeredAt",
+        "phaseStartedAt",
+        "phaseEndsAt",
+        "settledAt",
+        "actor"
+      ],
+      "properties": {
+        "successionId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "spaceType": {
+          "enum": [
+            "CHANNEL",
+            "CREW",
+            "TEAM"
+          ]
+        },
+        "fromStatus": {
+          "enum": [
+            "NONE",
+            "VACANCY_GRACE",
+            "CANDIDACY",
+            "VOTING"
+          ]
+        },
+        "toStatus": {
+          "enum": [
+            "VACANCY_GRACE",
+            "CANDIDACY",
+            "VOTING",
+            "AUTO_SUCCEEDED",
+            "ELECTED",
+            "CANCELLED_OWNER_RETURNED",
+            "CANCELLED_SPACE_CLOSED",
+            "EXPIRED_NO_SUCCESSOR"
+          ]
+        },
+        "previousOwnerId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "newOwnerId": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/uuidV7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previousOwnerNewRole": {
+          "oneOf": [
+            {
+              "enum": [
+                "ADMIN",
+                "MEMBER"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previousOwnerInactivityDays": {
+          "type": "integer",
+          "minimum": 14
+        },
+        "triggeredAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "phaseStartedAt": {
+          "$ref": "#/$defs/instant"
+        },
+        "phaseEndsAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "settledAt": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/instant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actor": {
+          "$ref": "#/$defs/actorContext"
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "toStatus": {
+                "enum": [
+                  "VACANCY_GRACE",
+                  "CANDIDACY",
+                  "VOTING"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "newOwnerId": {
+                "type": "null"
+              },
+              "previousOwnerNewRole": {
+                "type": "null"
+              },
+              "phaseEndsAt": {
+                "$ref": "#/$defs/instant"
+              },
+              "settledAt": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "toStatus": {
+                "enum": [
+                  "AUTO_SUCCEEDED",
+                  "ELECTED"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "newOwnerId": {
+                "$ref": "#/$defs/uuidV7"
+              },
+              "previousOwnerNewRole": {
+                "enum": [
+                  "ADMIN",
+                  "MEMBER"
+                ]
+              },
+              "phaseEndsAt": {
+                "type": "null"
+              },
+              "settledAt": {
+                "$ref": "#/$defs/instant"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "toStatus": {
+                "enum": [
+                  "CANCELLED_OWNER_RETURNED",
+                  "CANCELLED_SPACE_CLOSED",
+                  "EXPIRED_NO_SUCCESSOR"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "newOwnerId": {
+                "type": "null"
+              },
+              "previousOwnerNewRole": {
+                "type": "null"
+              },
+              "phaseEndsAt": {
+                "type": "null"
+              },
+              "settledAt": {
+                "$ref": "#/$defs/instant"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "actorContext": {
+      "type": "object",
+      "required": [
+        "principal",
+        "executedBy"
+      ],
+      "properties": {
+        "principal": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+        },
+        "executedBy": {
+          "allOf": [
+            {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:principal-ref:1.0.0"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "USER",
+                    "SYSTEM"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "authority": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "spaceId",
+                "role"
+              ],
+              "properties": {
+                "spaceId": {
+                  "$ref": "#/$defs/uuidV7"
+                },
+                "role": {
+                  "enum": [
+                    "OWNER",
+                    "ADMIN",
+                    "MEMBER"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "specversion": "1.0",
+  "id": "019b7000-0000-7000-8000-000000000002",
+  "source": "/community-service",
+  "type": "community.space.succession-changed.v1",
+  "subject": "space/019b7000-0000-7000-8000-00000000f201",
+  "time": "2026-12-20T00:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.succession-changed.v1",
+  "partitionkey": "019b7000-0000-7000-8000-00000000f201",
+  "correlationid": "019b7000-0000-7000-8000-000000000099",
+  "data": {
+    "successionId": "019b7000-0000-7000-8000-00000000c101",
+    "spaceId": "019b7000-0000-7000-8000-00000000f201",
+    "spaceType": "CREW",
+    "fromStatus": "NONE",
+    "toStatus": "VACANCY_GRACE",
+    "previousOwnerId": "019b7000-0000-7000-8000-00000000a001",
+    "newOwnerId": null,
+    "previousOwnerNewRole": null,
+    "previousOwnerInactivityDays": 14,
+    "triggeredAt": "2026-12-20T00:00:00Z",
+    "phaseStartedAt": "2026-12-20T00:00:00Z",
+    "phaseEndsAt": "2026-12-27T00:00:00Z",
+    "settledAt": null,
+    "actor": {
+      "principal": {
+        "type": "SYSTEM",
+        "id": "019b7000-0000-7000-8000-000000000000"
+      },
+      "executedBy": {
+        "type": "SYSTEM",
+        "id": "019b7000-0000-7000-8000-000000000000"
+      },
+      "authority": null
+    }
+  }
+}

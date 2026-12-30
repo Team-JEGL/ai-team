@@ -1,0 +1,29 @@
+{
+  "specversion": "1.0",
+  "id": "019b7000-0000-7000-8000-000000000003",
+  "source": "/community-service",
+  "type": "community.space.proposal-settled.v1",
+  "subject": "space/019b7000-0000-7000-8000-00000000f201",
+  "time": "2027-01-02T00:00:05Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:community-service:event:community.space.proposal-settled.v1",
+  "partitionkey": "019b7000-0000-7000-8000-00000000f201",
+  "correlationid": "019b7000-0000-7000-8000-000000000099",
+  "data": {
+    "proposalId": "019b7000-0000-7000-8000-00000000d101",
+    "spaceId": "019b7000-0000-7000-8000-00000000f201",
+    "spaceType": "CREW",
+    "proposalCategory": "GENERAL_AGENDA",
+    "outcome": "QUORUM_NOT_MET",
+    "quorumPercent": 30,
+    "activeMemberCountSnapshot": 11,
+    "quorumRequired": 4,
+    "approveCount": 3,
+    "rejectCount": 0,
+    "abstainCount": 0,
+    "totalBallotsCast": 3,
+    "openedAt": "2026-12-30T00:00:00Z",
+    "closesAt": "2027-01-02T00:00:00Z",
+    "settledAt": "2027-01-02T00:00:05Z"
+  }
+}
