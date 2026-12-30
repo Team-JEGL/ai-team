@@ -1,6 +1,6 @@
 # 운영자 승계·선출 및 일반 안건 투표 (`community-v0.3.0`, DL-CM01)
 
-근거: `Duet-D22`(14일 미접속 자동 승계·선출 7+3+3일), `D-V41-129`(운영자·부운영자 마지막 접속 날짜 1개 저장, `D-V41-70` 한정 예외), `D-V41-130`(자동 교체된 이전 운영자 `MEMBER` 강등 확정, 수동 이전 유지, 선출 교체 시 이전 운영자 역할은 **확인 중**), `Duet-D24`·`DC-06`·`D-V41-72`·`D-V41-131`(일반 안건 투표 정족수 30%, 최근 30일 모임 내 활동 구성원 분모, 개설 시점 재적자 전원 투표 및 정족수 포함), `D-V41-17`·`D-V41-93`, `D-V41-124`(접속 기록 90일 삭제).
+근거: `Duet-D22`(14일 미접속 자동 승계·선출 7+3+3일), `D-V41-129`(운영자·부운영자 마지막 접속 날짜 1개 저장, `D-V41-70` 한정 예외), `D-V41-130`(자동 승계와 선출 승계로 교체된 이전 운영자 모두 `MEMBER` 강등 확정, 수동 이전 유지), `Duet-D24`·`DC-06`·`D-V41-72`·`D-V41-131`(일반 안건 투표 정족수 30%, 최근 30일 모임 내 활동 구성원 분모, 개설 시점 재적자 전원 투표 및 정족수 포함), `D-V41-17`·`D-V41-93`, `D-V41-124`(접속 기록 90일 삭제).
 
 > 결정 근거가 없는 세부 산식·우선순위·대기 시간은 모두 **`계약 제안`**으로 표기하며 [DECISIONS_PENDING.md](DECISIONS_PENDING.md) §2~§3에서 확정 전까지 고정하지 않는다.
 
@@ -32,8 +32,8 @@
 - 특히 `AUTO_SUCCEEDED` 또는 `ELECTED` 커밋 이후 기존 `OWNER`가 복귀해도 승계를 자동 롤백하지 않는다.
 
 ### 1.3 자동 승계·선출 세부 규칙
-- **단일 트랜잭션 역할 이전 (v0.2.0 호환, `D-V41-130`):** `AUTO_SUCCEEDED`·`ELECTED` 확정 시 `spaces.lock(spaceId)` 안에서 `MembershipService.kt:69-78`과 동일한 순서(① 기존 `OWNER` → **`MEMBER`** 강등 → ② `community_space.owner_id` 갱신 → ③ 신규 `OWNER` 승격)를 수행해 `V1__spaces.sql:51-52`의 `space_membership_single_owner_idx`를 위반하지 않는다.
-  - **이전 운영자 역할 (`D-V41-130`):** **[사용자 결정]** 자동 승계로 교체된 이전 운영자는 항상 **`MEMBER`**로 강등하며(새 운영자가 필요 시 다시 `ADMIN` 임명 가능), 기존 수동 `OWNER` 이전(`MembershipService.kt:75`, `ADMIN` 강등)은 그대로 유지한다. **[설계 해석 — 확인 중]** 선출 승계(`ELECTED`)로 교체된 이전 운영자도 `MEMBER`로 두는 안을 계약 초안에 적용했으나 사용자 답변 전까지 **확인 중**으로 표시한다(선출 PR 5 착수 전 확정).
+- **단일 트랜잭션 역할 이전 (v0.2.0 호환, `D-V41-130` 확정):** `AUTO_SUCCEEDED`·`ELECTED` 확정 시 `spaces.lock(spaceId)` 안에서 `MembershipService.kt:69-78`과 동일한 순서(① 기존 `OWNER` → **`MEMBER`** 강등 → ② `community_space.owner_id` 갱신 → ③ 신규 `OWNER` 승격)를 수행해 `V1__spaces.sql:51-52`의 `space_membership_single_owner_idx`를 위반하지 않는다.
+  - **이전 운영자 역할 (`D-V41-130` 확정):** **[사용자 결정]** 자동 승계와 선출 승계(`ELECTED`)로 교체된 이전 운영자는 모두 **`MEMBER`**로 강등하며(새 운영자가 필요 시 다시 `ADMIN` 임명 가능), 기존 수동 `OWNER` 이전(`MembershipService.kt:75`, `ADMIN` 강등)은 그대로 유지한다.
   - 실행자(`changedBy`): `ActorContext{principal: SYSTEM, executedBy: SYSTEM, authority: null}` (`community.membership.role-changed.v1` 스키마에 이미 허용됨).
   - 발행 이벤트(동일 Outbox 트랜잭션, `correlationid` 공유): `community.membership.role-changed.v1` 2건(강등 → 승격 순) + `community.space.succession-changed.v1` 1건.
 - **선출 공백 중 `owner_id` 유지 (`계약 제안`, `CM03-D01`):** `VACANCY_GRACE`·`CANDIDACY`·`VOTING` 동안 `community_space.owner_id`와 기존 `OWNER` 멤버십 행은 유지해 `V1__spaces.sql:7`(`owner_id NOT NULL`)·`SpaceStore.kt:212`·`ROLES.md` 1인 OWNER 불변식을 보존한다.

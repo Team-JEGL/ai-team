@@ -618,8 +618,10 @@ check(readmeDoc.includes('구현 PR 분할 순서'), 'G README.md에 구현 PR �
   check(dpRow('D-V41-131').includes('30일') && dpRow('CM03-D06').includes('30일'),
     'G DECISIONS_PENDING.md 활동 기간 30일 유지');
   check(dpRow('Duet-D26').includes('90일'), 'G DECISIONS_PENDING.md 재가입 제한 90일 유지');
-  check(dpRow('D-V41-130').includes('`MEMBER`') && !/자동\s*승계[^.|]*`?ADMIN`?\)?로\s*강등/.test(dpRow('D-V41-130')),
-    'G DECISIONS_PENDING.md D-V41-130 자동 교체 이전 운영자 MEMBER 유지');
+  check(dpRow('D-V41-130').includes('`MEMBER`') && dpRow('D-V41-130').includes('선출') &&
+    !dpRow('D-V41-130').includes('확인 중') &&
+    !/(자동|선출)[^.|]*`?ADMIN`?\)?로\s*강등/.test(dpRow('D-V41-130')),
+    'G DECISIONS_PENDING.md D-V41-130 자동·선출 교체 이전 운영자 MEMBER 확정 유지');
 }
 
 const svDoc = readText('SUCCESSION_AND_VOTING.md');
@@ -635,9 +637,10 @@ check(/approveCount > rejectCount/.test(svSec23) && !/approveCount >= rejectCoun
   /동률은 부결/.test(svSec23) && !/동률은 가결/.test(svSec23),
   'G SUCCESSION_AND_VOTING.md 찬성 과반·동률 부결 규칙 유지');
 check(/기존\s*`?OWNER`?\s*→\s*\*\*`?MEMBER`?\*\*/.test(svSec13) && !/기존\s*`?OWNER`?\s*→\s*\*\*`?ADMIN`?\*\*/.test(svSec13) &&
-  /자동\s*승계로\s*교체된\s*이전\s*운영자[^()\n]*`?MEMBER`?/.test(svSec13) &&
-  !/자동\s*승계로\s*교체된\s*이전\s*운영자[^()\n]*`?ADMIN`?/.test(svSec13),
-  'G SUCCESSION_AND_VOTING.md 자동 교체 이전 운영자 MEMBER 규칙 유지');
+  /자동\s*승계와\s*선출\s*승계[^.\n]*`?MEMBER`?/.test(svSec13) &&
+  !/자동\s*승계와\s*선출\s*승계[^.\n]*`?ADMIN`?\)?로\s*강등/.test(svSec13) &&
+  !svSec13.includes('확인 중'),
+  'G SUCCESSION_AND_VOTING.md 자동·선출 교체 이전 운영자 MEMBER 확정 규칙 유지');
 check(/space_manager_liveness/.test(svDoc) && /liveness_feed_watermark/.test(svSec43) &&
   /last_synced_at/.test(svSec43) && /last_observed_date/.test(svSec43) &&
   /last_verified_at/.test(svSec43) && /재동기화/.test(svSec43),
