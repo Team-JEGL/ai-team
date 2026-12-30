@@ -59,7 +59,7 @@ paths:
         현재 멤버(`SPACE_VIEW`)만 조회 가능하며 비멤버·종료 공간 내부 기록은 404 `COMMUNITY_SPACE_NOT_FOUND`로 숨긴다.
         승계·선출 이력이 없으면 404 `COMMUNITY_SUCCESSION_NOT_FOUND`.
         접속 날짜 원문·시각·세션 정보는 노출하지 않고 일수·단계 시각만 반환한다(D-V41-129·D-V41-124).
-        접속 날짜가 없거나 공급이 지연·중단된 동안에는 승계를 개시·진행하지 않는다.
+        접속 날짜가 없거나 공급 지연·노후 날짜(`last_observed_date`)·대상자 미확인(`last_verified_at`)·장애 뒤 재동기화 미완료 상태에서는 승계를 개시·진행하지 않는다.
       x-decision:
         - Duet-D22
         - D-V41-124
@@ -71,7 +71,9 @@ paths:
         - CM03-D04
         - CM03-D13
       x-feature-flags:
-        - name: community.governance.succession
+        - name: community.governance.auto-succession
+          default: false
+        - name: community.governance.succession-election
           default: false
       security:
         - platformOidc:
@@ -126,7 +128,7 @@ paths:
       x-pending-decision:
         - CM03-D04
       x-feature-flags:
-        - name: community.governance.succession
+        - name: community.governance.succession-election
           default: false
       security:
         - platformOidc:
@@ -183,7 +185,7 @@ paths:
         - CM03-D01
         - CM03-D04
       x-feature-flags:
-        - name: community.governance.succession
+        - name: community.governance.succession-election
           default: false
       security:
         - platformOidc:
@@ -252,7 +254,7 @@ paths:
       x-pending-decision:
         - CM03-D04
       x-feature-flags:
-        - name: community.governance.succession
+        - name: community.governance.succession-election
           default: false
       security:
         - platformOidc:
@@ -288,7 +290,7 @@ paths:
       x-pending-decision:
         - CM03-D04
       x-feature-flags:
-        - name: community.governance.succession
+        - name: community.governance.succession-election
           default: false
       security:
         - platformOidc:
@@ -353,8 +355,8 @@ paths:
         공간에 연결되지 않은 독립 모임의 운영자 모더레이션(`Duet-D27`, `DL-D01b` 예정) 소관이므로 본 경로에서 금지된다(403 `COMMUNITY_PROPOSAL_SCOPE_FORBIDDEN`).
         AI 공식 모임 3종의 소유권·폐쇄 변경 안건도 금지된다(Duet-D23).
         정족수 30% 분모(`activeMemberCountSnapshot`)는 개설 시점 `openedAt` 기준 최근 30일 안에 그 모임에서 활동한 구성원 수로 고정하며(`D-V41-131`),
-        `quorumRequired = max(1, ceil(active * 30 / 100))`(`계약 제안`, `CM03-D06`)을 계산한다.
-        활동 구성원이 0명이면 409 `COMMUNITY_NO_ACTIVE_MEMBERS`.
+        `quorumRequired = max(1, ceil(active * 30 / 100))`(`계약 제안`, `CM03-D06`, 소규모 최소 투표 수 `CM03-D15`)을 계산한다.
+        모임 활동 이벤트 연동 전에는 `community.governance.voting` flag를 OFF로 유지한다. 활동 구성원이 0명이면 409 `COMMUNITY_NO_ACTIVE_MEMBERS`.
       x-decision:
         - Duet-D24
         - D-V41-72
@@ -362,6 +364,7 @@ paths:
       x-pending-decision:
         - CM03-D06
         - CM03-D08
+        - CM03-D15
       x-feature-flags:
         - name: community.governance.voting
           default: false

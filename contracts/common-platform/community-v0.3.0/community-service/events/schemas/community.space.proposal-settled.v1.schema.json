@@ -18,7 +18,8 @@
   "x-pending-decision": [
     "CM03-D06",
     "CM03-D07",
-    "CM03-D08"
+    "CM03-D08",
+    "CM03-D15"
   ],
   "allOf": [
     {

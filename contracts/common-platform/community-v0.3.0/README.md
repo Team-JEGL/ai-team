@@ -59,10 +59,12 @@ Wave 2 `DL-CM01` 범위의 계약 패키지다. 승인·구현 기준선인 [`co
 
 | flag | 기본값 | 대상 | 해제 조건 |
 |---|---|---|---|
-| `community.governance.succession` | `false` | 14일 미접속 자동 승계 및 7+3+3일 선출 | `CM03-D01`·`D02`·`D04` 확정 + `auth-service` 접속 날짜 연동 + 구현·검증 |
-| `community.governance.voting` | `false` | 일반 모임 안건 투표(정족수 30%) | `CM03-D06` 확정 + 구현·검증 |
-| `community.membership.rejoin-restriction` | `false` | 추방 후 90일 재가입 제한 | `CM03-D09` 확정 + 구현·검증(추방 생산자 연동은 Wave 3 `DL-D01a`·`DL-D01b`) |
-| `community.official-ai-spaces` | `false` | AI 공식 모임 3종 정책 경계 | `CM03-D10` 확정 + 구현·검증(실제 게시는 `DL-SO01`·`DL-AI03` `예정`) |
+| `community.governance.liveness-collection` | `false` | 운영자(`OWNER`)·부운영자(`ADMIN`) 마지막 접속 날짜 1개 수집·저장(PR 2) | **서비스 안내문 고지 완료** + `CM03-D01` 확정 + `auth-service` 대상자 한정 연동 |
+| `community.governance.auto-succession` | `false` | 운영자 14일 미접속 시 적격 부운영자 자동 승계(PR 3) | PR 2 + `CM03-D02` 확정 + 구현·검증 |
+| `community.governance.succession-election` | `false` | 적격 부운영자 부재 시 7+3+3일 운영자 선출(PR 5) | PR 3 + `CM03-D04` 확정 + `D-V41-130` 선출 교체 시 이전 운영자 역할 확인 완료 |
+| `community.governance.voting` | `false` | 일반 모임 안건 투표(정족수 30%, PR 4) | **모임 활동 이벤트 연동 선행** + `CM03-D06`·`CM03-D15` 확정 + 구현·검증 |
+| `community.membership.rejoin-restriction` | `false` | 추방 후 90일 재가입 제한(PR 1) | `CM03-D09` 확정 + 구현·검증(추방 생산자 연동은 Wave 3 `DL-D01a`·`DL-D01b`) |
+| `community.official-ai-spaces` | `false` | AI 공식 모임 3종 정책 경계(PR 6) | `CM03-D10` 확정 + 구현·검증(실제 게시는 `DL-SO01`·`DL-AI03` `예정`) |
 
 ## 6. 운영 설정값 (수치 외부화)
 
@@ -85,16 +87,17 @@ API 14개와 이벤트 4종을 단일 PR로 묶지 않고, 모든 기능을 기�
 
 | 순서 | 구현 PR 범위 (`community-service`) | 포함 API·이벤트·테이블 | 선행 조건 |
 |---|---|---|---|
-| **PR 1** | **추방 후 90일 재가입 제한 기반** | `space_rejoin_restriction`(유니크 `(space_id, user_id, source_case_id)`), 기존 가입·초대 4개 경로 제한 검사(`flag OFF`), 조회 API 2개(`listSpaceRejoinRestrictions`·`listMyRejoinRestrictions`), `rejoin-restricted.v1` | `CM03-D09` 확정(실제 추방 생산자 연동 전까지 OFF 유지) |
-| **PR 2** | **운영자·부운영자 접속 날짜 수신 및 안전 정지** | `space_manager_liveness`(`OWNER`·`ADMIN` 날짜 1개, `D-V41-129`), `liveness_feed_watermark`, 공급 지연·중단 감지 및 행 부재 안전 정지(fail-closed), 90일 삭제 배치(`D-V41-124`) | `CM03-D01` 확정, `auth-service` 마지막 접속 날짜 제공 API·전용 scope 선행 |
-| **PR 3** | **부운영자 자동 승계** | 14일 미접속 적격 `ADMIN` 자동 승계 배치(`D-V41-130` 이전 운영자 `MEMBER` 강등), `getSpaceSuccession`, `succession-changed.v1` + 기존 `role-changed.v1` 2건(`flag OFF`) | PR 2, `CM03-D02` 확정 |
-| **PR 4** | **일반 모임 안건 투표** | `space_proposal`·`space_proposal_ballot`, 최근 30일 모임 내 활동 구성원 스냅샷·개설 시점 재적자 투표(`D-V41-131`), API 4개, `proposal-settled.v1`(`flag OFF`) | `CM03-D06` 확정 |
-| **PR 5** | **7+3+3일 운영자 선출** | `space_succession_one_active_idx` 제약, 후보 등록·철회·**목록 조회**(`listSuccessionCandidates`)·투표 API 4개, 7+3+3일 단계 전환 및 `EXPIRED_NO_SUCCESSOR` 재개시 대기 | PR 3, `CM03-D04` 확정 |
-| **PR 6** | **AI 공식 모임 3종 정책 경계** | `official_space_policy`, 멤버 조회·내부 서비스 조회(`getSpaceOfficialPolicyInternal`)·관리자 등록 API 3개(`flag OFF`) | `CM03-D10` 확정(`DL-SO01`·`DL-AI03`은 후속 `예정`) |
+| **PR 1** | **추방 후 90일 재가입 제한 기반** | `space_rejoin_restriction`(유니크 `(space_id, user_id, source_case_id)`), 기존 가입·초대 4개 경로 제한 검사(`community.membership.rejoin-restriction` OFF), 조회 API 2개(`listSpaceRejoinRestrictions`·`listMyRejoinRestrictions`), `rejoin-restricted.v1` | `CM03-D09` 확정(실제 추방 생산자 연동 전까지 OFF 유지) |
+| **PR 2** | **운영자·부운영자 접속 날짜 수신 및 안전 정지** | `space_manager_liveness`(`OWNER`·`ADMIN` 날짜 1개 + `last_verified_at`, `D-V41-129`), `liveness_feed_watermark`(`last_synced_at`·`last_observed_date`·`resync_required`), 공급 지연·노후 날짜·재동기화 미완료·행 부재 안전 정지(fail-closed), 90일 삭제 배치(`D-V41-124`), 수집 제어 flag(`community.governance.liveness-collection` OFF) | **서비스 안내문 고지 완료**, `CM03-D01` 확정, `auth-service`의 **`OWNER`·`ADMIN` 한정** 마지막 접속 날짜 보관·전달 및 대상자 동기화 선행 |
+| **PR 3** | **부운영자 자동 승계** | **`space_succession` 테이블 및 `space_succession_one_active_idx` 부분 유니크 인덱스**, 14일 미접속 적격 `ADMIN` 자동 승계 배치(`D-V41-130` 이전 운영자 `MEMBER` 강등), `getSpaceSuccession`, `succession-changed.v1` + 기존 `role-changed.v1` 2건(`community.governance.auto-succession` OFF) | PR 2, `CM03-D02` 확정 |
+| **PR 4** | **일반 모임 안건 투표** | `space_proposal`·`space_proposal_ballot`, 최근 30일 모임 내 활동 구성원 스냅샷·개설 시점 재적자 투표(`D-V41-131`), API 4개, `proposal-settled.v1`(`community.governance.voting` OFF) | **모임 활동 이벤트 연동 선행**(연동 전 flag OFF 유지), `CM03-D06`·`CM03-D15` 확정 |
+| **PR 5** | **7+3+3일 운영자 선출** | PR 3의 `space_succession`·`space_succession_one_active_idx` 활용 + `space_succession_candidate`·`space_succession_ballot`, 후보 등록·철회·**목록 조회**(`listSuccessionCandidates`)·투표 API 4개, 7+3+3일 단계 전환 및 `EXPIRED_NO_SUCCESSOR` 재개시 대기(`community.governance.succession-election` OFF) | PR 3, `CM03-D04` 확정, `D-V41-130` 선출 교체 시 이전 운영자 역할 확인 완료 |
+| **PR 6** | **AI 공식 모임 3종 정책 경계** | `official_space_policy`, 멤버 조회·내부 서비스 조회(`getSpaceOfficialPolicyInternal`)·관리자 등록 API 3개(`community.official-ai-spaces` OFF) | `CM03-D10` 확정(`DL-SO01`·`DL-AI03`은 후속 `예정`) |
 | *(Wave 3)* | **재가입 제한 조기 해제 및 추방·재심 소비** | `rejoin-restriction-lifted.v1` 발행·`deliberation`/`moderation` 이벤트 소비 | Wave 3 `DL-D01a`·`DL-D01b` 저장소 승인(`D-V41-121`), `CM03-D12`~`D14` |
 
 **타 서비스 선행 작업:**
-- **`auth-service`:** 계정별 일 단위 마지막 접속 날짜(`YYYY-MM-DD`) 보관(현행 `LoginSessions.kt:185-189`는 만료·폐기 세션을 제외하므로 별도 경량 저장 필요) 및 전용 조회 권한(`DL-A01` 후보).
+- **`auth-service` (`OWNER`·`ADMIN` 한정):** **운영자(`OWNER`)·부운영자(`ADMIN`)에 한정해** 일 단위 마지막 접속 날짜(`YYYY-MM-DD`) 1개만 보관·전달한다(현행 `oauth/LoginSessions.kt:185-189`는 만료·폐기 세션을 제외하므로 별도 경량 저장 필요). **전체 계정의 접속 날짜 저장이나 이벤트 이력은 `D-V41-129` 범위 밖이므로 하지 않는다.** 대상자 등록 및 역할 해제·모임 종료 시 삭제 방식은 `CM03-D01` 선행 설계 항목에서 확정한다.
+- **모임 활동 이벤트 연동 (`social`/`schedule`/`activity`, `예정`):** 최근 30일 내 신규 가입자가 없는 기존 모임도 첫 안건을 열 수 있도록 일반 안건 투표(PR 4) 활성화 전 해당 모임 활동 신호 연동을 선행한다.
 - **`infrastructure`:** `config/kafka/topic-contracts.json`의 기존 `community.space.events`·`community.membership.events` `eventTypes` 목록에 신규 이벤트 4종 등록.
 - **Wave 3 `deliberation-service`·`moderation-service`:** 확정 추방(`targetJoinedAt` 포함) 및 재심 결과 전달.
 
