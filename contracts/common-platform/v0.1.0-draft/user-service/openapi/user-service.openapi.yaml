@@ -120,6 +120,12 @@ paths:
       description: |
         비로그인 조회 허용 여부와 노출 필드는 **프로필 공개 범위(D-B12) 미확정**. 이 초안은 최소 필드만 정의하며,
         비공개 설정 사용자는 404로 응답해 존재를 노출하지 않는다(제안).
+        공개 프로필 카드와 `PublicProfileEquipment`의 기준 명세는 `user-service` 저장소의
+        `docs/profile-equipment-and-card.openapi.yaml`이다.
+        배지·칭호 정의 공개 범위 규칙(`D-V41-132`)에 따라 `PublicProfileEquipment.maskedItems`
+        (`#/components/schemas/PublicProfileMaskedItems`)는 프로필 상세의 다른 사용자 응답에서 공통 가림 표시가
+        필요한 항목이 있을 때만 선택 필드로 포함되며, 해당 항목의 기존 필드는 미장착과 같은 값이다.
+        검색, 채널 프로필, 본인 응답에는 이 필드가 없다.
       x-pending-decision:
         - D-B12
       security:
@@ -408,6 +414,23 @@ components:
           type: integer
           minimum: 0
       additionalProperties: false
+    PublicProfileMaskedItems:
+      type: object
+      description: |
+        `PublicProfileEquipment.maskedItems` 선택 필드 스키마(`D-V41-132`).
+        공통 가림 표시가 필요한 항목. 프로필 상세의 다른 사용자 응답에서 해당 항목이 있을 때만 존재한다.
+        해당 항목의 기존 필드는 미장착과 같은 값이며, 검색·채널 프로필·본인 응답에는 이 필드가 없다.
+        `PublicProfileEquipment`를 포함한 공개 프로필 카드의 기준 명세는 `user-service` 저장소의
+        `docs/profile-equipment-and-card.openapi.yaml`이다.
+      required:
+        - badge
+        - title
+      additionalProperties: false
+      properties:
+        badge:
+          type: boolean
+        title:
+          type: boolean
   parameters:
     PageNumber:
       name: page

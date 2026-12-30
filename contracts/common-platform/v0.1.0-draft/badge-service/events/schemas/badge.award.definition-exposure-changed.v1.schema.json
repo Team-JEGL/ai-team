@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:badge-service:event:badge.award.definition-exposure-changed.v1",
+  "title": "badge.award.definition-exposure-changed.v1 — 배지 정의 공개 상태 변경됨",
+  "description": "배지 정의의 공개 상태(PUBLIC/HIDDEN)와 단조 증가 버전을 전달한다. time은 data.changedAt과 같으며, 같은 상태를 재발행할 때는 이벤트 id만 새로 만들고 version과 changedAt은 유지한다. 소비자는 정의별로 version이 가장 큰 값만 유지한다.",
+  "x-topic": "badge.award.events",
+  "x-producer": "badge-service",
+  "x-consumers": [
+    "user-service"
+  ],
+  "x-partition-key": "/data/badgeId",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "badge.award.definition-exposure-changed.v1"
+    },
+    "source": {
+      "const": "/badge-service"
+    },
+    "subject": {
+      "type": "string",
+      "pattern": "^badge-definition/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "badge-definition/<data.badgeId>"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:badge-service:event:badge.award.definition-exposure-changed.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "badgeId",
+        "visibility",
+        "version",
+        "changedAt"
+      ],
+      "properties": {
+        "badgeId": {
+          "$ref": "#/$defs/uuidV7"
+        },
+        "visibility": {
+          "enum": [
+            "PUBLIC",
+            "HIDDEN"
+          ],
+          "description": "정의의 공개 상태. 소비자가 값을 해석할 수 없으면 HIDDEN으로 다룬다."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "정의별 단조 증가 버전. 소비자는 가장 큰 값만 유지한다."
+        },
+        "changedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "공개 상태 변경 시각(UTC). 봉투 time과 같다."
+        }
+      },
+      "additionalProperties": false
+    },
+    "uuidV7": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    }
+  }
+}

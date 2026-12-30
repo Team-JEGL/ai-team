@@ -39,8 +39,8 @@
 | `reward.experience.events` | reward-service | `experience-account/<userId>` | **`reward.experience.granted.v1`**, `reward.experience.corrected.v1`(예약, 정정 정책 D-B11) | user-service |
 | `reward.point.events` | reward-service | `point-account/<userId>` | **`reward.point.credited.v1`**, `reward.point.debited.v1`(예약) | (notification-service: 선택) |
 | `reward.level.events` | reward-service | `user-level/<userId>` | **`reward.level.increased.v1`** | badge-service, notification-service, user-service |
-| `badge.award.events` | reward-service (봉투 `/badge-service`) | `award/<awardId>` | **`badge.award.granted.v1`**, **`badge.award.revoked.v1`**(common-contracts 1.7.0, 발행은 reward DL-R02) | user-service, notification-service(granted만, revoked는 무시) |
-| `title.award.events` | reward-service | `title-award/<awardId>` | **`title.award.granted.v1`** (발행 보류) | user-service (칭호 장착 시 소유권 확인) |
+| `badge.award.events` | reward-service (봉투 `/badge-service`) | `award/<awardId>`, `badge-definition/<badgeId>` | **`badge.award.granted.v1`**, **`badge.award.revoked.v1`**(common-contracts 1.7.0, 발행은 reward DL-R02), **`badge.award.definition-exposure-changed.v1`**(D-V41-132) | user-service, notification-service(granted만, 그 밖은 무시) |
+| `title.award.events` | reward-service | `title-award/<awardId>`, `title-definition/<titleId>` | **`title.award.granted.v1`** (발행 보류), **`title.award.definition-exposure-changed.v1`**(D-V41-132) | user-service (칭호 장착 시 소유권·정의 공개 상태 확인) |
 | `ai.agent.events` | ai-agent-service | `agent/<agentId>` | `ai.agent.created.v1`, `ai.agent.offline.v1`, `ai.agent.reactivated.v1` (스키마는 ai-agent-service `contracts/events/`, 봉투 1.6.0) | (현재 등록 소비자 없음) |
 | `notification.delivery.events` | notification-service | `delivery/<deliveryId>` | **`notification.delivery.sent.v1`**, `notification.delivery.failed.v1`(예약) | (운영 관측용, 필수 소비자 없음) |
 
@@ -57,6 +57,14 @@
 - **배지** `badge.award.revoked.v1`: common-contracts 1.7.0, 봉투 1.6.0. 지급 이벤트와 같은 `source=/badge-service`, `subject=award/<awardId>`, Kafka key `data.awardId`, 토픽 `badge.award.events`를 쓴다(D-V3-10). `badge.award.granted.v1`에는 `data.version`이 없으므로 소비자는 granted를 버전 1, revoked를 버전 2(종료 상태)로 비교한다. 회수 근거 ID는 생산 서비스 감사 기록에 두고 이벤트에는 싣지 않는다.
   - **배포 순서**: user-service의 회수 소비자(DL-U03)를 reward-service의 회수 발행(DL-R02)보다 먼저 배포한다. 지금 user-service는 `badge.award.events`에서 지급(`badge.award.granted.v1`) 이외의 타입을 무시하고 오프셋을 커밋한다. 그래서 순서가 바뀌면 그 사이에 발행된 회수 이벤트가 유실된다.
 - 두 이벤트 모두 data 스키마와 소비자 규칙(tombstone, 버전 비교, 모르는 사유 코드 허용)의 원본은 platform-common `common-contracts/docs/events/`다. 기존 지급 토픽을 쓰므로 새 토픽·DLT·ACL은 없다.
+
+### 정의 공개 상태 이벤트와 순서 (D-V41-132)
+
+- **배지** [`badge.award.definition-exposure-changed.v1`](../badge-service/events/schemas/badge.award.definition-exposure-changed.v1.schema.json): 기존 토픽 `badge.award.events`, `source=/badge-service`, `subject=badge-definition/<badgeId>`, Kafka record key 및 `partitionkey=data.badgeId`를 쓴다.
+- **칭호** [`title.award.definition-exposure-changed.v1`](../reward-service/events/schemas/title.award.definition-exposure-changed.v1.schema.json): 기존 토픽 `title.award.events`, `source=/reward-service`, `subject=title-definition/<titleId>`, Kafka record key 및 `partitionkey=data.titleId`를 쓴다.
+- 두 이벤트 모두 봉투 1.6.0 형식에 맞고 기존 지급 토픽을 쓰므로 새 토픽·DLT·ACL은 없다. `data`는 정의 ID, `visibility`(`PUBLIC` / `HIDDEN`), `version`(1 이상 정수), `changedAt`만 포함하며 이름·코드·조건·사유는 넣지 않는다.
+- `time`은 `data.changedAt`과 같다. 같은 상태를 재발행할 때는 이벤트 `id`만 새로 만들고 `version`과 `changedAt`은 유지한다.
+- **순서 규칙**: 지급 이벤트(`badge.award.granted.v1`, `title.award.granted.v1`)의 선택 필드 `definitionExposure`와 `*.award.definition-exposure-changed.v1`는 파티션 키(`awardId` vs 정의 ID)가 다르므로 정의별 `version`으로 순서를 정한다. 소비자는 정의별로 `version`이 가장 큰 값만 유지하며, 필드가 없으면 기존 상태를 바꾸지 않는다. 받은 상태가 없거나 값을 해석할 수 없으면 `HIDDEN`으로 다룬다.
 
 ### 봉투 허용 목록 (DL-P01)
 
