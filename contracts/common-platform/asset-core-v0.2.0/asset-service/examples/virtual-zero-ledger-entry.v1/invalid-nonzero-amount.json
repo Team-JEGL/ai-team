@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "0.2.0",
+  "entryId": "0195789a-5000-7000-8000-000000000011",
+  "entryType": "VIRTUAL_ZERO_TRANSFER",
+  "auditAction": "WALLET_VIRTUAL_ZERO_TRANSFER",
+  "ownerRef": {
+    "type": "USER",
+    "id": "0195789a-1000-7000-8000-000000000004"
+  },
+  "currencyId": "POINT",
+  "amount": 10,
+  "availableDelta": 0,
+  "reservedDelta": 0,
+  "beforeAvailable": 0,
+  "beforeReserved": 0,
+  "afterAvailable": 0,
+  "afterReserved": 0,
+  "callerId": "client:e2e-virtual-verifier",
+  "idempotencyKey": "0195789a-4000-7000-8000-000000000011",
+  "reasonCode": "VIRTUAL_LEDGER_DRY_RUN",
+  "causeRef": {
+    "namespace": "asset",
+    "type": "virtual-ledger-test",
+    "id": "dry-run-002"
+  },
+  "requestId": "0195789a-6000-7000-8000-000000000011",
+  "correlationid": "0195789a-7000-7000-8000-000000000011",
+  "time": "2026-12-30T00:00:00Z",
+  "realCurrencyTransferFlagEnabled": false
+}

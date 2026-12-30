@@ -13,6 +13,7 @@ const community = 'community-v0.1.0';
 const community2 = 'community-v0.2.0';
 const asset = 'asset-opening-v0.1.0';
 const assetCore = 'asset-core-v0.1.0';
+const assetCore2 = 'asset-core-v0.2.0';
 const activity = 'activity-v0.1.0-draft';
 const audit = 'admin-audit-v0.1.0';
 const pins = {
@@ -190,6 +191,10 @@ function main() {
       runPackage(assetCore, [
         generic(),
         node('check-asset-core', 'tools/check-asset-core.mjs', '.', '--opening', `../${asset}`),
+      ]),
+      runPackage(assetCore2, [
+        generic(),
+        node('check-asset-core', 'tools/check-asset-core.mjs', '.', '--opening', `../${asset}`, '--v1', `../${assetCore}`),
       ]),
       runPackage(activity, [
         ['check-activity-envelope', assetPython, ['-I', 'tools/check-activity-envelope.py', repo]],
