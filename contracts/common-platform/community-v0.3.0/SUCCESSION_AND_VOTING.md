@@ -19,7 +19,7 @@
 | 상태 | 성격 | 진입 조건 | 허용 다음 상태 |
 |---|---|---|---|
 | `AUTO_SUCCEEDED` | 종결 | 공급 최신성 정상 + 운영자 14일 미접속 확인 시 **적격 `ADMIN` 존재** → 단일 트랜잭션 즉시 승계 | 없음(종결) |
-| `VACANCY_GRACE` | 진행 중(공백 7일) | 공급 최신성 정상 + 운영자 14일 미접속 확인 시 **적격 `ADMIN` 부재** → 7일 유예 개시 | `CANDIDACY`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
+| `VACANCY_GRACE` | 진행 중(공백 7일) | 공급 최신성 정상 + 운영자 14일 미접속 확인 시 **적격 `ADMIN` 부재가 확인됨**(미확인·관측 중 `ADMIN` 없음, §4.4) → 7일 유예 개시 | `CANDIDACY`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
 | `CANDIDACY` | 진행 중(후보 3일) | `VACANCY_GRACE` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 운영자 미복귀 | `VOTING`, `EXPIRED_NO_SUCCESSOR`(후보 0명), `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
 | `VOTING` | 진행 중(투표 3일) | `CANDIDACY` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 유효 후보 1명 이상 | `ELECTED`, `EXPIRED_NO_SUCCESSOR`, `CANCELLED_OWNER_RETURNED`, `CANCELLED_SPACE_CLOSED` |
 | `ELECTED` | 종결 | `VOTING` 만료(`now >= phaseEndsAt`), 공급 최신성 정상, 당선자 확정 및 단일 트랜잭션 승계 | 없음(종결) |
@@ -37,7 +37,7 @@
   - 실행자(`changedBy`): `ActorContext{principal: SYSTEM, executedBy: SYSTEM, authority: null}` (`community.membership.role-changed.v1` 스키마에 이미 허용됨).
   - 발행 이벤트(동일 Outbox 트랜잭션, `correlationid` 공유): `community.membership.role-changed.v1` 2건(강등 → 승격 순) + `community.space.succession-changed.v1` 1건.
 - **선출 공백 중 `owner_id` 유지 (`계약 제안`, `CM03-D01`):** `VACANCY_GRACE`·`CANDIDACY`·`VOTING` 동안 `community_space.owner_id`와 기존 `OWNER` 멤버십 행은 유지해 `V1__spaces.sql:7`(`owner_id NOT NULL`)·`SpaceStore.kt:212`·`ROLES.md` 1인 OWNER 불변식을 보존한다.
-- **다수 부운영자 우선순위 (`계약 제안`, `CM03-D02`):** 최근 14일 내 접속한 `ADMIN` 중 가장 먼저 `ADMIN`이 된 구성원(동일 시 `joined_at` 오름차순, `user_id` 오름차순). 적격 `ADMIN`이 없으면 `VACANCY_GRACE`로 진입한다.
+- **다수 부운영자 우선순위 (`계약 제안`, `CM03-D02`):** 최근 14일 내 접속한 `ADMIN` 중 가장 먼저 `ADMIN`이 된 구성원(동일 시 `joined_at` 오름차순, `user_id` 오름차순). 적격 `ADMIN`이 없음이 확인되면 `VACANCY_GRACE`로 진입한다(§4.4).
 - **후보 0명·동률·재개시 대기 (`계약 제안`, `CM03-D04`):** 후보 0명 또는 투표 0표 시 `EXPIRED_NO_SUCCESSOR`(공간 자동 종료 금지). 종결 뒤 `community.succession.retry-cooldown-days`(계약 제안 기본 `14`일) 동안은 동일 공간에 새 선출을 자동 재개시하지 않는다(즉시 재개시 루프 방지). 최다 득표 동률은 후보 중 모임 최장기 재적자(`joined_at` 오름차순, `user_id` 오름차순) 당선.
 - **후보 등록·목록 조회·투표 자격:** `CANDIDACY`·`VOTING` 시점에 해당 공간의 현재 재적 구성원(`ended_at IS NULL`, 기존 비활동 `OWNER` 본인 제외). 투표자는 `GET /api/v1/spaces/{spaceId}/succession/candidates`(`listSuccessionCandidates`)로 활성 후보 목록을 조회하고 1인 1표로 투표한다. 본인 후보 철회 가능(`DELETE .../candidates/me`).
 
@@ -113,33 +113,81 @@
   - **수집 시작 선행 조건:** 접속 날짜 저장(PR 2)은 **① 서비스 안내문 고지 완료**와 **② 수집 제어 flag(`community.governance.liveness-collection`, 기본 `false`) 활성화**가 선행되기 전에는 시작하지 않는다.
 
 ### 4.2 최소 저장 구조, `auth-service` 대상자 한정 공급 및 90일 삭제 (`D-V41-124`)
-- 논리 테이블: `space_manager_liveness(user_id UUID PRIMARY KEY, last_active_date DATE NOT NULL, last_verified_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL)`
-  - `OWNER` 또는 `ADMIN` 역할을 가진 사용자당 **1행 덮어쓰기**만 허용한다(`GREATEST(last_active_date, :incomingDate)`로 순서 역전 방어). `last_verified_at`은 공급 동기화 또는 직접 요청으로 해당 대상자의 최신 상태가 확인된 서버 시각(접속 시각 아님)이다.
-  - `community-service` 자체 인증 요청 처리 시 호출자가 어떤 공간의 `OWNER` 또는 `ADMIN`이면 즉시 `last_active_date = today`, `last_verified_at = now`로 갱신한다(운영자 복귀 및 부운영자 활성 즉시 반영).
-  - `D-V41-124` 준수: `last_active_date`가 **90일을 초과**하거나, 사용자가 더 이상 어떤 공간의 `OWNER`·`ADMIN`도 아니면 해당 행을 삭제한다.
+- 논리 테이블: `space_manager_liveness(user_id UUID PRIMARY KEY, last_active_date DATE, observation_started_date DATE, supply_confirmed_through_date DATE)`
+  - `OWNER` 또는 `ADMIN` 역할을 가진 사용자당 **1행**만 둔다. 역할을 받을 때(도입 시점에는 기존 `OWNER`·`ADMIN` 전원) 세 날짜가 모두 `NULL`인 행을 등록하고, 어떤 공간에서도 `OWNER`·`ADMIN`이 아니게 되면 행 전체를 즉시 삭제한다.
+  - 접속에서 나온 값은 `last_active_date` 하나뿐이다. 나머지 두 날짜는 공급 상태를 나타내며 접속과 무관하다. **행 갱신 시각(`updated_at` 등) 컬럼은 두지 않는다.** 직접 요청으로 갱신된 행에서는 그 값이 곧 실제 접속 시각이 되기 때문이다.
+
+| 컬럼 | 의미 | 갱신하는 경로 | 필요한 이유 | 보관·삭제 |
+|---|---|---|---|---|
+| `last_active_date` | 마지막 접속 날짜 1개(`D-V41-129`). `NULL`은 "보관 중인 접속 날짜 없음"일 뿐 미접속의 근거가 아니다 | 직접 인증 요청, 공급 동기화. `GREATEST`로 최신 날짜만 덮어쓰며 공급의 `null` 응답으로 기존 값을 지우지 않는다 | 14일 미접속·복귀 판정 | `currentDate - last_active_date > 90`이면 **이 값만 `NULL`로 삭제**(`D-V41-124`). 역할 종료 시 행과 함께 삭제 |
+| `observation_started_date` | 공급 측이 이 대상자의 접속 기록을 **빠짐없이 관측하기 시작한 날짜**. 접속일이 아니다 | 공급 동기화만. `GREATEST`로 늦은 날짜만 반영 | 접속 날짜가 없는 대상자를 며칠 동안 관측했는지 알아야 장기 미접속과 관측 기간 부족을 구별할 수 있다 | 역할 종료 시 행과 함께 삭제 |
+| `supply_confirmed_through_date` | 공급이 이 대상자를 **명시적으로 응답에 포함해 확인한 마지막 관측 완료일**. 접속일도 접속 시각도 아니다 | 공급 동기화만. 직접 요청으로는 바꾸지 않는다 | 응답에서 빠진 대상자(공급 누락)를 찾아낸다 | 역할 종료 시 행과 함께 삭제 |
+
+  - **직접 인증 요청:** `community-service`가 인증 요청을 처리할 때 호출자가 어떤 공간의 `OWNER`·`ADMIN`이면 `last_active_date = today`만 갱신한다. 이미 오늘 날짜면 쓰지 않는다. 공급 관련 두 날짜와 워터마크는 건드리지 않으며, 이 갱신의 시각을 별도 컬럼·이력·로그로 남기지 않는다.
+  - **90일 삭제 뒤:** 접속 날짜만 사라지고 관측 시작일과 공급 확인일은 역할이 유지되는 동안 남는다. 따라서 접속 날짜를 더 오래 보관하지 않고도 §4.4에서 장기 미접속과 미확인을 구별한다.
 - **`auth-service` 선행 작업 범위 (`OWNER`·`ADMIN` 한정, `CM03-D01` 선행 설계 항목):**
   - 현행 `auth-service` `oauth/LoginSessions.kt:185-189`는 활성 비폐기 세션만 집계해 만료·폐기 세션이 누락되며 타 서비스 조회 API가 없다.
   - `auth-service` 선행 작업 역시 **`D-V41-129`에 따라 운영자(`OWNER`)·부운영자(`ADMIN`)만 보관·전달**해야 하며, **전체 계정의 접속 날짜 저장이나 접속 이벤트 이력은 만들지 않는다**(전체 계정 저장이 필요하면 별도 사용자 결정이 필요).
   - `auth-service`가 어떤 계정이 `OWNER`·`ADMIN`인지 알게 되는 경로(역할 부여 시 등록, 역할 해제·모임 종료 시 즉시 삭제 포함 — 예: 기존 `community.membership.role-changed.v1`·`member-left.v1`·`space.status-changed.v1` 기반 동기화 vs `community-service`의 대상자 명단 동기화 API)는 PR 2 착수 전 `CM03-D01` 선행 설계 항목으로 확정한다.
+  - **대상자별 명시 응답:** 공급 동기화는 매번 등록된 대상자 전원에 대해 `userId`, `lastActiveDate`(보관 중인 날짜가 없으면 명시적 `null`), `observationStartedDate`를 돌려주고, 응답 전체에 `observedThroughDate`(공급 측 관측 완료일)와 완결 표시를 붙인다. 접속 시각은 전달하지 않는다. 확인할 수 없는 대상자는 `null`로 답하지 않고 **응답에서 뺀다.**
+  - **관측 공백:** 공급 측에서 접속 기록 자체가 빠진 기간이 있거나 빠짐이 없다고 보장할 수 없으면, 영향을 받은 대상자의 `observationStartedDate`를 **기록이 재개된 날짜로 늦춘다.** 공급 측도 접속 날짜는 90일 뒤, 관측 시작일은 대상자 등록 해제 때 삭제한다.
 
 ### 4.3 공급 중단·노후 데이터 감지 및 안전 정지 (Fail-Closed 필수 불변식)
-되돌릴 수 없는 운영자 교체(`AUTO_SUCCEEDED`·`ELECTED`)가 공급 장애·부분 누락·노후 데이터로 오동작하지 않도록 아래 **4중 안전 정지 규칙**을 필수 불변식으로 둔다.
+되돌릴 수 없는 운영자 교체(`AUTO_SUCCEEDED`·`ELECTED`)가 공급 장애·부분 누락·노후 데이터로 오동작하지 않도록 아래 규칙을 필수 불변식으로 둔다. 1·2는 전체 승계를, 3은 해당 공간의 승계를 멈춘다.
 
 1. **공급 워터마크 최신성(`last_synced_at` + `last_observed_date` 함께 판정):**
-   - `liveness_feed_watermark(source_id TEXT PRIMARY KEY, last_synced_at TIMESTAMPTZ NOT NULL, last_observed_date DATE NOT NULL, resync_required BOOLEAN NOT NULL, resync_completed_through_date DATE)`를 유지한다.
-   - 승계·선출 배치는 매 실행 시작 시 **두 조건을 모두** 검사한다:
+   - `liveness_feed_watermark(source_id TEXT PRIMARY KEY, last_synced_at TIMESTAMPTZ NOT NULL, last_observed_date DATE NOT NULL, resync_required BOOLEAN NOT NULL, resync_completed_through_date DATE)`를 유지한다. 공급원당 1행이며 사용자별 값이 아니다.
+   - **`last_synced_at`**은 동기화 작업이 끝난 시각이고, **`last_observed_date`는 공급 측이 접속 기록 집계를 끝낸 마지막 날짜(관측 완료일)**다. 둘 다 누군가의 접속일이나 접속 시각이 아니며, 아무도 접속하지 않은 날에도 집계가 끝나면 전진한다. 직접 요청으로는 갱신하지 않는다.
+   - 승계·선출 배치는 그날의 동기화 뒤에 실행하고, 시작할 때 **두 조건을 모두** 검사한다:
      - `now - last_synced_at <= community.succession.liveness-freshness-max-lag` (계약 제안 기본 `PT24H`, `CM03-D01`)
-     - `currentDate - last_observed_date <= maxLagDays` (동기화가 성공했더라도 관측된 날짜 자체가 오래된 경우를 차단)
+     - `currentDate - last_observed_date <= maxLagDays` (`maxLagDays`는 위 설정을 일 단위로 올림한 값, 기본 `1`. 동기화는 성공했지만 관측이 오래된 경우를 차단)
    - 워터마크가 없거나 위 조건 중 하나라도 어긋나면 **새 승계·선출 개시, 부운영자 자동 승계 확정, 진행 중 선출의 다음 단계 전환·당선 확정을 전부 정지(스킵)**하고 운영 경보를 발생시킨다.
-2. **장애 복구 뒤 누락 기간 재동기화 완료 전 정지:**
-   - 공급 지연·중단이 한 번 감지되면 워터마크에 `resync_required = true`를 기록한다.
-   - 공급이 복구된 뒤에도 **누락된 기간의 재동기화가 끝날 때까지(`resync_required == false` AND `resync_completed_through_date >= currentDate - 1d`) 승계를 개시·진행·확정하지 않고 멈춘다.** (장애 복구 직후 빠진 기간을 채우기 전에 오래된 날짜로 오승계하는 것을 원천 차단.)
-3. **대상자별 마지막 확인 시각(`last_verified_at`) 검사 및 행 부재·90일 삭제 뒤 판정:**
-   - 공급 워터마크가 정상이어도 해당 `OWNER`의 `space_manager_liveness` 행이 없거나(초기 배포 미수집, 공급 누락, 또는 `D-V41-124` 90일 경과 삭제 뒤), **`now - last_verified_at > liveness-freshness-max-lag`**이면(동기화에서 해당 대상자가 누락되어 오래 확인되지 않음) **"14일 미접속"으로 간주하지 않는다.**
-   - 행 부재 또는 대상자별 확인 지연은 언제나 **안전 정지(승계 개시·진행 금지) + 운영 경보**로 처리한다. 90일 삭제는 정상 운영이라면 14일 시점에 이미 승계·선출이 처리된 뒤에만 일어나며, 장애로 90일 넘게 방치되어 삭제된 경우에도 행 부재를 근거로 자동 교체하지 않고 운영 확인 대상으로 올린다.
-4. **부운영자(`ADMIN`) 대상자별 확인 및 행 부재 판정:**
-   - 공급 워터마크와 재동기화 상태가 모두 정상일 때, `ADMIN`의 `last_verified_at`이 `maxLag` 이내이고 `currentDate - last_active_date < 14`인 경우에만 적격 부운영자로 인정한다.
-   - 활성 `ADMIN`의 행이 없거나 `now - last_verified_at > maxLag`이면 미접속 부운영자로 단정해 선출(`VACANCY_GRACE`)로 넘기지 않고 **해당 공간 승계를 안전 정지 + 운영 경보**한다. 확인이 정상이고 `currentDate - last_active_date >= 14`인 `ADMIN`만 적격 후보에서 제외한다.
+2. **장애 복구 뒤 재동기화 완료 전 정지:**
+   - 최초 도입 때와, 배치 또는 다음 동기화가 공급 지연·중단을 감지했을 때 `resync_required = true`를 기록한다. `resync_required == false`일 때만 승계를 개시·진행·확정한다.
+   - 재동기화는 등록된 대상자 전원의 현재 값을 다시 받는 것이다. 완결 표시가 있는 전체 응답을 끝까지 반영하면 `resync_completed_through_date`에 그 응답의 `observedThroughDate`를 기록하고, **`resync_completed_through_date >= currentDate - 1d`일 때만** 같은 트랜잭션에서 `resync_required = false`로 해제한다.
+   - 이 날짜 비교는 **해제할 때 한 번만** 적용한다. 해제 뒤의 최신성은 1번 조건이 맡으므로, 복구 후 날짜가 지났다는 이유로 다시 정지하지 않는다.
+   - 전체 응답에서 빠진 대상자는 `supply_confirmed_through_date`가 전진하지 않아 3번 규칙으로 해당 공간만 멈춘다.
+3. **대상자별 미확인 정지:** 공급이 정상이어도 §4.4에서 `UNCONFIRMED`로 판정된 `OWNER`·`ADMIN`이 있으면 **미접속으로 간주하지 않고** 해당 공간의 승계를 안전 정지하고 운영 경보를 발생시킨다. **행 부재나 `last_active_date`의 `NULL`만으로는 절대 교체하지 않는다.**
+4. **복귀 취소는 항상 허용:** 안전 정지는 교체 방향의 진행만 막는다. 정지 중에도 운영자 접속이 확인되면 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결한다.
+
+### 4.4 대상자별 접속 상태 판정 (장기 미접속 확인과 미확인의 구별)
+아래 순서로 처음 만족하는 상태 하나를 적용한다. 상태는 매번 계산하며 저장하지 않는다.
+- `inactiveSince = GREATEST(last_active_date, observation_started_date)` (`NULL`은 무시). 관측이 시작되거나 재개되기 전의 기간은 미접속 일수로 세지 않는다.
+
+| 순서 | 상태 | 조건 | 의미 |
+|---|---|---|---|
+| 1 | `ACTIVE` | `currentDate - last_active_date < 14` | 접속한 사실이 있으므로 공급 확인 여부와 관계없이 활동 중 |
+| 2 | `UNCONFIRMED` | 행이 없음, 또는 `observation_started_date`·`supply_confirmed_through_date`가 `NULL`, 또는 `currentDate - supply_confirmed_through_date > maxLagDays` | 공급 누락·미등록. 미접속으로 보지 않음 |
+| 3 | `INACTIVE_CONFIRMED` | `currentDate - inactiveSince >= 14` | 공급이 명시적으로 확인한 14일 이상 미접속. 90일 삭제로 접속 날짜가 없거나 도입 때부터 접속이 없던 사람도 포함 |
+| 4 | `OBSERVING` | 그 밖의 경우 | 공급은 정상이나 관측 기간이 아직 14일 미만. 접속이 없으면 최대 14일 안에 `INACTIVE_CONFIRMED`가 됨 |
+
+§4.3의 1·2를 통과한 공간의 판정은 다음과 같다.
+
+| `OWNER` | 활성 `ADMIN` 전체 | 새 승계 | 진행 중 선출 |
+|---|---|---|---|
+| `ACTIVE` | 무관 | 개시하지 않음 | `CANCELLED_OWNER_RETURNED` |
+| `UNCONFIRMED` | 무관 | 안전 정지 + 운영 경보 | 안전 정지 + 운영 경보 |
+| `OBSERVING` | 무관 | 관측 기간이 찰 때까지 대기 | 관측 기간이 찰 때까지 대기 |
+| `INACTIVE_CONFIRMED` | `UNCONFIRMED`가 1명 이상 | 안전 정지 + 운영 경보 | 안전 정지 + 운영 경보 |
+| `INACTIVE_CONFIRMED` | `UNCONFIRMED` 없음, `ACTIVE` 1명 이상 | `ACTIVE`인 `ADMIN` 중에서 `AUTO_SUCCEEDED`(§1.3 우선순위) | 다음 단계 진행 |
+| `INACTIVE_CONFIRMED` | `UNCONFIRMED`·`ACTIVE` 없음, `OBSERVING` 1명 이상 | 관측 기간이 찰 때까지 대기 | 다음 단계 진행 |
+| `INACTIVE_CONFIRMED` | 전원 `INACTIVE_CONFIRMED` 또는 `ADMIN` 없음 | `VACANCY_GRACE` 개시 | 다음 단계 진행 |
+
+- **적격 `ADMIN`은 `ACTIVE`인 `ADMIN`뿐이다.** `INACTIVE_CONFIRMED`인 `ADMIN`은 후보에서만 제외되고 공간의 승계를 막지 않는다.
+- **`previousOwnerInactivityDays`:** `currentDate - inactiveSince`로 계산한 **확인된 최소 미접속 일수**다. `last_active_date`가 `NULL`이면 최대 `90`으로 제한해 관측 시작일을 추정할 수 없게 한다.
+
+### 4.5 판정 예시 (`currentDate` = 2027-06-30, 공급 정상 시 관측 완료일 = 2027-06-29)
+
+| 경우 | 입력 | 판정 | 결과 |
+|---|---|---|---|
+| 운영자만 미접속 | `OWNER` 접속일 06-16, `ADMIN` 접속일 06-28, 관측 시작 01-01 | `INACTIVE_CONFIRMED`(14일) / `ACTIVE` | `AUTO_SUCCEEDED` |
+| 운영자·부운영자 모두 90일 초과 미접속 | 둘 다 접속일 `NULL`(삭제됨), 관측 시작 01-01, 공급 확인일 06-29 | 둘 다 `INACTIVE_CONFIRMED` | `VACANCY_GRACE` 개시 |
+| 도입 때부터 접속 없음 | 둘 다 접속일 `NULL`, 도입·관측 시작 06-10 | 06-23까지 `OBSERVING`, 06-24부터 `INACTIVE_CONFIRMED` | 06-23까지 대기, 06-24 `VACANCY_GRACE` 개시 |
+| 공급 중단 | `last_observed_date` 06-25에서 멈춤 | 워터마크 조건 위반 | 전체 안전 정지 + 운영 경보 |
+| 일부 대상만 누락 | 워터마크 정상, `OWNER` 14일 이상 미접속 확인, `ADMIN` 1명의 접속일 `NULL`·공급 확인일 06-20 | `ADMIN`이 `UNCONFIRMED` | 해당 공간만 안전 정지 + 운영 경보 |
+| 복구 직후, 재동기화 전 | 동기화는 재개됐으나 `resync_required = true` | §4.3의 2 위반 | 전체 안전 정지 |
+| 복구 직후, 기록 공백 있음 | 재동기화 완료, 공백 때문에 관측 시작일이 06-28로 늦춰짐, `OWNER` 접속일 06-10 | `OWNER`가 `OBSERVING`(2일) | 07-12부터 `INACTIVE_CONFIRMED` 가능 |
+| 새로 부운영자가 된 사람 | `OWNER` 14일 이상 미접속 확인, 다른 `ADMIN` 없음, 새 `ADMIN`의 접속일 `NULL`·관측 시작 06-29 | 등록 후 첫 공급 확인 전 `UNCONFIRMED`, 이후 `OBSERVING` | 대기. 접속하면 `ACTIVE`가 되어 `AUTO_SUCCEEDED`, 접속이 없으면 07-13 `VACANCY_GRACE` 개시 |
 
 ---
 
@@ -149,10 +197,10 @@
 
 | 경합 시나리오 | 직렬화·판정 규칙 | 기대 결과 |
 |---|---|---|
-| **공급 지연·노후 날짜·재동기화 미완료·대상자 미확인 중 승계 배치 실행** | 배치 시작 및 `spaces.lock(spaceId)` 안에서 `liveness_feed_watermark`(`last_synced_at`·`last_observed_date`·`resync_required`)와 대상자별 `space_manager_liveness` 존재·`last_verified_at` 재확인 | 하나라도 미충족이면 승계 개시·단계 전환·확정 전부 안전 정지 + 운영 경보 |
-| **승계 배치 직전·중 운영자 복귀** | `spaces.lock(spaceId)` 획득 후 `space_manager_liveness.last_active_date` 재조회 | 커밋 전 `today - last_active_date < 14`이면 승계 개시 취소(진행 중 선출이면 `CANCELLED_OWNER_RETURNED`). 이미 `AUTO_SUCCEEDED`·`ELECTED` 커밋 후 복귀면 되돌리지 않음 |
+| **공급 지연·노후 날짜·재동기화 미완료·대상자 미확인 중 승계 배치 실행** | 배치 시작 및 `spaces.lock(spaceId)` 안에서 `liveness_feed_watermark`(`last_synced_at`·`last_observed_date`·`resync_required`)와 대상자별 상태(§4.4)를 다시 판정 | 워터마크·재동기화 조건 미충족이면 전체, 대상자 `UNCONFIRMED`면 해당 공간의 승계 개시·단계 전환·확정을 안전 정지 + 운영 경보 |
+| **승계 배치 직전·중 운영자 복귀** | `spaces.lock(spaceId)` 획득 후 `space_manager_liveness.last_active_date` 재조회 | 커밋 전 `currentDate - last_active_date < 14`이면 승계 개시 취소(진행 중 선출이면 `CANCELLED_OWNER_RETURNED`). 이미 `AUTO_SUCCEEDED`·`ELECTED` 커밋 후 복귀면 되돌리지 않음 |
 | **선출 7+3+3 중 운영자의 수동 `OWNER` 이전** | `MembershipService.changeRole`이 `spaces.lock(spaceId)` 안에서 진행 중 승계 레코드 확인 | 수동 이전(이전 `OWNER`→`ADMIN` 유지)과 같은 트랜잭션에서 진행 중 선출을 `CANCELLED_OWNER_RETURNED`로 종결 |
-| **자동 승계 직전 부운영자 탈퇴·강등·추방** | `spaces.lock(spaceId)` 안에서 `ended_at IS NULL AND role = 'ADMIN'` 및 `space_manager_liveness` 재조회 | 해당 부운영자 제외, 다음 적격 `ADMIN` 선택 또는 부재 시 `VACANCY_GRACE` 진입 |
+| **자동 승계 직전 부운영자 탈퇴·강등·추방** | `spaces.lock(spaceId)` 안에서 `ended_at IS NULL AND role = 'ADMIN'` 및 `space_manager_liveness` 재조회 | 해당 부운영자 제외, 남은 `ADMIN`으로 §4.4를 다시 판정해 다음 적격 `ADMIN` 선택, 대기·정지, 또는 `VACANCY_GRACE` 진입 |
 | **선출 후보자 탈퇴·추방** | `MembershipService.remove`·추방 집행이 `spaces.lock(spaceId)` 안에서 후보 상태 갱신 | 후보 무효화(`WITHDRAWN_MEMBERSHIP_ENDED`). `VOTING` 중 남은 유효 후보가 0명이면 `EXPIRED_NO_SUCCESSOR` |
 | **마감 직전 후보 등록·투표 (`now == endsAt`)** | `spaces.lock(spaceId)` 후 서버 시각 `currentTime() < endsAt` 검사 | `now < endsAt`만 수용, `now >= endsAt`이면 스케줄러 정산 전이라도 `409 COMMUNITY_VOTING_CLOSED` / `COMMUNITY_SUCCESSION_PHASE_CLOSED` |
 | **투표 직전·중 탈퇴·추방 또는 개설 후 신규 가입** | `spaces.lock(spaceId)` 후 `memberships.find(spaceId, userId)` 및 `joined_at <= proposal.openedAt` 재확인(`D-V41-131`) | 탈퇴·추방 완료 후 투표는 `404 COMMUNITY_SPACE_NOT_FOUND`, `openedAt` 이후 신규 가입자는 `403 COMMUNITY_PERMISSION_DENIED`. 투표 커밋 후 탈퇴·추방은 `CM03-D07`(권장: 기투표 유지) |

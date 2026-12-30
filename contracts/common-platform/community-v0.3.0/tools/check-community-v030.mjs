@@ -11,7 +11,7 @@
 //   D. 필수 필드·핵심 enum·불변식 정적 검증(OpenAPI + 이벤트 스키마 4종 + official-space-policy 스키마 + OpenAPI 예시 의미 검사)
 //   E. DECISIONS_PENDING.md 결정 ID 정합성(확정 §1 ↔ 미결 §2·§3 서로소, 모든 x-decision/x-pending-decision 정의, 필수 결정 참조)
 //   F. 의미 규칙 및 기대 실패 이유 대조(valid 예시 통과 + 확정 기준 수치 90일/30% 확인, semantic-invalid 기대 오류 일치, schema-invalid T-0 기대 오류 일치)
-//   G. 문서 규칙·교차 참조(올림·동률·공급 안전 정지·OWNER/ADMIN 저장·단일 활성 승계 제약·DC-06 독립 모임 표현·PR 분할 순서) 및 공개 저장소 안전 검사
+//   G. 문서 규칙·교차 참조(올림·동률·공급 최신성 비교식·장기 미접속/미확인 구별·OWNER/ADMIN 저장·확정 수치·단일 활성 승계 제약·DC-06 독립 모임 표현·PR 분할 순서) 및 공개 저장소 안전 검사
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -627,7 +627,7 @@ check(readmeDoc.includes('구현 PR 분할 순서'), 'G README.md에 구현 PR �
 const svDoc = readText('SUCCESSION_AND_VOTING.md');
 const svSec13 = (svDoc.match(/### 1\.3[\s\S]*?(?=### 1\.4|## 2\.)/) || [''])[0];
 const svSec23 = (svDoc.match(/### 2\.3[\s\S]*?(?=## 3\.)/) || [''])[0];
-const svSec43 = (svDoc.match(/### 4\.3[\s\S]*?(?=## 5\.)/) || [''])[0];
+const svSec43 = (svDoc.match(/### 4\.3[\s\S]*?(?=\n## 5\.)/) || [''])[0];
 check(/ceil\(activeMemberCountSnapshot\s*\*\s*quorumPercent\s*\/\s*100\)/.test(svSec23) && /max\(1,\s*ceil/.test(svSec23) &&
   !/floor\(activeMemberCountSnapshot\s*\*\s*quorumPercent\s*\/\s*100\)/.test(svSec23),
   'G SUCCESSION_AND_VOTING.md 정족수 올림·최소 1명 산식 유지');
@@ -636,20 +636,149 @@ check(/quorumPercent\s*=\s*30\b/.test(svSec23) && /active-member-window-days\s*=
 check(/approveCount > rejectCount/.test(svSec23) && !/approveCount >= rejectCount/.test(svSec23) &&
   /동률은 부결/.test(svSec23) && !/동률은 가결/.test(svSec23),
   'G SUCCESSION_AND_VOTING.md 찬성 과반·동률 부결 규칙 유지');
-check(/기존\s*`?OWNER`?\s*→\s*\*\*`?MEMBER`?\*\*/.test(svSec13) && !/기존\s*`?OWNER`?\s*→\s*\*\*`?ADMIN`?\*\*/.test(svSec13) &&
-  /자동\s*승계와\s*선출\s*승계[^.\n]*`?MEMBER`?/.test(svSec13) &&
-  !/자동\s*승계와\s*선출\s*승계[^.\n]*`?ADMIN`?\)?로\s*강등/.test(svSec13) &&
-  !svSec13.includes('확인 중'),
-  'G SUCCESSION_AND_VOTING.md 자동·선출 교체 이전 운영자 MEMBER 확정 규칙 유지');
-check(/space_manager_liveness/.test(svDoc) && /liveness_feed_watermark/.test(svSec43) &&
-  /last_synced_at/.test(svSec43) && /last_observed_date/.test(svSec43) &&
-  /last_verified_at/.test(svSec43) && /재동기화/.test(svSec43),
-  'G SUCCESSION_AND_VOTING.md 공급 최신성(last_synced_at·last_observed_date·last_verified_at·재동기화) 규칙 유지');
+// 문서 구조 검사 도우미: 표현이 아니라 비교식·표·역할 값·긍정/부정 방향을 본다
+const plain = (t) => t.replace(/[*`]/g, '');
+const noParens = (t) => { let p = t; let q; do { q = p; p = p.replace(/\([^()]*\)/g, ''); } while (p !== q); return p; };
+const sentences = (t) => plain(t).split(/\n|(?<=[다함음)])\.(?=\s|\(|\[|$)|;/).map((x) => x.trim()).filter(Boolean);
+const section = (doc, id) => {
+  const lines = doc.split('\n');
+  const from = lines.findIndex((l) => new RegExp(`^#{2,3} ${id.replace('.', '\\.')}[. ]`).test(l));
+  if (from < 0) return '';
+  const len = lines.slice(from + 1).findIndex((l) => /^#{2,3} /.test(l));
+  return lines.slice(from, len < 0 ? undefined : from + 1 + len).join('\n');
+};
+const tableRows = (t) => t.split('\n').filter((l) => /^\|/.test(l) && !/^\|[-|\s:]+\|$/.test(l))
+  .map((l) => plain(l).split('|').slice(1, -1).map((c) => c.trim()));
+const OP_ALIAS = { '≤': '<=', '≥': '>=', '=': '==' };
+// 문서에 나오는 `lhs 연산자 rhs` 비교를 모두 모아 허용 목록과 정확히 대조한다
+const comparisons = (t, lhs) => [...plain(t).matchAll(new RegExp(`${lhs}\\s*(<=|>=|==|!=|≤|≥|<|>|=)\\s*([A-Za-z_.-]+(?:\\s*-\\s*\\d+d?)?|\\d+)`, 'g'))]
+  .map((m) => `${OP_ALIAS[m[1]] || m[1]} ${m[2].replace(/\s+/g, ' ')}`);
+const checkComparisons = (t, lhs, allowed, label) => {
+  const found = comparisons(t, lhs);
+  const wrong = found.filter((c) => !allowed.includes(c));
+  const missing = allowed.filter((c) => !found.includes(c));
+  check(wrong.length === 0 && missing.length === 0, `G ${label}`, `허용=${allowed.join(', ')} 실제=${found.join(', ') || '없음'}`);
+};
+
+const oasDescriptions = [];
+(function collect(node) {
+  if (!node || typeof node !== 'object') return;
+  for (const [k, v] of Object.entries(node)) {
+    if (['description', 'summary'].includes(k) && typeof v === 'string') oasDescriptions.push(v);
+    else collect(v);
+  }
+})(oas);
+const contractSentences = [readmeDoc, dpMd, svDoc, compatDoc, ...oasDescriptions].flatMap(sentences);
+
+// 자동·선출로 교체된 이전 운영자 역할: OpenAPI 구조값과 모든 설명
+{
+  const policy = opById.getSpaceSuccession.op['x-succession-policy'];
+  check(deepEqual(policy, {
+    ownerInactivityDays: 14, vacancyGraceDays: 7, candidacyDays: 3, votingDays: 3,
+    previousOwnerNewRole: { AUTO_SUCCEEDED: 'MEMBER', ELECTED: 'MEMBER', MANUAL_TRANSFER: 'ADMIN' },
+  }), 'G OpenAPI x-succession-policy 14일·7일·3일·3일 및 이전 운영자 역할 확정값 일치', JSON.stringify(policy));
+  const wrongRole = [];
+  let stated = 0;
+  for (const x of contractSentences.filter((t) => /자동/.test(t) && /선출/.test(t) && /강등/.test(t))) {
+    const roles = x.split(/수동/)[0].match(/MEMBER|ADMIN/g) || [];
+    if (roles.includes('MEMBER')) stated++;
+    if (/ADMIN\)?(으)?로\s*강등/.test(x.split(/수동/)[0]) || (roles.length > 0 && !roles.includes('MEMBER'))) wrongRole.push(x.slice(0, 80));
+  }
+  check(stated >= 3 && wrongRole.length === 0, 'G 문서·OpenAPI 설명의 자동·선출 교체 이전 운영자 역할은 MEMBER', wrongRole.join(' / '));
+  const oasRole = sentences(opById.getSpaceSuccession.op.description).filter((x) => /이전 운영자/.test(x) && /강등/.test(x));
+  check(oasRole.length > 0 && oasRole.every((x) => /MEMBER/.test(x.split(/수동/)[0]) && !/ADMIN/.test(x.split(/수동/)[0])),
+    'G OpenAPI getSpaceSuccession 설명의 이전 운영자 역할 MEMBER 유지');
+  check(/기존\s*OWNER\s*→\s*MEMBER/.test(plain(svSec13)) && !/기존\s*OWNER\s*→\s*ADMIN/.test(plain(svSec13)) && !svSec13.includes('확인 중'),
+    'G SUCCESSION_AND_VOTING.md 단일 트랜잭션 이전 순서의 기존 OWNER → MEMBER 유지');
+
+  // 확정 수치: 설정 표·문서의 모든 표기가 OpenAPI 구조값과 같아야 한다
+  for (const [key, days] of [['owner-inactivity-days', policy?.ownerInactivityDays], ['vacancy-grace-days', policy?.vacancyGraceDays],
+    ['candidacy-days', policy?.candidacyDays], ['voting-days', policy?.votingDays]]) {
+    const row = tableRows(section(readmeDoc, '6')).find((r) => r[0] === `community.succession.${key}`);
+    check(Number.isInteger(days) && row?.[1] === String(days), `G README.md 설정값 ${key} = ${days}`, row?.[1] || '행 없음');
+  }
+  const allText = plain([readmeDoc, dpMd, svDoc, ...oasDescriptions].join('\n'));
+  const phases = [...allText.matchAll(/(\d+)일?\s*\+\s*(\d+)일?\s*\+\s*(\d+)일?/g)].map((m) => m.slice(1, 4).join('+'));
+  check(phases.length >= 5 && phases.every((x) => x === '7+3+3'), 'G 선출 단계 7+3+3 표기 일치', [...new Set(phases)].join(', '));
+  const inactivity = [...allText.matchAll(/(\d+)일\s*(?:이상\s*)?미접속/g)].map((m) => m[1]);
+  check(inactivity.length >= 5 && inactivity.every((x) => x === '14'), 'G 운영자 미접속 기준 14일 표기 일치', [...new Set(inactivity)].join(', '));
+  const phaseCell = (st) => tableRows(section(svDoc, '1.2')).find((r) => r[0] === st)?.[1] || '';
+  check(/7일/.test(phaseCell('VACANCY_GRACE')) && /3일/.test(phaseCell('CANDIDACY')) && /3일/.test(phaseCell('VOTING')),
+    'G SUCCESSION_AND_VOTING.md 상태 표 단계 기간 7일·3일·3일 유지');
+}
+
+// 승계 조회 API 활성화 조건
+check(opById.getSpaceSuccession.op['x-feature-flag-mode'] === 'ANY' && opById.getSpaceSuccession.op['x-feature-flags'].length === 2,
+  'G getSpaceSuccession 활성화 조건(두 flag 중 하나 이상) 선언');
+
+// 접속 날짜 저장 구조: 접속에서 나온 값은 날짜 1개뿐이고 접속 시각을 남길 컬럼이 없어야 한다
+{
+  const ddl = svDoc.match(/space_manager_liveness\((user_id[^)]*)\)/)?.[1] || '';
+  check(deepEqual(ddl.split(',').map((c) => c.trim()),
+    ['user_id UUID PRIMARY KEY', 'last_active_date DATE', 'observation_started_date DATE', 'supply_confirmed_through_date DATE']),
+    'G space_manager_liveness는 날짜 컬럼 3개만 사용(시각·갱신 시각 컬럼 없음)', ddl);
+  const sec42 = section(svDoc, '4.2');
+  const cols = Object.fromEntries(tableRows(sec42).map((r) => [r[0], r]));
+  check(/직접 인증 요청/.test(cols.last_active_date?.[2] || '') &&
+    ['observation_started_date', 'supply_confirmed_through_date'].every((c) => /^공급 동기화만/.test(cols[c]?.[2] || '') && cols[c].every(Boolean)),
+    'G 공급 관측 값은 공급 동기화만 갱신(직접 요청과 분리)하고 필요 이유·삭제 시점을 명시');
+  check(!/last_\w+_at\s*=|=\s*now\b/.test(plain(sec42)) && !/last_verified_at/.test(svDoc), 'G 직접 요청이 시각 값을 기록하지 않음');
+}
+
+// 공급 최신성·재동기화·대상자 판정의 비교 연산자
+{
+  const sec43 = section(svDoc, '4.3');
+  const sec44 = section(svDoc, '4.4');
+  checkComparisons(sec43, 'now - last_synced_at', ['<= community.succession.liveness-freshness-max-lag'], '동기화 시각 최신성 비교식');
+  checkComparisons(sec43, 'currentDate - last_observed_date', ['<= maxLagDays'], '관측 완료일 최신성 비교식');
+  checkComparisons(sec43, 'resync_completed_through_date', ['>= currentDate - 1d'], '재동기화 해제 비교식');
+  check(comparisons(sec43, 'resync_required').includes('== false') && /resync_required == false일 때만/.test(plain(sec43)) &&
+    !/resync_required\s*(==\s*true|!=\s*false)/.test(plain(sec43)), 'G resync_required == false일 때만 승계 진행');
+  checkComparisons(sec44, 'currentDate - supply_confirmed_through_date', ['> maxLagDays'], '대상자별 공급 확인일 비교식');
+  checkComparisons(sec44, 'currentDate - inactiveSince', ['>= 14'], '장기 미접속 확인 비교식');
+  checkComparisons(sec44, 'currentDate - last_active_date', ['< 14'], '활동 중(적격 부운영자) 비교식');
+  checkComparisons(svDoc, 'currentDate - last_active_date', ['< 14', '> 90'], '문서 전체 접속 날짜 비교식(활동 14일 미만·삭제 90일 초과)');
+  check(/inactiveSince = GREATEST\(last_active_date, observation_started_date\)/.test(plain(sec44)), 'G 관측 시작 전 기간을 미접속 일수에서 제외');
+
+  const rows = tableRows(sec44);
+  const states = rows.filter((r) => /^\d+$/.test(r[0])).map((r) => r[1]);
+  check(deepEqual(states, ['ACTIVE', 'UNCONFIRMED', 'INACTIVE_CONFIRMED', 'OBSERVING']), 'G 대상자 상태 4종과 판정 순서 유지', states.join(', '));
+  const unconfirmed = rows.find((r) => r[1] === 'UNCONFIRMED')?.[2] || '';
+  check(/행이 없음/.test(unconfirmed) && /NULL/.test(unconfirmed), 'G 행 부재·공급 미확인은 UNCONFIRMED');
+  const decide = (owner, admins) => rows.find((r) => r.length === 4 && r[0] === owner && admins(r[1])) || [];
+  const all = () => true;
+  const STOP = /정지/;
+  const stopRow = (r) => STOP.test(r[2] || '') && STOP.test(r[3] || '') && !/AUTO_SUCCEEDED|VACANCY_GRACE|단계 진행/.test(r.slice(2).join());
+  check(stopRow(decide('UNCONFIRMED', all)) && stopRow(decide('INACTIVE_CONFIRMED', (a) => /^UNCONFIRMED/.test(a))),
+    'G 운영자·부운영자 미확인 시 안전 정지');
+  check(/대기/.test(decide('OBSERVING', all)[2] || '') && /CANCELLED_OWNER_RETURNED/.test(decide('ACTIVE', all)[3] || ''), 'G 관측 중 대기·운영자 복귀 취소');
+  check(/AUTO_SUCCEEDED/.test(decide('INACTIVE_CONFIRMED', (a) => /ACTIVE 1명 이상/.test(a) && !/OBSERVING/.test(a))[2] || '') &&
+    /VACANCY_GRACE/.test(decide('INACTIVE_CONFIRMED', (a) => /전원 INACTIVE_CONFIRMED/.test(a))[2] || ''),
+    'G 확인된 장기 미접속 부운영자가 승계·선출을 막지 않음');
+}
 check(/안전 정지/.test(svSec43) &&
-  !/미접속["”']?으로\s*(간주한다|간주하고|처리한다|처리하고|본다)/.test(svSec43) &&
-  !/(공급|워터마크)[^.\n]*지연[^.\n]*(진행한다|계속\s*진행|승계한다|허용한다)/.test(svSec43) &&
-  !/지연\s*시에도[^.\n]*(진행|승계)/.test(svSec43),
-  'G SUCCESSION_AND_VOTING.md 값 부재·공급 지연 시 안전 정지(fail-closed) 유지');
+  !/미접속["”']?으로\s*(간주한다|간주하고|처리한다|처리하고|본다)/.test(plain(svSec43)) &&
+  !/(공급|워터마크)[^.\n]*지연[^.\n]*(진행한다|계속\s*진행|승계한다|허용한다)/.test(plain(svSec43)) &&
+  !/지연\s*시에도[^.\n]*(진행|승계)/.test(plain(svSec43)),
+  'G SUCCESSION_AND_VOTING.md 미확인·공급 지연 시 안전 정지(fail-closed) 유지');
+
+// 긍정/부정 방향이 뒤집히면 안 되는 규칙
+{
+  const NEG = /않|금지|불가|범위 밖|제외|초과|별도|필수/;
+  const allAccounts = contractSentences.map(noParens).filter((x) => /전체 계정/.test(x) && /저장|보관|이력/.test(x));
+  const allowed = allAccounts.filter((x) => !NEG.test(x) || /허용한다|만든다|저장한다|보관한다|전달한다|할 수 있다|가능하다/.test(x));
+  check(allAccounts.length >= 3 && allowed.length === 0, 'G 전체 계정 접속 날짜 저장 금지 유지', allowed.map((x) => x.slice(0, 80)).join(' / '));
+
+  const inactiveBallot = contractSentences.filter((x) => /그 표/.test(x) && /정족수/.test(x));
+  const excluded = inactiveBallot.filter((x) => { const c = x.slice(x.indexOf('그 표')); return !/포함|산입/.test(c) || /제외|미포함|(포함|산입)하지|빼/.test(c); });
+  check(inactiveBallot.length >= 2 && excluded.length === 0, 'G 비활동 구성원 표의 정족수 산입 유지', excluded.map((x) => x.slice(0, 80)).join(' / '));
+
+  const beforeLink = contractSentences.filter((x) => /연동\s*(완료\s*)?전/.test(x) && /flag/.test(x));
+  const turnedOn = beforeLink.filter((x) => !/OFF|false/.test(x) || /\bON\b|\btrue\b/.test(x));
+  const votingRow = tableRows(section(readmeDoc, '5')).find((r) => r[0] === 'community.governance.voting') || [];
+  check(beforeLink.length >= 2 && turnedOn.length === 0 && /연동 선행/.test(votingRow[3] || ''),
+    'G 모임 활동 이벤트 연동 전 투표 flag OFF 유지', turnedOn.map((x) => x.slice(0, 80)).join(' / '));
+}
 check(/space_succession_one_active_idx/.test(svDoc) && /retry-cooldown-days/.test(svDoc),
   'G SUCCESSION_AND_VOTING.md 공간당 진행 중 승계 1건 제약 및 재개시 대기 규칙 유지');
 
