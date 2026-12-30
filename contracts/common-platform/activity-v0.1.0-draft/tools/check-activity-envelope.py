@@ -1,23 +1,41 @@
 #!/usr/bin/env python3
-"""Compare the Activity envelope proposal with the pinned platform-common release schema."""
+"""Validate the Activity envelope proposal, event schemas, examples, and pending decision markers."""
 
 import argparse
 from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
+import re
 import subprocess
 import unittest
 
 from jsonschema import Draft202012Validator
+from referencing import Registry, Resource
 
 PIN = '00acb0329a3ebe0de375d39c2b87ab29e7a492d2'
 ROOT = Path(__file__).resolve().parent.parent
+EVENTS = ROOT / 'activity-service/events'
 SCHEMAS = 'common-contracts/src/main/resources/schemas'
 UPSTREAM_EXAMPLES = 'common-contracts/src/test/resources/examples/cloudevent-envelope'
 SOURCE = '/activity-service'
 TOPIC = 'activity.record.events'
 TYPES = tuple(f'activity.record.{verb}.v1' for verb in ('created', 'verified', 'corrected'))
+DEFINED_EVENT_TYPES = ('activity.record.created.v1', 'activity.record.corrected.v1')
+EXPECTED_INVALID = {
+    'activity.record.created.v1': {
+        'additional-property': 'schema:$.data',
+        'missing-correlationid': 'schema:$',
+        'partitionkey-mismatch': 'partitionkey',
+        'subject-mismatch': 'subject',
+        'wrong-source': 'schema:$.source',
+    },
+    'activity.record.corrected.v1': {
+        'missing-correlationid': 'schema:$',
+        'version-1': 'schema:$.data.recordVersion',
+        'wrong-dataschema': 'schema:$.dataschema',
+    },
+}
 
 
 def load_json(path):
@@ -34,9 +52,68 @@ def load_pinned(repo, path):
     return json.loads(git(repo, 'show', f'{PIN}:{path}'))
 
 
-def validator(schema):
+def validator(schema, registry=Registry()):
     Draft202012Validator.check_schema(schema)
-    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    return Draft202012Validator(
+        schema, registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER,
+    )
+
+
+def record_errors(checker, topic, key, event):
+    errors = [f'schema:{error.json_path}' for error in checker.iter_errors(event)]
+    if errors:
+        return errors
+    record_id = event['data']['recordId']
+    if topic != TOPIC:
+        errors.append('topic')
+    if event['subject'] != f'record/{record_id}':
+        errors.append('subject')
+    if event['partitionkey'] != record_id:
+        errors.append('partitionkey')
+    if key != record_id:
+        errors.append('Kafka key')
+    return errors
+
+
+def redelivery_errors(checker, original, redelivery):
+    errors = record_errors(checker, *redelivery)
+    if redelivery[2]['id'] != original[2]['id']:
+        errors.append('redelivery id')
+    return errors
+
+
+def collect_markers(node, key):
+    found = set()
+    if isinstance(node, dict):
+        if key in node:
+            val = node[key]
+            if isinstance(val, list):
+                found.update(val)
+            else:
+                found.add(val)
+        for value in node.values():
+            found.update(collect_markers(value, key))
+    elif isinstance(node, list):
+        for item in node:
+            found.update(collect_markers(item, key))
+    return found
+
+
+def parse_decision_sections(markdown_text):
+    sections = {}
+    current = None
+    row_re = re.compile(r'^\|\s*([A-Za-z][A-Za-z0-9-]*)\s*\|')
+    for line in markdown_text.splitlines():
+        if line.startswith('## '):
+            current = line[3:].strip()
+            sections[current] = set()
+            continue
+        if current is None:
+            continue
+        match = row_re.match(line)
+        if match and match.group(1) != 'ID':
+            sections[current].add(match.group(1))
+    return sections
 
 
 class ActivityEnvelope(unittest.TestCase):
@@ -49,6 +126,17 @@ class ActivityEnvelope(unittest.TestCase):
         cls.before = validator(cls.base)
         cls.after = validator(cls.proposed)
         cls.sample = load_pinned(cls.repo, f'{UPSTREAM_EXAMPLES}/valid-challenge-completed.json')
+        cls.registry = Registry().with_resource(
+            cls.proposed['$id'], Resource.from_contents(cls.proposed),
+        )
+        cls.event_schemas = {
+            event_type: load_json(EVENTS / 'schemas' / f'{event_type}.schema.json')
+            for event_type in DEFINED_EVENT_TYPES
+        }
+        cls.event_checkers = {
+            event_type: validator(schema, cls.registry)
+            for event_type, schema in cls.event_schemas.items()
+        }
 
     def test_schema_only_adds_activity_to_both_patterns(self):
         proposed = deepcopy(self.proposed)
@@ -70,6 +158,8 @@ class ActivityEnvelope(unittest.TestCase):
             for path in upstream_paths.decode().splitlines() if path.endswith('.json')
         }
         for path in sorted(ROOT.parent.rglob('examples/**/*.json')):
+            if path.is_relative_to(ROOT):
+                continue
             event = load_json(path)
             if 'specversion' in event or 'cloudevent-envelope' in path.parent.name:
                 examples[str(path.relative_to(ROOT.parent))] = event
@@ -93,7 +183,7 @@ class ActivityEnvelope(unittest.TestCase):
             )
         ]
         for event_type in TYPES:
-            # Envelope-only sample. The production data schema is a separate contract.
+            # Envelope-only sample. The production data schema is checked separately.
             event = self.sample | {
                 'source': SOURCE,
                 'type': event_type,
@@ -116,6 +206,74 @@ class ActivityEnvelope(unittest.TestCase):
                             {err.json_path for err in self.after.iter_errors(event | {field: value})},
                             {f'$.{field}'},
                         )
+
+    def test_event_schemas_metadata_and_envelope_ref(self):
+        for event_type, schema in self.event_schemas.items():
+            with self.subTest(event_type=event_type):
+                self.assertEqual(schema['$schema'], 'https://json-schema.org/draft/2020-12/schema')
+                self.assertEqual(schema['$id'], f'urn:team-jegl:contracts:activity-service:event:{event_type}')
+                self.assertEqual(schema['allOf'], [{'$ref': self.proposed['$id']}])
+                self.assertEqual(schema['x-topic'], TOPIC)
+                self.assertEqual(schema['x-producer'], 'activity-service')
+                self.assertEqual(schema['x-partition-key'], '/data/recordId')
+                self.assertIn('correlationid', schema['required'])
+                self.assertEqual(schema['properties']['source']['const'], SOURCE)
+                self.assertEqual(schema['properties']['type']['const'], event_type)
+                self.assertEqual(schema['properties']['dataschema']['const'], schema['$id'])
+                self.assertFalse(schema['$defs']['data']['additionalProperties'])
+
+    def test_event_examples_and_transport_rules(self):
+        for event_type in DEFINED_EVENT_TYPES:
+            checker = self.event_checkers[event_type]
+            example_dir = EVENTS / 'examples' / event_type
+            valid_paths = sorted(example_dir.glob('valid-*.json'))
+            self.assertGreater(len(valid_paths), 0, f'No valid examples for {event_type}')
+            for path in valid_paths:
+                with self.subTest(event_type=event_type, example=path.name):
+                    event = load_json(path)
+                    record_id = event['data']['recordId']
+                    self.assertEqual(record_errors(checker, TOPIC, record_id, event), [])
+                    self.assertEqual(
+                        {err.json_path for err in self.before.iter_errors(event)},
+                        {'$.source', '$.type'},
+                    )
+                    self.assertEqual(record_errors(checker, 'content.catalog.events', record_id, event), ['topic'])
+                    self.assertEqual(record_errors(checker, TOPIC, event['data']['userId'], event), ['Kafka key'])
+                    original = (TOPIC, record_id, event)
+                    self.assertEqual(redelivery_errors(checker, original, deepcopy(original)), [])
+                    self.assertEqual(
+                        redelivery_errors(
+                            checker,
+                            original,
+                            (TOPIC, record_id, event | {'id': '019b6c00-0000-7000-8000-ffffffffffff'}),
+                        ),
+                        ['redelivery id'],
+                    )
+
+            invalid_paths = {
+                path.stem.removeprefix('invalid-'): path
+                for path in example_dir.glob('invalid-*.json')
+            }
+            self.assertEqual(invalid_paths.keys(), EXPECTED_INVALID[event_type].keys())
+            for name, path in sorted(invalid_paths.items()):
+                with self.subTest(event_type=event_type, invalid=name):
+                    event = load_json(path)
+                    errors = record_errors(checker, TOPIC, event['data'].get('recordId'), event)
+                    self.assertIn(EXPECTED_INVALID[event_type][name], errors)
+
+    def test_decision_and_pending_decision_markers_defined(self):
+        sections = parse_decision_sections((ROOT / 'DECISIONS_PENDING.md').read_text(encoding='utf-8'))
+        decided = next(ids for heading, ids in sections.items() if heading.startswith('1.'))
+        pending = next(ids for heading, ids in sections.items() if heading.startswith('2.'))
+        referenced_decided = set()
+        referenced_pending = set()
+        for schema in self.event_schemas.values():
+            referenced_decided.update(collect_markers(schema, 'x-decision'))
+            referenced_pending.update(collect_markers(schema, 'x-pending-decision'))
+        self.assertTrue(referenced_decided)
+        self.assertTrue(referenced_pending)
+        self.assertTrue(referenced_decided.issubset(decided), f'Undefined x-decision: {referenced_decided - decided}')
+        self.assertEqual(referenced_pending, pending)
 
 
 if __name__ == '__main__':

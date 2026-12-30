@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:activity-service:event:activity.record.created.v1",
+  "title": "activity.record.created.v1 — 감상 기록 생성",
+  "description": "감상 기록이 생성됐음을 알리는 이벤트(E2-01, D-V41-30~32, D-V41-67). platform-common common-contracts 1.4.0 봉투를 사용한다. Kafka 토픽 activity.record.events, key = partitionkey = data.recordId. 1차 구현은 SELF_REPORTED 상태·수준만 생성한다(D-V41-31). 접속/추정 활동 시간이나 챌린지 진행도는 싣지 않는다. 같은 (userId, contentId)의 첫 기록 확정 기준·표현·소비 세부 조건은 x-pending-decision으로 격리한다.",
+  "x-topic": "activity.record.events",
+  "x-producer": "activity-service",
+  "x-consumers": [
+    "challenge-service",
+    "reward-service"
+  ],
+  "x-partition-key": "/data/recordId",
+  "x-decision": [
+    "D-V41-25",
+    "D-V41-30",
+    "D-V41-31",
+    "D-V41-32",
+    "D-V41-67"
+  ],
+  "x-pending-decision": [
+    "AC-D01",
+    "AC-D02",
+    "AC-D03",
+    "AC-D05",
+    "AC-D06",
+    "AC-D07",
+    "AC-D08"
+  ],
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0"
+    }
+  ],
+  "required": [
+    "correlationid"
+  ],
+  "properties": {
+    "source": {
+      "const": "/activity-service"
+    },
+    "type": {
+      "const": "activity.record.created.v1"
+    },
+    "subject": {
+      "pattern": "^record/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:activity-service:event:activity.record.created.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "required": [
+        "recordId",
+        "activityType",
+        "userId",
+        "target",
+        "viewedOn",
+        "visibility",
+        "platform",
+        "verification",
+        "recordedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recordId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7",
+          "description": "감상 기록 ID. Kafka key·partitionkey·subject ID와 일치해야 한다."
+        },
+        "activityType": {
+          "const": "CONTENT_VIEWING"
+        },
+        "userId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+        },
+        "target": {
+          "description": "감상 대상 콘텐츠의 ResourceRef(platform-common 1.0.0). content-service가 소유하며 생성 시점 content_reference에서 APPROVED여야 한다(D-V41-32·67).",
+          "type": "object",
+          "required": [
+            "namespace",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": {
+              "const": "platform"
+            },
+            "type": {
+              "const": "content"
+            },
+            "id": {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+            }
+          }
+        },
+        "viewedOn": {
+          "type": "string",
+          "format": "date",
+          "description": "사용자가 기록한 감상 날짜(YYYY-MM-DD). (userId, target.id, viewedOn)이 일별 멱등키다(D-V41-32). 날짜 경계·시간대 정책과 첫 기록 기준축은 미결.",
+          "x-pending-decision": [
+            "AC-D01"
+          ]
+        },
+        "visibility": {
+          "enum": [
+            "PRIVATE",
+            "FOLLOWERS",
+            "PUBLIC"
+          ],
+          "description": "생성 시점 기록 공개 범위(기본 PRIVATE, D-V41-32). 공개 범위가 첫 기록·소비 적격에 미치는 영향과 추후 변경 정책은 미결.",
+          "x-pending-decision": [
+            "AC-D05"
+          ]
+        },
+        "platform": {
+          "enum": [
+            "WEB",
+            "PROJECT_B"
+          ],
+          "description": "입력 클라이언트 출처 표시 전용. 권한·중복·첫 기록 판정에 사용하지 않는다."
+        },
+        "verification": {
+          "type": "object",
+          "description": "활동 인증 상태와 수준(D-V41-31). 최소 수준은 각 소비 도메인이 정한다.",
+          "x-decision": [
+            "D-V41-31"
+          ],
+          "x-pending-decision": [
+            "AC-D08"
+          ],
+          "required": [
+            "status",
+            "level"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "SELF_REPORTED",
+                "PENDING",
+                "VERIFIED",
+                "NOT_VERIFIED",
+                "REVIEW_REQUIRED",
+                "INVALIDATED"
+              ]
+            },
+            "level": {
+              "enum": [
+                "SELF_REPORTED",
+                "EVIDENCE_ATTACHED",
+                "PEER_CONFIRMED",
+                "EXTERNAL_VERIFIED"
+              ]
+            }
+          }
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "기록 생성 UTC 시각."
+        }
+      }
+    }
+  }
+}
