@@ -88,7 +88,7 @@ DB 키(`(owner_type, owner_id, currency_id)`)와 응답 구조(`WalletBalanceLis
 | 시점 | 되돌리기 가능 여부 | 절차 | 데이터·응답 유실 영향 |
 |---|---|---|---|
 | **단계 0 (계약 PR)** | 가능 | `contracts/common-platform/asset-core-v0.2.0/` 제거 및 `scripts/verify-common-platform-contracts.mjs`·`contracts/common-platform/README.md` 원복 | 없음 (`asset-core-v0.1.0` 무변경) |
-| **단계 1~3 (Expand · 드레인 · v0.2.0 앱 배포, flag OFF 유지)** | **가능** | Flyway down 마이그레이션은 사용하지 않는다(`MIGRATION_PLAN.md §1`). ① 직전 `asset-service` 이미지를 재배포한다. ② 필요 시 직전 환경의 지갑 설정(`tmp-*` 테스트 허용 설정 포함)을 복원한다. `V4+` Expand 변경(`POINT` 시드 행·보조 인덱스)은 구버전(`tmp-*`만 노출)과 호환된다. 단계 4 폐기 전이라면 미확인 `tmp-*` 응답 유실 건은 원장·멱등 기록 대사로 확인할 수 있으며, HTTP 재시도로 재현해야 하는 경우에는 구버전 복귀 및 전 인스턴스 설정 복원(`internal-api = true` 및 해당 `tmp-*` 허용 설정) 뒤에만 재시도할 수 있다 | 두 지갑 flag가 OFF였으므로 `POINT` 실재화 잔액·원장 변경 0건 |
+| **단계 1~3 (Expand · 드레인 · v0.2.0 앱 배포, flag OFF 유지)** | **가능** | Flyway down 마이그레이션은 사용하지 않는다(`MIGRATION_PLAN.md §1`). ① 직전 `asset-service` 이미지를 재배포한다. ② 필요 시 직전 환경의 지갑 설정을 복원한다. `V4+` Expand 변경(`POINT` 시드 행·보조 인덱스)은 구버전(`tmp-*`만 노출)과 호환된다. 단계 4 폐기 전이라면 미확인 `tmp-*` 응답 유실 건은 원장·멱등 기록 대사로 확인할 수 있으며, HTTP 재시도로 재현해야 하는 경우에는 구버전 복귀 및 직전 환경의 지갑 설정 복원 뒤에만 재시도할 수 있다 | 두 지갑 flag가 OFF였으므로 `POINT` 실재화 잔액·원장 변경 0건 |
 | **단계 4 (MN56 `tmp-*` 폐기 후)** | **불가(비가역)** | 폐기된 임시 테스트 데이터는 복구하지 않는다. 따라서 단계 4는 반드시 별도 사용자 확인 후 실행한다 | MN56 `tmp-*` 데이터 영구 제거 |
 | **단계 5 (Contract CHECK 축소 후)** | **불가(직전 앱의 `tmp-*` 쓰기 불가)** | `tmp-*` 재허용이 필요하면 새 Flyway 마이그레이션(fix-forward)으로만 변경한다 | 별도 승인 후에만 도달 |
 

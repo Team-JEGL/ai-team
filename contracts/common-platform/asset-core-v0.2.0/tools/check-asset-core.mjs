@@ -320,6 +320,9 @@ const checkWeeklyMetricsSemantics = (doc) => {
       errs.push(`FINALIZED_BEFORE_WINDOW_END: ${doc.status}인데 computedAt < windowEnd`);
     }
   }
+  if (doc.status === 'PROVISIONAL' && doc.revision !== 1) {
+    errs.push(`PROVISIONAL_REVISION_NOT_1: PROVISIONAL인데 revision=${doc.revision}`);
+  }
   if (doc.status === 'FINAL' && doc.revision !== 1) {
     errs.push(`FINAL_REVISION_NOT_1: FINAL인데 revision=${doc.revision}`);
   }
