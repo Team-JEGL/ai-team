@@ -3,7 +3,7 @@
 모든 오류 응답은 `application/problem+json`(RFC 9457 + `code`·`traceId`)이다. `type`은 `urn:team-jegl:problem:<code를 소문자·하이픈으로>`, `title`은 `code`와 같다. 공통 응답(400 `VALIDATION_FAILED`, 401 `AUTH_UNAUTHENTICATED`, 404, 422 `IDEMPOTENCY_KEY_MISMATCH`, 503 `DEPENDENCY_UNAVAILABLE`)은 [asset-opening-v0.1.0](../asset-opening-v0.1.0/README.md)과 같은 공통 컴포넌트를 쓴다.
 
 **판정 순서.**
-- **지갑 발행·차감 (`issueWalletCurrency`, `debitWalletCurrency`):** 인증·토큰 종류·scope(401·403) → feature flag(`asset.wallet.internal-api` 및 `asset.wallet.real-currency-transfer`, 둘 중 하나라도 OFF이면 409 `ASSET_FEATURE_DISABLED`) → 입력·스키마 검증(400 `VALIDATION_FAILED`, 여기서 `tmp-*` 임시 `currencyId`와 미허용 형식 거부) → 허용 목록(403 `ASSET_*_NOT_PERMITTED`) → 멱등 조회(재현·422·409 처리 중) → 업무 판정(409 비활성 재화·상한 초과·잔액 부족).
+- **지갑 발행·차감 (`issueWalletCurrency`, `debitWalletCurrency`):** 인증·토큰 종류·scope(401·403) → feature flag(구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인해야 하며 둘 중 하나라도 OFF이면 409 `ASSET_FEATURE_DISABLED`) → 입력·스키마 검증(400 `VALIDATION_FAILED`, 여기서 `tmp-*` 임시 `currencyId`와 미허용 형식 거부) → 허용 목록(403 `ASSET_*_NOT_PERMITTED`) → 멱등 조회(재현·422·409 처리 중) → 업무 판정(409 비활성 재화·상한 초과·잔액 부족).
 - **지갑 잔액 조회 (`listUserWalletBalances`):** 인증·토큰 종류·scope(401·403) → feature flag(`asset.wallet.internal-api`, 409 `ASSET_FEATURE_DISABLED`) → 입력·스키마 검증(400 `VALIDATION_FAILED`, `currencyId=tmp-*` 거부) → 조회.
 - **관리자 발급 (`adminGrantItem`):** 인증·토큰 종류·scope·MFA(401·403) → feature flag(`asset.admin-item-grant`, 409 `ASSET_FEATURE_DISABLED`) → 입력·스키마 검증(400 `VALIDATION_FAILED`) → 멱등 조회 → 업무 판정.
 

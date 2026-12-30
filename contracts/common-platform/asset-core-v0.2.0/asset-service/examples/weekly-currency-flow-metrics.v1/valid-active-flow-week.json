@@ -1,7 +1,6 @@
 {
   "schemaVersion": "0.2.0",
   "currencyId": "POINT",
-  "internalCode": "POINT",
   "displayName": "G",
   "weekKey": "2026-W52",
   "timezone": "Asia/Seoul",

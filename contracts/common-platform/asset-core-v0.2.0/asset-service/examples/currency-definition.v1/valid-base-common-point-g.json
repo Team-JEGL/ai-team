@@ -1,12 +1,9 @@
 {
   "schemaVersion": "0.2.0",
   "currencyId": "POINT",
-  "internalCode": "POINT",
   "displayName": "G",
   "precision": 0,
   "active": true,
-  "scope": "COMMON",
-  "multiCurrencyEnabled": true,
   "createdAt": "2026-12-30T00:00:00Z",
   "updatedAt": "2026-12-30T00:00:00Z"
 }

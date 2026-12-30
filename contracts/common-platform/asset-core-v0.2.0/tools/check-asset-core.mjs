@@ -2,8 +2,9 @@
 // asset-core-v0.2.0 보조 검사:
 //   - asset-opening-v0.1.0 및 asset-core-v0.1.0 교차 검증 (공통 컴포넌트·경로·scope 무변경)
 //   - 다중 재화 구조 유지, 기본 공통 재화 POINT(표시 G) 확정(D-V41-116·Duet-D01), tmp-* 거부
-//   - 0원 가상 원장 및 이중 feature flag OFF 유지(D-V41-118·D-V41-29)
-//   - 발행·회수 주간 지표 집계 스키마·필수 필드·enum·의미 불변식 검증(Duet-D21)
+//   - 두 지갑 feature flag(internal-api, real-currency-transfer) 기본 OFF 유지(D-V41-118·D-V41-29)
+//   - currency-definition.v1(DB 시드 참조) 및 weekly-currency-flow-metrics.v1 스키마·필수 필드·enum·의미 불변식 검증(Duet-D21)
+//   - semantic-invalid 예시의 기대 거부 사유 일치 검증
 //   - x-decision / x-pending-decision ↔ DECISIONS_PENDING.md 정합성 검증
 //   - ERROR_CODES.md ↔ OpenAPI 양방향 일치 검증
 //
@@ -43,7 +44,6 @@ const errorDoc = fs.readFileSync(path.join(root, 'ERROR_CODES.md'), 'utf8');
 const decisionsDoc = fs.readFileSync(path.join(root, 'DECISIONS_PENDING.md'), 'utf8');
 
 const currencySchema = loadJson(path.join(root, 'asset-service/schemas/currency-definition.v1.schema.json'));
-const virtualZeroSchema = loadJson(path.join(root, 'asset-service/schemas/virtual-zero-ledger-entry.v1.schema.json'));
 const weeklyMetricsSchema = loadJson(path.join(root, 'asset-service/schemas/weekly-currency-flow-metrics.v1.schema.json'));
 
 let pass = 0;
@@ -124,7 +124,7 @@ for (const { path: p, method, op } of coreOps) {
 }
 check(coreScopes.scopes.filter((s) => s.kind === 'user').every((s) => !/wallet|grant/.test(s.name)), '사용자 scope로 지갑·발급을 호출할 수 없음');
 
-// 4. 쓰기 명령·이중 feature flag OFF 유지(D-V41-98·99·118).
+// 4. 쓰기 명령·두 지갑 feature flag OFF 유지(D-V41-98·99·118).
 const problemCodes = (doc, op, status) => {
   const r = deref(doc, op.responses?.[status]);
   const s = r?.content?.['application/problem+json']?.schema;
@@ -153,7 +153,7 @@ for (const opId of ['issueWalletCurrency', 'debitWalletCurrency']) {
   const flagMap = Object.fromEntries((op['x-feature-flags'] || []).map((f) => [f.name, f.default]));
   check(
     flagMap['asset.wallet.internal-api'] === false && flagMap['asset.wallet.real-currency-transfer'] === false,
-    `${opId}: 이중 flag(internal-api, real-currency-transfer) 모두 기본 OFF(D-V41-118)`,
+    `${opId}: 두 flag(internal-api, real-currency-transfer) 모두 기본 OFF(D-V41-118)`,
   );
 }
 check(coreOps.filter((o) => o.path.startsWith('/api/v1/me/inventory') && !o.path.endsWith('/lock')).every((o) => o.method === 'get'), '인벤토리 조회는 GET만(D-V41-103)');
@@ -241,41 +241,26 @@ check(
   'asset-opening 보상에 202 APPROVAL_PENDING 존재(D-V41-101 근거)',
 );
 
-// 7. JSON Schema 3종의 필수 필드·enum·const 불변식 검사.
+// 7. JSON Schema 2종의 필수 필드·enum·const 불변식 검사.
 check(
-  hasAll(currencySchema.required, ['schemaVersion', 'currencyId', 'internalCode', 'displayName', 'precision', 'active', 'scope', 'multiCurrencyEnabled', 'createdAt', 'updatedAt']) &&
+  hasAll(currencySchema.required, ['schemaVersion', 'currencyId', 'displayName', 'precision', 'active', 'createdAt', 'updatedAt']) &&
+    !currencySchema.properties.internalCode &&
+    !currencySchema.properties.scope &&
+    !currencySchema.properties.multiCurrencyEnabled &&
     deepEqual(currencySchema.properties.currencyId.enum, ['POINT']) &&
-    deepEqual(currencySchema.properties.internalCode.enum, ['POINT']) &&
-    currencySchema.then?.properties?.displayName?.const === 'G' &&
-    currencySchema.properties.multiCurrencyEnabled.const === true,
-  'currency-definition.v1: 필수 필드·POINT/G 매핑·다중 재화 유지 선언',
-);
-
-check(
-  hasAll(virtualZeroSchema.required, [
-    'schemaVersion', 'entryId', 'entryType', 'auditAction', 'ownerRef', 'currencyId',
-    'amount', 'availableDelta', 'reservedDelta', 'beforeAvailable', 'beforeReserved',
-    'afterAvailable', 'afterReserved', 'callerId', 'idempotencyKey', 'reasonCode',
-    'causeRef', 'requestId', 'correlationid', 'time', 'realCurrencyTransferFlagEnabled',
-  ]) &&
-    virtualZeroSchema.properties.entryType.const === 'VIRTUAL_ZERO_TRANSFER' &&
-    virtualZeroSchema.properties.auditAction.const === 'WALLET_VIRTUAL_ZERO_TRANSFER' &&
-    virtualZeroSchema.properties.amount.const === 0 &&
-    virtualZeroSchema.properties.availableDelta.const === 0 &&
-    virtualZeroSchema.properties.reservedDelta.const === 0 &&
-    virtualZeroSchema.properties.realCurrencyTransferFlagEnabled.const === false &&
-    deepEqual(virtualZeroSchema.properties.currencyId.enum, ['POINT']),
-  'virtual-zero-ledger-entry.v1: 필수 필드·0원/0 delta·flag OFF 불변식 선언(D-V41-118)',
+    currencySchema.then?.properties?.displayName?.const === 'G',
+  'currency-definition.v1: V1 DB 열 일치 필수 필드·POINT/G 매핑 선언',
 );
 
 check(
   hasAll(weeklyMetricsSchema.required, [
-    'schemaVersion', 'currencyId', 'internalCode', 'displayName', 'weekKey', 'timezone',
+    'schemaVersion', 'currencyId', 'displayName', 'weekKey', 'timezone',
     'weekStartDay', 'windowStart', 'windowEnd', 'status', 'revision', 'asOfEntryNumber',
     'computedAt', 'sourceTable', 'realCurrencyTransferFlagEnabled', 'issuedAmount', 'issuedCount',
     'recoveredAmount', 'recoveredCount', 'netFlowAmount', 'recoveryRateBps',
     'virtualZeroTransferCount', 'excludedBackfillCount', 'adjustmentSummary', 'byReasonCode',
   ]) &&
+    !weeklyMetricsSchema.properties.internalCode &&
     deepEqual(weeklyMetricsSchema.properties.currencyId.enum, ['POINT']) &&
     deepEqual(weeklyMetricsSchema.properties.timezone.enum, ['Asia/Seoul', 'UTC']) &&
     deepEqual(weeklyMetricsSchema.properties.weekStartDay.enum, ['MONDAY', 'SUNDAY']) &&
@@ -285,66 +270,145 @@ check(
   'weekly-currency-flow-metrics.v1: 필수 필드·enum·단일 정본 wallet_ledger_entry 선언(Duet-D21)',
 );
 
-// 8. 교차 필드 의미 검증: valid 예시는 모두 통과, semantic-invalid 예시는 모두 거부돼야 한다.
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const checkVirtualZeroSemantics = (doc) => {
-  const errs = [];
-  if (doc.beforeAvailable !== doc.afterAvailable) errs.push('beforeAvailable !== afterAvailable');
-  if (doc.beforeReserved !== doc.afterReserved) errs.push('beforeReserved !== afterReserved');
-  return errs;
+// 8. 주간 지표 교차 필드 의미 검증: valid 예시는 모두 통과, semantic-invalid 예시는 기대 사유로 거부돼야 한다.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const TZ_OFFSET_MS = {
+  'Asia/Seoul': 9 * 60 * 60 * 1000,
+  UTC: 0,
 };
+const EXPECTED_WEEKDAY = {
+  SUNDAY: 0,
+  MONDAY: 1,
+};
+
+function isoWeekKeyForLocalDate(utcDateAtLocalMidnight) {
+  const d = new Date(Date.UTC(utcDateAtLocalMidnight.getUTCFullYear(), utcDateAtLocalMidnight.getUTCMonth(), utcDateAtLocalMidnight.getUTCDate()));
+  const isoDay = d.getUTCDay() === 0 ? 7 : d.getUTCDay();
+  d.setUTCDate(d.getUTCDate() + 4 - isoDay);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / DAY_MS + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
 const checkWeeklyMetricsSemantics = (doc) => {
   const errs = [];
   const start = Date.parse(doc.windowStart);
   const end = Date.parse(doc.windowEnd);
-  if (Number.isNaN(start) || Number.isNaN(end) || end - start !== WEEK_MS) errs.push('windowEnd - windowStart !== 7d');
-  if (doc.netFlowAmount !== doc.issuedAmount - doc.recoveredAmount) errs.push('netFlowAmount !== issuedAmount - recoveredAmount');
+  const computed = Date.parse(doc.computedAt);
+  if (Number.isNaN(start) || Number.isNaN(end) || end - start !== WEEK_MS) {
+    errs.push('WINDOW_DURATION_NOT_7D: windowEnd - windowStart !== 7d');
+  }
+  const offset = TZ_OFFSET_MS[doc.timezone];
+  if (offset !== undefined && !Number.isNaN(start)) {
+    const localStart = new Date(start + offset);
+    const atLocalMidnight =
+      localStart.getUTCHours() === 0 &&
+      localStart.getUTCMinutes() === 0 &&
+      localStart.getUTCSeconds() === 0 &&
+      localStart.getUTCMilliseconds() === 0;
+    const expectedDay = EXPECTED_WEEKDAY[doc.weekStartDay];
+    if (!atLocalMidnight || localStart.getUTCDay() !== expectedDay) {
+      errs.push(`WINDOW_START_MISALIGNED: ${doc.timezone} ${doc.weekStartDay} 00:00 불일치`);
+    } else {
+      const refForIsoWeek = doc.weekStartDay === 'SUNDAY' ? new Date(localStart.getTime() + DAY_MS) : localStart;
+      const expectedWeekKey = isoWeekKeyForLocalDate(refForIsoWeek);
+      if (doc.weekKey !== expectedWeekKey) {
+        errs.push(`WEEK_KEY_MISMATCH: weekKey(${doc.weekKey}) !== ${expectedWeekKey}`);
+      }
+    }
+  }
+  if (doc.status === 'FINAL' || doc.status === 'RESTATED') {
+    if (Number.isNaN(computed) || Number.isNaN(end) || computed < end) {
+      errs.push(`FINALIZED_BEFORE_WINDOW_END: ${doc.status}인데 computedAt < windowEnd`);
+    }
+  }
+  if (doc.status === 'FINAL' && doc.revision !== 1) {
+    errs.push(`FINAL_REVISION_NOT_1: FINAL인데 revision=${doc.revision}`);
+  }
+  if (doc.status === 'RESTATED' && doc.revision < 2) {
+    errs.push(`RESTATED_REVISION_LT_2: RESTATED인데 revision=${doc.revision}`);
+  }
+  if (doc.netFlowAmount !== doc.issuedAmount - doc.recoveredAmount) {
+    errs.push('NET_FLOW_MISMATCH: netFlowAmount !== issuedAmount - recoveredAmount');
+  }
   if (doc.issuedAmount === 0) {
-    if (doc.recoveryRateBps !== null) errs.push('issuedAmount === 0 인데 recoveryRateBps !== null');
+    if (doc.recoveryRateBps !== null) {
+      errs.push('RECOVERY_RATE_NON_NULL_WHEN_ZERO_ISSUED: issuedAmount === 0 인데 recoveryRateBps !== null');
+    }
   } else {
     const expectedBps = Math.floor((doc.recoveredAmount * 10000) / doc.issuedAmount);
-    if (doc.recoveryRateBps !== expectedBps) errs.push(`recoveryRateBps(${doc.recoveryRateBps}) !== ${expectedBps}`);
-  }
-  if (!doc.realCurrencyTransferFlagEnabled) {
-    if (doc.issuedAmount !== 0 || doc.recoveredAmount !== 0 || doc.issuedCount !== 0 || doc.recoveredCount !== 0) {
-      errs.push('realCurrencyTransferFlagEnabled=false 인데 0이 아닌 실재화 흐름 존재(D-V41-118)');
+    if (doc.recoveryRateBps !== expectedBps) {
+      errs.push(`RECOVERY_RATE_MISMATCH: recoveryRateBps(${doc.recoveryRateBps}) !== ${expectedBps}`);
     }
+  }
+  const adj = doc.adjustmentSummary;
+  if (adj.policy === 'PENDING') {
+    if (adj.correctionIssuedAmount !== 0 || adj.correctionRecoveredAmount !== 0 || adj.correctionEntryCount !== 0) {
+      errs.push('PENDING_POLICY_WITH_CORRECTION: policy=PENDING인데 정정값이 0이 아님');
+    }
+  } else if (
+    (adj.correctionEntryCount === 0 && (adj.correctionIssuedAmount !== 0 || adj.correctionRecoveredAmount !== 0)) ||
+    (adj.correctionEntryCount > 0 && adj.correctionIssuedAmount === 0 && adj.correctionRecoveredAmount === 0)
+  ) {
+    errs.push('CORRECTION_COUNT_AMOUNT_MISMATCH: 정정 건수와 정정 금액 불일치');
+  }
+  const seenReasonKeys = new Set();
+  for (const row of doc.byReasonCode) {
+    const k = `${row.direction}:${row.reasonCode}`;
+    if (seenReasonKeys.has(k)) errs.push(`DUPLICATE_REASON_CODE: ${k} 중복`);
+    seenReasonKeys.add(k);
   }
   const issueSum = doc.byReasonCode.filter((x) => x.direction === 'ISSUE').reduce((a, b) => a + b.amount, 0);
   const issueCnt = doc.byReasonCode.filter((x) => x.direction === 'ISSUE').reduce((a, b) => a + b.count, 0);
   const recSum = doc.byReasonCode.filter((x) => x.direction === 'RECOVER').reduce((a, b) => a + b.amount, 0);
   const recCnt = doc.byReasonCode.filter((x) => x.direction === 'RECOVER').reduce((a, b) => a + b.count, 0);
-  if (issueSum !== doc.issuedAmount || issueCnt !== doc.issuedCount) errs.push('byReasonCode ISSUE 합계·건수 불일치');
-  if (recSum !== doc.recoveredAmount || recCnt !== doc.recoveredCount) errs.push('byReasonCode RECOVER 합계·건수 불일치');
+  if (issueSum !== doc.issuedAmount || issueCnt !== doc.issuedCount) errs.push('REASON_SUM_MISMATCH: byReasonCode ISSUE 합계·건수 불일치');
+  if (recSum !== doc.recoveredAmount || recCnt !== doc.recoveredCount) errs.push('REASON_SUM_MISMATCH: byReasonCode RECOVER 합계·건수 불일치');
   return errs;
 };
 
 const listJson = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => [f, loadJson(path.join(dir, f))]) : []);
 
-const vzValid = listJson(path.join(root, 'asset-service/examples/virtual-zero-ledger-entry.v1')).filter(([f]) => f.startsWith('valid-'));
-check(vzValid.length > 0, 'virtual-zero valid 예시 존재');
-for (const [name, doc] of vzValid) {
-  const errs = checkVirtualZeroSemantics(doc);
-  check(errs.length === 0, `virtual-zero valid 의미 검사 ${name}${errs.length ? `: ${errs.join('; ')}` : ''}`);
-}
-const vzSemInvalid = listJson(path.join(root, 'asset-service/semantic-invalid/virtual-zero-ledger-entry.v1')).filter(([f]) => f.startsWith('invalid-'));
-check(vzSemInvalid.length > 0, 'virtual-zero semantic-invalid 예시 존재');
-for (const [name, doc] of vzSemInvalid) {
-  const errs = checkVirtualZeroSemantics(doc);
-  check(errs.length > 0, `virtual-zero semantic-invalid 거부 ${name} (${errs[0] || '통과함'})`);
-}
-
 const wmValid = listJson(path.join(root, 'asset-service/examples/weekly-currency-flow-metrics.v1')).filter(([f]) => f.startsWith('valid-'));
-check(wmValid.length >= 2, 'weekly-metrics valid 예시 2건 이상 존재');
+check(wmValid.length >= 5, 'weekly-metrics valid 예시 5건 이상 존재(주중 flag OFF 및 과거 주 재계산 포함)');
+check(
+  wmValid.some(([, d]) => d.realCurrencyTransferFlagEnabled === false && d.status === 'FINAL' && d.issuedAmount > 0),
+  'weekly-metrics valid 예시에 주중 flag OFF 전환 주(정상 흐름) 포함',
+);
+check(
+  wmValid.some(([, d]) => d.realCurrencyTransferFlagEnabled === false && d.status === 'RESTATED' && d.revision >= 2 && d.issuedAmount > 0),
+  'weekly-metrics valid 예시에 flag OFF 후 과거 주 재계산(RESTATED) 포함',
+);
 for (const [name, doc] of wmValid) {
   const errs = checkWeeklyMetricsSemantics(doc);
   check(errs.length === 0, `weekly-metrics valid 의미 검사 ${name}${errs.length ? `: ${errs.join('; ')}` : ''}`);
 }
+
+const EXPECTED_SEMANTIC_INVALID = {
+  'invalid-window-not-7-days.json': 'WINDOW_DURATION_NOT_7D',
+  'invalid-wednesday-start.json': 'WINDOW_START_MISALIGNED',
+  'invalid-weekkey-mismatch.json': 'WEEK_KEY_MISMATCH',
+  'invalid-final-before-window-end.json': 'FINALIZED_BEFORE_WINDOW_END',
+  'invalid-final-revision-7.json': 'FINAL_REVISION_NOT_1',
+  'invalid-restated-revision-1.json': 'RESTATED_REVISION_LT_2',
+  'invalid-net-flow-mismatch.json': 'NET_FLOW_MISMATCH',
+  'invalid-recovery-rate-when-zero-issued.json': 'RECOVERY_RATE_NON_NULL_WHEN_ZERO_ISSUED',
+  'invalid-recovery-rate-mismatch.json': 'RECOVERY_RATE_MISMATCH',
+  'invalid-pending-with-correction.json': 'PENDING_POLICY_WITH_CORRECTION',
+  'invalid-duplicate-reason-code.json': 'DUPLICATE_REASON_CODE',
+  'invalid-reason-breakdown-sum-mismatch.json': 'REASON_SUM_MISMATCH',
+};
 const wmSemInvalid = listJson(path.join(root, 'asset-service/semantic-invalid/weekly-currency-flow-metrics.v1')).filter(([f]) => f.startsWith('invalid-'));
-check(wmSemInvalid.length >= 5, 'weekly-metrics semantic-invalid 예시 5건 이상 존재');
+const wmSemNames = wmSemInvalid.map(([f]) => f).sort();
+check(deepEqual(wmSemNames, Object.keys(EXPECTED_SEMANTIC_INVALID).sort()), 'weekly-metrics semantic-invalid 파일 목록과 기대 사유 표가 1:1 일치');
 for (const [name, doc] of wmSemInvalid) {
+  const expectedCode = EXPECTED_SEMANTIC_INVALID[name];
   const errs = checkWeeklyMetricsSemantics(doc);
-  check(errs.length > 0, `weekly-metrics semantic-invalid 거부 ${name} (${errs[0] || '통과함'})`);
+  check(
+    Boolean(expectedCode) && errs.some((e) => e.startsWith(`${expectedCode}:`)),
+    `weekly-metrics semantic-invalid 기대 사유 거부 ${name} (${expectedCode} ← ${errs.join('; ') || '통과함'})`,
+  );
 }
 
 // 9. 결정 ID (x-decision, x-pending-decision) ↔ DECISIONS_PENDING.md 정합성 검사.
@@ -364,6 +428,7 @@ const pendingAllIds = new Set([...pendingNowIds, ...pendingLaterIds]);
 check(decidedIds.size > 0 && pendingNowIds.size > 0 && pendingLaterIds.size > 0, 'DECISIONS_PENDING.md §1 확정·§2 필수 미결·§3 후속 미결 표 모두 존재');
 check([...decidedIds].every((id) => !pendingAllIds.has(id)), '확정 결정과 미결 결정 ID가 겹치지 않음');
 check([...pendingNowIds].every((id) => !pendingLaterIds.has(id)), '§2 지금 꼭 필요한 결정과 §3 나중에 정해도 되는 결정 ID가 겹치지 않음');
+check(deepEqual([...pendingNowIds].sort(), ['AS02-D02', 'AS02-D04']), '§2 지금 꼭 필요한 결정은 사용자 확인 대기 중인 AS02-D02·AS02-D04');
 
 for (const reqDecided of ['D-V41-29', 'D-V41-98', 'D-V41-116', 'D-V41-117', 'D-V41-118', 'Duet-D01', 'Duet-D21']) {
   check(decidedIds.has(reqDecided), `DECISIONS_PENDING §1(확정)에 ${reqDecided} 포함`);
@@ -379,7 +444,7 @@ const collectDecisionRefs = (node) => {
     for (const v of Object.values(node)) collectDecisionRefs(v);
   }
 };
-for (const doc of [core, currencySchema, virtualZeroSchema, weeklyMetricsSchema]) collectDecisionRefs(doc);
+for (const doc of [core, currencySchema, weeklyMetricsSchema]) collectDecisionRefs(doc);
 
 check(usedDecided.size > 0 && usedPending.size > 0, '계약 스키마에 x-decision 및 x-pending-decision이 모두 선언됨');
 for (const id of usedDecided) {

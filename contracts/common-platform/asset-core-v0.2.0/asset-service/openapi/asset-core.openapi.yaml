@@ -415,8 +415,8 @@ paths:
       summary: (서비스 전용) 재화 발행
       description: |
         서비스 토큰(client_credentials) 전용이다. 사용자 토큰은 scope와 토큰 종류 검사에서 403이다. 허용 클라이언트는 아직 없다(DL-A01 예정).
-        feature flag `asset.wallet.internal-api`(기본 OFF)와 `asset.wallet.real-currency-transfer`(기본 OFF, D-V41-118)를 모두 검사한다.
-        둘 중 하나라도 OFF이면 409 `ASSET_FEATURE_DISABLED`이며 잔액·원장·감사·멱등 결과를 남기지 않는다. 실재화 이동 활성화는 별도 사용자 결정이 필요하며, 그 전에는 0원 가상 원장으로만 검증한다(D-V41-118·D-V41-29).
+        구현은 feature flag `asset.wallet.internal-api`(기본 OFF)와 `asset.wallet.real-currency-transfer`(기본 OFF, D-V41-118)를 모두 확인해야 한다.
+        둘 중 하나라도 OFF이면 409 `ASSET_FEATURE_DISABLED`이며 잔액·원장·감사·멱등 결과를 남기지 않는다. 실재화 이동 활성화는 별도 사용자 결정이 필요하며, 그 전에는 0원 가상 원장(`DL-AS01b` 예정)으로만 검증한다(D-V41-118·D-V41-29).
         기본 공통 재화의 정식 `currencyId`는 `POINT`(표시 이름 `G`, 내부 이름 `POINT` 유지, D-V41-116)이며 임시 `tmp-*` 식별자는 400 `VALIDATION_FAILED`로 거부한다.
         `Idempotency-Key`(UUID v7)는 발행 ID(`issuanceId`)가 된다. 최초 커밋된 성공과 확정 거부(`ASSET_CURRENCY_NOT_ACTIVE`, `ASSET_BALANCE_LIMIT_EXCEEDED`)를 같은 키·본문에 재현한다. 다른 본문은 422 `IDEMPOTENCY_KEY_MISMATCH`다.
         멱등 결과는 호출 client_id·행위(발행)·키에 귀속한다. 다른 클라이언트의 같은 키는 별개 요청이고, 같은 클라이언트가 같은 키로 차감을 보내도 이 발행과 독립이다.
@@ -1269,7 +1269,7 @@ components:
       maxLength: 40
       description: |
         정식 재화 식별자. 다중 재화 지갑 구조는 유지하되(D-V41-98) 출시 시점에는 기본 공통 재화 1종(`POINT`, 표시 이름 `G`, 내부 이름 `POINT` 유지 — D-V41-116·Duet-D01)만 활성 허용한다.
-        v0.1.0의 임시 `tmp-*` 식별자는 새 환경에서 400 `VALIDATION_FAILED`로 거부한다. 추가 다중 재화(채널·크루·팀·이벤트 전용) 도입 시 정식 명명 규칙 확정(AS02-D06) 후 enum을 확장한다.
+        v0.1.0의 임시 `tmp-*` 식별자는 새 환경에서 400 `VALIDATION_FAILED`로 거부한다. 추가 다중 재화(채널·크루·팀·이벤트 전용) 도입 시 정식 명명 규칙 확정(AS02-D06)·`V1` DB CHECK 선확장·엄격한 응답 소비자 사전 대응 후 enum을 확장한다.
         레거시 `reward-service` `POINT` 원장 이관(`DL-AS01c` / E6-02)은 이 버전의 구현 범위 밖(예정)이다.
       x-decision:
         - D-V41-98
