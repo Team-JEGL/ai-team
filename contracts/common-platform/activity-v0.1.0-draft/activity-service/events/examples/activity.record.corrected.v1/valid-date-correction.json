@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "019b6c00-0000-7000-8000-000000000101",
+  "source": "/activity-service",
+  "type": "activity.record.corrected.v1",
+  "subject": "record/019b6c00-0000-7000-8000-000000000011",
+  "time": "2026-12-30T02:00:00Z",
+  "datacontenttype": "application/json",
+  "dataschema": "urn:team-jegl:contracts:activity-service:event:activity.record.corrected.v1",
+  "partitionkey": "019b6c00-0000-7000-8000-000000000011",
+  "correlationid": "019b6c00-0000-7000-8000-000000000101",
+  "data": {
+    "recordId": "019b6c00-0000-7000-8000-000000000011",
+    "activityType": "CONTENT_VIEWING",
+    "userId": "019b6c00-0000-7000-8000-000000000021",
+    "target": {
+      "namespace": "platform",
+      "type": "content",
+      "id": "019b6c00-0000-7000-8000-000000000031"
+    },
+    "recordVersion": 2,
+    "correctionId": "019b6c00-0000-7000-8000-000000000111",
+    "previousViewedOn": "2026-12-30",
+    "viewedOn": "2026-12-29",
+    "correctedAt": "2026-12-30T02:00:00Z"
+  }
+}

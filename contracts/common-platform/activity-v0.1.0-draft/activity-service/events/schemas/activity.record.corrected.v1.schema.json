@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:activity-service:event:activity.record.corrected.v1",
+  "title": "activity.record.corrected.v1 — 감상 기록 정정",
+  "description": "작성자가 감상 기록을 정정했음을 알리는 이벤트(E2-01, D-V41-30·32). 정정 이력을 보존하며 recordVersion(>= 2)으로 같은 recordId의 변경 순서를 매긴다(created.v1은 버전 1에 대응, D-V41-25). 1차는 viewedOn 정정만 허용한다. 이 스키마는 생산자 계약 시험 전용(additionalProperties: false)이며 소비자 런타임 검증에 사용하지 않는다(소비자는 모르는 선택 필드와 enum 값을 무시한다). 정정에 따른 첫 기록 귀속과 소비자 재계산·취소 정책 및 날짜 외 필드 정정 허용 여부는 x-pending-decision으로 격리한다.",
+  "x-topic": "activity.record.events",
+  "x-producer": "activity-service",
+  "x-consumers": [],
+  "x-partition-key": "/data/recordId",
+  "x-decision": [
+    "D-V41-25",
+    "D-V41-30",
+    "D-V41-32"
+  ],
+  "x-pending-decision": [
+    "AC-D04"
+  ],
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0"
+    }
+  ],
+  "required": [
+    "correlationid"
+  ],
+  "properties": {
+    "source": {
+      "const": "/activity-service"
+    },
+    "type": {
+      "const": "activity.record.corrected.v1"
+    },
+    "subject": {
+      "pattern": "^record/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "dataschema": {
+      "const": "urn:team-jegl:contracts:activity-service:event:activity.record.corrected.v1"
+    },
+    "data": {
+      "$ref": "#/$defs/data"
+    }
+  },
+  "$defs": {
+    "data": {
+      "type": "object",
+      "description": "생산자 계약 시험 전용 payload 스키마(additionalProperties: false). 소비자 런타임 검증에 사용하지 않으며 소비자는 모르는 선택 필드와 enum 값을 무시한다.",
+      "required": [
+        "recordId",
+        "activityType",
+        "userId",
+        "target",
+        "recordVersion",
+        "correctionId",
+        "previousViewedOn",
+        "viewedOn",
+        "correctedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "recordId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+        },
+        "activityType": {
+          "const": "CONTENT_VIEWING"
+        },
+        "userId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+        },
+        "target": {
+          "type": "object",
+          "required": [
+            "namespace",
+            "type",
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "namespace": {
+              "const": "platform"
+            },
+            "type": {
+              "const": "content"
+            },
+            "id": {
+              "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+            }
+          }
+        },
+        "recordVersion": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "같은 recordId의 단조 증가 버전. created.v1은 버전 1에 대응하며 정정마다 1씩 증가한다."
+        },
+        "correctionId": {
+          "$ref": "urn:team-jegl:contracts:platform-common:schema:cloudevent-envelope:1.4.0#/$defs/uuidV7"
+        },
+        "previousViewedOn": {
+          "type": "string",
+          "format": "date"
+        },
+        "viewedOn": {
+          "type": "string",
+          "format": "date"
+        },
+        "correctedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        }
+      }
+    }
+  }
+}
