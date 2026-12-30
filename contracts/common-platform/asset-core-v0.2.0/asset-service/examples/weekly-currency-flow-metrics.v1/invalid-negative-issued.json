@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "0.2.0",
+  "currencyId": "POINT",
+  "displayName": "G",
+  "weekKey": "2026-W52",
+  "timezone": "Asia/Seoul",
+  "weekStartDay": "MONDAY",
+  "windowStart": "2026-12-20T15:00:00Z",
+  "windowEnd": "2026-12-27T15:00:00Z",
+  "status": "FINAL",
+  "revision": 1,
+  "asOfEntryNumber": 0,
+  "computedAt": "2026-12-27T15:05:00Z",
+  "sourceTable": "wallet_ledger_entry",
+  "realCurrencyTransferFlagEnabled": false,
+  "issuedAmount": -10,
+  "issuedCount": 0,
+  "recoveredAmount": 0,
+  "recoveredCount": 0,
+  "netFlowAmount": -10,
+  "recoveryRateBps": null,
+  "virtualZeroTransferCount": 0,
+  "excludedBackfillCount": 0,
+  "adjustmentSummary": {
+    "policy": "PENDING",
+    "correctionIssuedAmount": 0,
+    "correctionRecoveredAmount": 0,
+    "correctionEntryCount": 0
+  },
+  "byReasonCode": []
+}

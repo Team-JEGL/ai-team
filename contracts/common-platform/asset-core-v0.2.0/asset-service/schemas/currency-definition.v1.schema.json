@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:team-jegl:contracts:asset-core:schema:currency-definition:0.2.0",
+  "title": "Asset Currency Definition Seed Record (v0.2.0)",
+  "description": "asset-service currency_definition 테이블(V1__asset_core.sql: id, display_name, precision, active, created_at, updated_at)의 정식 기본 공통 재화 POINT(표시 이름 G, precision = 0 정수 1G 단위 — D-V41-116·D-V41-128) 시드·참조 스키마(외부 HTTP API 아님). 임시 tmp-* 식별자, 표시 이름(G)의 currencyId 오용, POINT의 소수 정밀도를 거부한다.",
+  "x-decision": [
+    "D-V41-98",
+    "D-V41-116",
+    "D-V41-128",
+    "Duet-D01"
+  ],
+  "x-pending-decision": [
+    "AS02-D06"
+  ],
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "currencyId",
+    "displayName",
+    "precision",
+    "active",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.2.0"
+    },
+    "currencyId": {
+      "type": "string",
+      "enum": [
+        "POINT"
+      ],
+      "maxLength": 40,
+      "description": "currency_definition.id 정식 재화 식별자. 출시 기본 공통 재화는 내부 이름 POINT 유지로 확정(D-V41-116·Duet-D01). tmp-* 임시 식별자는 금지하며 추가 다중 재화 도입 시 V1 DB CHECK 선확장 후 enum을 확장한다(AS02-D06).",
+      "x-decision": [
+        "D-V41-116",
+        "Duet-D01"
+      ],
+      "x-pending-decision": [
+        "AS02-D06"
+      ]
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "description": "currency_definition.display_name 정식 표시 이름. 기본 공통 재화 POINT는 G로 확정(D-V41-116)."
+    },
+    "precision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8,
+      "description": "currency_definition.precision 고정 정밀도 소수 자릿수. 기본 공통 재화 POINT(G)는 정수만 사용하며 1G가 최소 단위(precision = 0)로 확정(D-V41-128). 5% 수수료 끝자리 처리는 DL-AS01b에서 정한다.",
+      "x-decision": [
+        "D-V41-128"
+      ]
+    },
+    "active": {
+      "type": "boolean",
+      "description": "currency_definition.active."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    }
+  },
+  "if": {
+    "properties": {
+      "currencyId": {
+        "const": "POINT"
+      }
+    },
+    "required": [
+      "currencyId"
+    ]
+  },
+  "then": {
+    "properties": {
+      "displayName": {
+        "const": "G"
+      },
+      "precision": {
+        "const": 0
+      }
+    }
+  }
+}

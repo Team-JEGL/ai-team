@@ -1,0 +1,44 @@
+{
+  "schemaVersion": "0.2.0",
+  "currencyId": "POINT",
+  "displayName": "G",
+  "weekKey": "2026-W52",
+  "timezone": "Asia/Seoul",
+  "weekStartDay": "MONDAY",
+  "windowStart": "2026-12-20T15:00:00Z",
+  "windowEnd": "2026-12-27T15:00:00Z",
+  "status": "FINAL",
+  "revision": 1,
+  "asOfEntryNumber": 120,
+  "computedAt": "2026-12-27T15:05:00Z",
+  "sourceTable": "wallet_ledger_entry",
+  "realCurrencyTransferFlagEnabled": true,
+  "issuedAmount": 1000,
+  "issuedCount": 4,
+  "recoveredAmount": 850,
+  "recoveredCount": 3,
+  "netFlowAmount": 150,
+  "recoveryRateBps": 8500,
+  "virtualZeroTransferCount": 0,
+  "excludedBackfillCount": 0,
+  "adjustmentSummary": {
+    "policy": "COMMIT_WEEK_SEPARATE",
+    "correctionIssuedAmount": 0,
+    "correctionRecoveredAmount": 0,
+    "correctionEntryCount": 0
+  },
+  "byReasonCode": [
+    {
+      "reasonCode": "CHALLENGE_REWARD_CREDIT",
+      "direction": "ISSUE",
+      "amount": 1000,
+      "count": 4
+    },
+    {
+      "reasonCode": "SYSTEM_SINK_DEBIT",
+      "direction": "RECOVER",
+      "amount": 850,
+      "count": 3
+    }
+  ]
+}
