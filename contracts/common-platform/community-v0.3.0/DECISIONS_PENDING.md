@@ -41,7 +41,7 @@
 | `Duet-D25` | 추방·제재는 7인 무작위 배심이 판정(단두대 추방 5/7, 낮은 제재 4/7) | 일반 안건 투표 제외 범위 명시 (`SUCCESSION_AND_VOTING.md` §2) |
 | `Duet-D26` | 추방 뒤 **재가입 제한 90일**, 접수료 20G(실재화 이동 0원 가상 원장·flag OFF `D-V41-118`, `DL-D01a` `예정`) | `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §1, `community.membership.rejoin-restricted.v1`, `community-governance.openapi.yaml` |
 | `Duet-D27` | 활동 15명 미만 공간 연결 모임은 상위 채널 배심 풀, 공간에 연결되지 않은 독립 모임은 운영자 모더레이션(`DC-06`) | 90일 재가입 제한 유발 출처(`DELIBERATION_JURY`·`OPERATOR_MODERATION`, 모두 `예정`) |
-| `D-V41-133` | **[사용자 결정]** 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교)은 `SYSTEM` 소유로 하고 운영 시드로 최초 개설한다. 자유 가입을 허용하고 서버가 운영 설정으로 관리한다. 별도 인간 관리자가 없어 모임 내 직접 강퇴는 제한된다. 정책 조회에는 기존 권한을 재사용하고 호출 가능한 서비스를 제한한다. `CM03-D10` 중 소유 주체와 조회 scope를 확정한다. 2026-12-31 보완: 공식 정책 조회는 `ACTIVE`일 때만 성공하고, 담당 AI로 등록된 현재 멤버만 게시할 수 있다. **[계약 제안, 사용자 결정 아님]** 담당 AI 등록을 관리자가 맡는 방식과 AI 계정 식별 방법. | [결정 원문](../../../docs/common-platfom/DECISIONS.md#공식-모임-3종-운영과-내부-정책-조회-2026-12-30) · `Duet-D23` · `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2. **계약 동기화 및 실제 적용 전**(§2 계약 동기화 대기) |
+| `D-V41-133` | **[사용자 결정]** 공식 모임 3종(신규 환영·도서관 낭독회·운영자 학교)은 `SYSTEM` 소유로 하고 운영 시드로 최초 개설한다. 자유 가입을 허용하고 서버가 운영 설정으로 관리한다. 별도 인간 관리자가 없어 모임 내 직접 강퇴는 제한된다. 정책 조회에는 기존 권한을 재사용하고 호출 가능한 서비스를 제한한다. `CM03-D10` 중 소유 주체와 조회 scope를 확정한다. 2026-12-31 보완: 공식 정책 조회는 `ACTIVE`일 때만 성공하고, 담당 AI로 등록된 현재 멤버만 게시할 수 있다. 담당 AI에게는 일반 회원 권한·투표권·관리 권한이 없는 전용 멤버십을 최초 운영 시드로 부여하고, 제외 후 자동 복구하지 않는다. 등록·제외·복구는 플랫폼 관리자가 처리하고 감사 기록을 남긴다. 회원 목록에는 AI 표시를 붙여 노출하되 회원 수와 정원에서는 제외한다. **[미결]** AI 계정 식별 방법. | [결정 원문](../../../docs/common-platfom/DECISIONS.md#공식-모임-3종-운영과-내부-정책-조회-2026-12-30) · `Duet-D23` · `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2. **계약 동기화 및 실제 적용 전**(§2 계약 동기화 대기) |
 
 **`DL-A01` 한정 승인(미적용).**
 - **[사용자 승인]** `svc-social` 등록, 기존 `community.access:check` 할당, `getSpaceOfficialPolicyInternal` 호출자의 `svc-social` 제한. 신규 scope·ACL 변경과 배포는 제외한다.
@@ -69,16 +69,19 @@
 | 대상 | 현재 계약 | 후속 작업 |
 |---|---|---|
 | `CM03-D10` | OpenAPI와 `official-space-policy.v1` 스키마가 `x-pending-decision`으로 참조한다. | 소유 주체와 조회 scope는 §1의 `D-V41-133`으로 확정됐다. 아래 미결을 정리한 뒤 해당 참조를 `x-decision: D-V41-133`으로 전환한다. |
-| 개설 주체 | `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 1항과 정책 스키마 설명이 플랫폼 운영자의 개설도 허용한다. | 최초 개설을 `SYSTEM` 소유의 운영 시드로 맞춘다. 개설 뒤 정책 변경·종료 주체는 사용자 선택에 없으므로 임의로 정하지 않는다. |
+| 개설 주체 | `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 1항과 정책 스키마 설명이 플랫폼 운영자의 개설도 허용한다. | 최초 개설을 `SYSTEM` 소유의 운영 시드로 맞춘다. 개설 뒤 담당 AI의 등록·제외·복구는 플랫폼 관리자로 결정됐다. 그 밖의 정책 변경과 종료 주체는 **미결**이다. |
 | 일상 운영 | 자유 가입, 서버 관리, 직접 강퇴 제한이 공식 모임 계약에 없다. | 세 조건을 반영한다. 문제 구성원을 처리할 대체 절차는 **미결**이다. |
 | 호출자·scope | `getSpaceOfficialPolicyInternal` 설명이 호출자를 "`social-service` 등"으로 열어 두고 별도 scope 분리를 검토 대상으로 둔다. `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 3항과 `COMPATIBILITY.md` §4도 scope 분리를 후보로 둔다. `auth-service/scopes.yaml`의 `community.access:check`는 `clients: []`다. | 호출자를 `svc-social`로, scope를 기존 `community.access:check`로 맞춘다. `acr` 포함 토큰 거부는 설계 판단으로 표시한다. |
 | 기존 접근 판정 호출 | 같은 scope로 `POST /api/v1/access-decisions`도 호출할 수 있고 호출 서비스 제한이 없다. `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 3항과 `COMPATIBILITY.md` §1·§3·§4는 `social-service`의 `decideSpaceAccess` 사용을 전제한다. | `svc-social` 차단으로 결정됐다. `social-service` 의존을 제거하고 경로별 호출자 제한을 계약에 명시한다. **scope 할당 선행조건** |
 | 공간 상태 확인 | `getSpaceOfficialPolicyInternal`에 `ACTIVE` 조건이 없고, 비활성·일반 공간의 응답이 정의돼 있지 않다. | `ACTIVE`일 때만 성공하는 것으로 결정됐다. 응답에 상태 필드는 추가하지 않는다. `SCHEDULED`도 실패에 포함한다. 비활성·일반·없는 공간을 같은 404로 응답하는 것은 설계 제안이다. |
-| 담당 AI 반환 | 관리자 등록 응답과 내부 조회가 같은 `OfficialSpacePolicyDetail.allowedAiPosterIds`를 쓰며 멤버십 조건이 없다. | 등록과 현재 멤버십이 모두 필요한 것으로 결정됐다. 내부 조회가 등록된 현재 멤버만 반환하는 방안을 권장한다(설계 제안). 등록 목록과 현재 자격 목록을 구분하는 구조는 **미결**이다. |
+| 담당 AI 반환 | 관리자 등록 응답과 내부 조회가 같은 `OfficialSpacePolicyDetail.allowedAiPosterIds`를 쓰며 멤버십 조건이 없다. | 등록과 현재 멤버십(전용 멤버십)이 모두 필요한 것으로 결정됐다. 내부 조회가 등록돼 있고 전용 멤버십이 유효한 AI만 반환하는 방안을 권장한다(설계 제안). 등록 목록과 현재 자격 목록을 구분하는 구조는 **미결**이다. |
 | 게시 직전 확인 | `REJOIN_RESTRICTION_AND_OFFICIAL_SPACES.md` §2.3 3항은 실패 시 게시 금지만 적고, 확인 시점과 예약·재시도 기준이 없다. | [게시 조건과 검증 기준](../../../docs/common-platfom/DECISIONS.md#담당-ai-게시-조건과-검증-기준-미구현)을 반영한다. 조회 200만으로 게시를 허용하지 않는다. |
-| 담당 AI 멤버십 | `community-v0.2.0` `CONTRACT_TESTS.md` CT-11은 AI 주체에 멤버십이 없다고 전제한다. AI 계정이 가입할 경로도 없다. | v0.2.0은 고치지 않고(`D-V41-97`) v0.3.0에 공식 모임의 담당 AI 예외를 명시한다. 일반 모임의 전제는 유지한다. AI 가입 방식과 재가입 시 자격은 **미결**이다. |
+| 담당 AI 멤버십 | 전용 멤버십 개념이 없다. `SpaceRoleKey`는 `OWNER`·`ADMIN`·`MEMBER`, `JoinedVia`는 `FOUNDER`·`INVITATION`·`JOIN_REQUEST`뿐이다. `community-v0.2.0` `CONTRACT_TESTS.md` CT-11은 AI 주체에 멤버십이 없어 공간 접근 ALLOW를 받지 않는다고 적는다. | [전용 멤버십과 표시](../../../docs/common-platfom/DECISIONS.md#담당-ai-전용-멤버십과-표시-미구현)을 v0.3.0에 반영한다. 전용 멤버십은 일반 접근 권한을 주지 않으므로 CT-11의 기대 결과는 유지되고 접근 예외는 필요 없다. v0.2.0은 고치지 않고(`D-V41-97`) CT-11의 "멤버십"이 일반 멤버십을 뜻한다고 v0.3.0에 명시한다. |
+| 회원 목록 표시 | `community-v0.2.0` `Membership` 응답에 AI 표시 필드가 없고 추가 속성을 허용하지 않는다. | 같은 회원 목록에 AI 표시를 붙여 노출하는 것으로 결정됐다(별도 목록 아님). 표시 필드와 페이지 처리 방식은 **미결**이다. |
+| 회원 수·정원·투표 | `memberCount`와 정원 계산에서 AI를 제외하는 규칙이 없다. `SUCCESSION_AND_VOTING.md` §2.3은 재적 구성원 전원에게 투표권을 준다. | 회원 수·정원 제외와 투표권 없음을 명시한다. 정족수 분모·활동 구성원·발의·승계·배심 후보 제외는 설계 해석으로 표시한다. |
+| 전용 멤버십 이벤트 | `member-joined.v1`·`member-left.v1`을 받는 서비스는 대상을 일반 회원으로 처리할 수 있다. | 전용 멤버십에는 두 이벤트를 발행하지 않는 방안을 제안한다(설계 제안). 별도 이벤트의 필요 여부는 **미결**이다. |
 | `managedBy` 값 | OpenAPI와 정책 스키마가 `PLATFORM_SYSTEM`과 `PLATFORM_OPERATOR`를 모두 허용하고, 운영자 학교 예시는 `PLATFORM_OPERATOR`를 쓴다. | `PLATFORM_OPERATOR`를 유지할지는 **미결**이다. |
-| 담당 AI 등록 | `allowedAiPosterIds`를 관리자가 등록한다(**계약 제안**). AI 계정을 구분할 `actorKind`는 공급되지 않는다(`COMPATIBILITY.md` §2 6행). | 등록이 필요하다는 점은 결정됐다. 등록·해제 주체와 AI 계정 식별 방법은 **미결**이다. |
+| 담당 AI 등록 | `adminUpsertSpaceOfficialPolicy`가 `allowedAiPosterIds` 전체를 한 번에 저장해, 제외한 AI를 다시 넣는 요청과 명시적 복구를 구분하지 못한다. AI 계정을 구분할 `actorKind`는 공급되지 않는다(`COMPATIBILITY.md` §2 6행). | 플랫폼 관리자의 등록·제외·복구와 감사 기록이 결정됐다. 세 동작을 구분하고 일괄 저장으로 복구되지 않게 한다. API 형태, 시드 실행의 감사 주체, AI 계정 식별 방법은 **미결**이다. |
 | README 선행 조건 | `README.md` §5와 §7의 PR 6 선행 조건이 "`CM03-D10` 확정"뿐이다. | 이 표의 계약 동기화와 미결 정리를 선행 조건에 추가한다. |
 
 ## 3. 나중에 정해도 되는 결정 (후속 Wave / 확장 시, `DL-CM01` 1차 계약 비차단)
