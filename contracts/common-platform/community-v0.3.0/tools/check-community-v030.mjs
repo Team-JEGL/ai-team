@@ -226,7 +226,8 @@ check(S.OfficialSpacePolicy.properties.successionEligible.const === false &&
   offSchema.properties.postingIntegrationStatus.const === 'PLANNED' &&
   offSchema.properties.executorIntegrationStatus.const === 'PLANNED',
   'D 공식 모임 불변식: successionEligible=false, aiManagementRolesAllowed=false, 통합 상태 PLANNED');
-check(S.SpaceSuccession.properties.previousOwnerInactivityDays.minimum === 14, 'D 운영자 미접속 최소 14일(Duet-D22)');
+check(deepEqual(S.SpaceSuccession.properties.previousOwnerInactivityDays.oneOf, [{ type: 'integer', minimum: 14, maximum: 90 }, { type: 'null' }]),
+  'D OpenAPI 운영자 미접속 일수 14~90 또는 null(종결 뒤 삭제)');
 
 for (const [f, ev] of events) {
   const type = ev.properties.type.const;
@@ -236,7 +237,7 @@ for (const [f, ev] of events) {
     checkRequired(ev.$defs.data, ['successionId', 'spaceId', 'fromStatus', 'toStatus', 'previousOwnerId', 'newOwnerId', 'previousOwnerNewRole', 'previousOwnerInactivityDays', 'triggeredAt', 'phaseStartedAt', 'phaseEndsAt', 'settledAt', 'actor'], type);
     check(deepEqual(props.fromStatus.enum, ['NONE', 'VACANCY_GRACE', 'CANDIDACY', 'VOTING']), 'D succession-changed.v1 fromStatus enum 4종 일치');
     check(deepEqual(props.toStatus.enum, EXPECTED_SUCC_STATUS), 'D succession-changed.v1 toStatus enum 8종 정확 일치');
-    check(props.previousOwnerInactivityDays.minimum === 14, 'D succession-changed.v1 previousOwnerInactivityDays minimum == 14');
+    check(props.previousOwnerInactivityDays.minimum === 14 && props.previousOwnerInactivityDays.maximum === 90, 'D succession-changed.v1 previousOwnerInactivityDays 14~90');
     check(deepEqual(props.previousOwnerNewRole.oneOf, [{ const: 'MEMBER' }, { type: 'null' }]),
       'D succession-changed.v1 previousOwnerNewRole == MEMBER|null (D-V41-130)');
   } else if (type === 'community.space.proposal-settled.v1') {
@@ -361,6 +362,10 @@ function checkSemantics(schemaName, doc, { enforceDefaultFixtureConstants = fals
     const edge = `${d.fromStatus}>${d.toStatus}`;
     if (!ALLOWED_SUCCESSION_TRANSITIONS.has(edge)) errs.push(`허용되지 않은 승계 상태 전이 ${edge}`);
     if (d.previousOwnerInactivityDays < 14) errs.push('운영자 미접속 일수 14일 미만');
+    if (Date.parse(d.phaseStartedAt) < Date.parse(d.triggeredAt)) errs.push('phaseStartedAt < triggeredAt');
+    if (d.settledAt && Date.parse(d.settledAt) < Date.parse(d.phaseStartedAt)) errs.push('settledAt < phaseStartedAt');
+    if (Date.parse(doc.time) !== Date.parse(d.settledAt || d.phaseStartedAt)) errs.push('봉투 time != 전이 시각');
+    if (!d.toStatus.startsWith('CANCELLED_') && d.actor?.executedBy?.type !== 'SYSTEM') errs.push('배치 전이 실행자는 SYSTEM이어야 함');
     if (d.toStatus === 'VACANCY_GRACE' && Date.parse(d.phaseEndsAt) - Date.parse(d.phaseStartedAt) !== 7 * DAY_MS) {
       errs.push('VACANCY_GRACE 기간은 7일이어야 함');
     }
@@ -425,11 +430,28 @@ function checkSemantics(schemaName, doc, { enforceDefaultFixtureConstants = fals
 }
 
 const validFiles = files.filter((f) => /[\\/]examples[\\/][^\\/]+[\\/]valid-[^\\/]+\.json$/.test(f));
-check(validFiles.length >= 17, `F 유효 예시 수 확인(${validFiles.length}건)`);
+check(validFiles.length >= 24, `F 유효 예시 수 확인(${validFiles.length}건)`);
 for (const f of validFiles) {
   const name = path.basename(path.dirname(f));
   const errs = checkSemantics(name, readJson(f), { enforceDefaultFixtureConstants: true });
   check(errs.length === 0, `F 의미 통과 ${rel(f)}`, errs.join(' | '));
+}
+
+// 승계 전이마다 유효 예시가 있고, 문서의 전이별 이벤트 값 표도 같은 전이를 모두 다뤄야 한다
+{
+  const exampleEdges = new Set(validFiles.filter((f) => path.basename(path.dirname(f)) === 'community.space.succession-changed.v1')
+    .map((f) => readJson(f).data).map((d) => `${d.fromStatus}>${d.toStatus}`));
+  const noExample = [...ALLOWED_SUCCESSION_TRANSITIONS].filter((e) => !exampleEdges.has(e));
+  check(noExample.length === 0, `F 승계 전이 ${ALLOWED_SUCCESSION_TRANSITIONS.size}종 모두 유효 예시 존재`, noExample.join(', '));
+  const sec15 = readText('SUCCESSION_AND_VOTING.md').split(/^### 1\.5 /m)[1]?.split(/^#{2,3} /m)[0] || '';
+  const edgeRows = sec15.replace(/[*`]/g, '').split('\n').filter((l) => /^\|\s*[A-Z][A-Z_·]*\s*→/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+  const docEdges = edgeRows.flatMap((r) => { const [from, to] = r[0].split('→').map((x) => x.trim()); return from.split('·').map((x) => `${x}>${to}`); });
+  check(docEdges.length === ALLOWED_SUCCESSION_TRANSITIONS.size && docEdges.every((e) => ALLOWED_SUCCESSION_TRANSITIONS.has(e)),
+    'F 전이별 이벤트 값 표가 허용 전이와 일치', docEdges.join(', '));
+  check(edgeRows.length > 0 && edgeRows.every((r) => r.length === 7 && r.every(Boolean) && r[2] === '개시 때 확정값'),
+    'F 모든 전이의 미접속 일수는 개시 때 확정값');
+  check(/previous_owner_inactivity_days/.test(sec15) && /종결 전이[^\n]*같은 트랜잭션에서[^\n]*NULL/.test(sec15.replace(/[*`]/g, '')),
+    'F 개시 때 확정한 일수의 보관 위치와 종결 시 삭제 명시');
 }
 
 // 의미 무효 예시: 파일별 기대 실패 이유를 1:1 대조
@@ -511,6 +533,7 @@ for (const f of semInvalidFiles) {
 // 스키마 무효 예시: T-0 실제 실패 이유를 1:1 대조
 const EXPECTED_SCHEMA_INVALID = {
   'community-service/events/examples/community.space.succession-changed.v1/invalid-inactivity-under-14-days.json': '/data/previousOwnerInactivityDays: minimum 14',
+  'community-service/events/examples/community.space.succession-changed.v1/invalid-inactivity-over-90-days.json': '/data/previousOwnerInactivityDays: maximum 90',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-without-new-owner.json': '/data/newOwnerId: type string 기대',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-auto-succeeded-previous-owner-admin.json': '/data/previousOwnerNewRole: oneOf',
   'community-service/events/examples/community.space.succession-changed.v1/invalid-vacancy-grace-without-phase-end.json': '/data/phaseEndsAt: type string 기대',

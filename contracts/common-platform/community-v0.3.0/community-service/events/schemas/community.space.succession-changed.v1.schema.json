@@ -126,7 +126,8 @@
         "previousOwnerInactivityDays": {
           "type": "integer",
           "minimum": 14,
-          "description": "확인된 최소 미접속 일수(D-V41-129). 보관 중인 접속 날짜가 없으면 관측된 기간으로 계산하고 최대 90으로 제한한다. 접속 날짜 원문은 포함하지 않는다."
+          "maximum": 90,
+          "description": "개시 때 확정한 최소 미접속 일수(D-V41-129). 같은 successionId의 모든 전이에서 다시 계산하지 않고 이 값을 쓴다(최대 90, 장기 정지 시 14로 낮출 수 있음). 접속 날짜 원문은 포함하지 않는다."
         },
         "triggeredAt": {
           "$ref": "#/$defs/instant"

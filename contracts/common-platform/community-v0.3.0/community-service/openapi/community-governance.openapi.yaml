@@ -1236,9 +1236,12 @@ components:
             - $ref: '#/components/schemas/Uuid7'
             - type: 'null'
         previousOwnerInactivityDays:
-          type: integer
-          minimum: 14
-          description: 확인된 최소 미접속 일수(D-V41-129). 보관 중인 접속 날짜가 없으면 관측된 기간으로 계산하고 최대 90으로 제한한다. 접속 날짜 원문은 포함하지 않는다.
+          oneOf:
+            - type: integer
+              minimum: 14
+              maximum: 90
+            - type: 'null'
+          description: 진행 중 선출은 개시 때 확정한 최소 미접속 일수(D-V41-129, 최대 90), 종결 뒤에는 삭제되어 null이다. 접속 날짜 원문은 포함하지 않는다.
         triggeredAt:
           $ref: '#/components/schemas/Instant'
         phaseStartedAt:
