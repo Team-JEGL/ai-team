@@ -38,7 +38,7 @@
 | `wallet_ledger_entry` | `entry_type IN ('ISSUE', 'DEBIT', 'VIRTUAL_ZERO_TRANSFER')`, append-only 트리거, `(owner_type, owner_id, currency_id, entry_number DESC)` 인덱스 | **Expand(`V4+`, 선택):** 주간 지표 기간 집계를 위한 `(currency_id, created_at, entry_number)` 보조 인덱스 추가 가능. 기존 제약·append-only 트리거 유지 | 호환 |
 | `wallet_audit_record` | `action IN ('WALLET_ISSUE', 'WALLET_DEBIT', 'WALLET_VIRTUAL_ZERO_TRANSFER')`, `amount >= 0`, `entry_id UNIQUE`, append-only 트리거 | 스키마 변경 없음. `DL-AS01b`(`예정`)에서 0원 가상 원장을 기록할 때는 원장 유형(`VIRTUAL_ZERO_TRANSFER`)과 감사 행위(`WALLET_VIRTUAL_ZERO_TRANSFER`) 및 감사 금액 `0` 허용 제약을 일관되게 적용해야 한다 | 호환 |
 | `idempotency_record` | PK `(caller_id, operation, idempotency_key)` | 스키마 변경 없음 | 호환 |
-| 주간 지표 스냅샷 테이블 *(예정)* | 없음 | 저장형 집계를 채택할 경우 `V4+` Expand 마이그레이션으로 `(currency_id, window_start, window_end, timezone, revision)` 기준 신규 테이블 추가(`AS02-D07` 연계) | 호환(신규 테이블) |
+| 주간 지표 스냅샷 테이블 *(예정)* | 없음 | 저장형 집계를 채택할 경우 `V4+` Expand 마이그레이션으로 신규 테이블 추가(`AS02-D07` 연계). `PROVISIONAL` 중간 집계와 `FINAL`(`revision = 1`)의 번호 충돌을 피하기 위해 확정 스냅샷(`FINAL`·`RESTATED`)만 `(currency_id, window_start, window_end, timezone, revision)` 이력 테이블에 저장하거나 키에 `status`를 포함한다([WEEKLY_METRICS.md §3·§4](WEEKLY_METRICS.md)) | 호환(신규 테이블) |
 
 ### 1.4 향후 추가 다중 재화 도입 시 호환성 조건 (`AS02-D06` 연계)
 
@@ -73,22 +73,22 @@ DB 키(`(owner_type, owner_id, currency_id)`)와 응답 구조(`WalletBalanceLis
 |---|---|---|---|
 | **0. 계약 확정** | `asset-core-v0.2.0` 계약 리뷰·승인, 구현 전 필수 결정(`AS02-D02`·`AS02-D04`) 확정 | `asset-core-v0.1.0` 보존, CI 통과 | 리뷰 승인 및 결정 기록 |
 | **1. Expand (DB)** | `asset-service` 새 마이그레이션(`V4+`, `예정`): `currency_definition('POINT', 'G', <확정 precision>, TRUE)` 멱등 등록 + 주간 지표 인덱스 추가. `V1`~`V3` 무변경, `V1` CHECK 유지 | 단계 0, `AS02-D04`(precision) 확정 | 마이그레이션 성공, 직전 앱 버전 정상 기동 확인 |
-| **2. 전환 전 드레인·대사·설정 정리** | v0.2.0 배포 전에 아래 순서를 반드시 완료한다: ① 지갑 API feature flag OFF(`asset.wallet.internal-api = false`, `asset.wallet.real-currency-transfer = false`)로 신규 `tmp-*` 진입 차단 → ② 진행 중인 `tmp-*` 요청 트랜잭션 종료 대기 및 응답 유실 건 대사·종결 → ③ `asset.wallet.issuance-permissions`·`debit-permissions`에서 모든 `tmp-*` 허용 설정 제거 | 단계 1 | 진행 중 지갑 쓰기 트랜잭션 0건, 응답 유실 `tmp-*` 미확인 건 0건, 설정에 `tmp-*` 항목 0건 |
-| **3. Switch (앱 배포)** | `asset-service` v0.2.0 코드 배포(`예정`): `CurrencyId = POINT` 수용, 신규 `tmp-*` 입력 `400` 거부·목록 비노출(저장 행 내부 읽기는 분리 유지), 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인, 주간 지표 집계 반영 | 단계 2, `AS02-D02` 확정 | 기동 성공(fail-fast 통과), 계약 테스트·flag OFF 회귀 테스트·주간 지표 테스트 통과 |
+| **2. 전환 전 드레인·대사·설정 정리** | v0.2.0 배포 전에 아래 순서를 반드시 완료한다: ① **호출자의 신규 `tmp-*` 요청 중단** → ② **flag ON인 구버전에서 응답 유실 `tmp-*` 건 재시도**(저장된 멱등 결과 재현·종결) → ③ **모든 인스턴스에 지갑 API flag OFF 반영**(`asset.wallet.internal-api = false`, `asset.wallet.real-currency-transfer = false`; 기동 시 설정 로드이므로 전 인스턴스 반영 확인) → ④ **진행 중 트랜잭션 종료 대기** → ⑤ **남은 미확인 건을 원장(`wallet_ledger_entry`)·멱등 기록(`idempotency_record`)으로 대사** → ⑥ **`asset.wallet.issuance-permissions`·`debit-permissions`에서 모든 `tmp-*` 허용 설정 제거** | 단계 1 | 전 인스턴스 flag OFF 반영, 진행 중 지갑 쓰기 트랜잭션 0건, 응답 유실 `tmp-*` 미확인 건 0건, 설정에 `tmp-*` 항목 0건 |
+| **3. Switch (앱 배포)** | ⑦ `asset-service` v0.2.0 코드 배포(`예정`): `CurrencyId = POINT` 수용, 신규 `tmp-*` 입력 `400` 거부·목록 비노출(저장 행 내부 읽기는 분리 유지), 구현은 `asset.wallet.internal-api`와 `asset.wallet.real-currency-transfer` 두 flag를 모두 확인, 주간 지표 집계 반영 | 단계 2, `AS02-D02` 확정 | 기동 성공(fail-fast 통과), 계약 테스트·flag OFF 회귀 테스트·주간 지표 테스트 통과 |
 | **4. MN56 `tmp-*` 폐기 (게이트)** | MN56 `tmp-*` 데이터 존재 여부 확인 및 이관 없는 폐기 실행(`예정`) | **별도 사용자 확인(`AS02-D01`, `D-V41-116`)** | MN56 모든 지갑 테이블에 `tmp-*` 행 0건 확인 |
 | **5. Contract (DB 제약 축소, 게이트)** | 별도 마이그레이션 PR로 `currency_definition.id` CHECK에서 `tmp-*` 허용 패턴 제거(`예정`) | 단계 4 완료(전 환경 `tmp-*` 0건) + 별도 PR 승인(`MIGRATION_PLAN.md §1`) | `tmp-*` DB INSERT 거부 테스트 통과 |
 | **6. 후속 연계 (`예정`)** | `DL-AS01b`(에스크로·5% 수수료 소각, 0원 가상 원장·flag OFF) → `DL-AS01c`(`reward` `POINT` → `asset` `POINT` C0~C6 이관) → 실재화 이동 flag ON(별도 사용자 결정 `D-V41-118`) | 각 작업 선행 게이트 | 각 작업 종료 게이트 |
 
 #### 응답을 잃은 `tmp-*` 요청과 멱등 키 재사용 규칙
-- **응답 유실 `tmp-*` 요청 처리:** 구버전(v0.1.0)에서 커밋됐지만 클라이언트가 응답을 잃은 `tmp-*` 요청을 신버전(v0.2.0)으로 재시도하면, flag OFF 상태에서는 `409 ASSET_FEATURE_DISABLED`, flag ON 상태에서는 입력 검증 단계에서 `400 VALIDATION_FAILED`를 받게 되어 저장된 멱등 결과를 재현받을 수 없다. 따라서 응답 유실 `tmp-*` 건은 **단계 2(전환 전)에서 구버전 재시도 또는 원장·멱등 대사로 반드시 종결**해야 하며, v0.2.0 배포 후에는 `tmp-*` 요청을 재시도하지 않는다.
-- **기존 키의 `POINT` 재사용 금지 (`422`):** `idempotency_record`의 PK는 `(caller_id, operation, idempotency_key)`다. 구버전에서 `tmp-*` 본문으로 이미 기록된 키를 동일 호출자가 `POINT` 본문으로 재사용하면 `request_hash`가 달라 **`422 IDEMPOTENCY_KEY_MISMATCH`**가 반환된다. 전환 후 `POINT` 요청은 반드시 새 `Idempotency-Key`(UUID v7)를 생성해 보내야 한다.
+- **응답 유실 `tmp-*` 요청 처리:** 구버전(v0.1.0)도 멱등 조회 전에 `asset.wallet.internal-api` flag를 먼저 확인하므로(`WalletController.kt`), flag를 끈 뒤에는 구버전에서도 `409 ASSET_FEATURE_DISABLED`가 반환되어 재시도로 결과를 재현할 수 없다. 신버전(v0.2.0)에서는 flag OFF 시 `409 ASSET_FEATURE_DISABLED`, flag ON 시 입력 검증 단계에서 `400 VALIDATION_FAILED`를 받는다. 따라서 응답 유실 `tmp-*` 건은 **단계 2-①(신규 요청 중단) 직후 flag ON인 구버전에서 재시도(②)**로 먼저 종결하고, 전 인스턴스 flag OFF 반영(③)·진행 중 트랜잭션 종료(④) 이후에도 남은 건은 **원장·멱등 기록 직접 대사(⑤)**로 종결해야 하며, v0.2.0 배포 후에는 `tmp-*` 요청을 재시도하지 않는다.
+- **기존 키의 `POINT` 재사용 금지 (`422`):** `idempotency_record`의 PK는 `(caller_id, operation, idempotency_key)`다. 구버전에서 `tmp-*` 본문으로 이미 기록된 키를 동일 호출자가 `POINT` 본문으로 재사용할 때, **두 지갑 flag(`asset.wallet.internal-api`, `asset.wallet.real-currency-transfer`)가 모두 ON이고 허용 목록 검사를 통과해 멱등 조회 단계에 도달하면** `request_hash` 불일치로 **`422 IDEMPOTENCY_KEY_MISMATCH`**가 반환된다(그 앞 단계에서는 flag OFF 시 `409 ASSET_FEATURE_DISABLED`, 허용 목록 미포함 시 `403 ASSET_*_NOT_PERMITTED`가 선행한다). 전환 후 `POINT` 요청은 반드시 새 `Idempotency-Key`(UUID v7)를 생성해 보내야 한다.
 
 ### 3.2 되돌리는 방법 (Rollback)
 
 | 시점 | 되돌리기 가능 여부 | 절차 | 데이터·응답 유실 영향 |
 |---|---|---|---|
 | **단계 0 (계약 PR)** | 가능 | `contracts/common-platform/asset-core-v0.2.0/` 제거 및 `scripts/verify-common-platform-contracts.mjs`·`contracts/common-platform/README.md` 원복 | 없음 (`asset-core-v0.1.0` 무변경) |
-| **단계 1~3 (Expand · 드레인 · v0.2.0 앱 배포, flag OFF 유지)** | **가능** | Flyway down 마이그레이션은 사용하지 않는다(`MIGRATION_PLAN.md §1`). ① 직전 `asset-service` 이미지를 재배포한다. ② 필요 시 직전 환경의 지갑 설정(`tmp-*` 테스트 허용 설정 포함)을 복원한다. `V4+` Expand 변경(`POINT` 시드 행·보조 인덱스)은 구버전(`tmp-*`만 노출)과 호환된다. 단계 2에서 미처 확인하지 못한 `tmp-*` 응답 유실 건이 발견된 경우에도, 단계 4 폐기 전이라면 구버전 복귀 후 원장·멱등 대사로 결과를 확인할 수 있다 | 두 지갑 flag가 OFF였으므로 `POINT` 실재화 잔액·원장 변경 0건 |
+| **단계 1~3 (Expand · 드레인 · v0.2.0 앱 배포, flag OFF 유지)** | **가능** | Flyway down 마이그레이션은 사용하지 않는다(`MIGRATION_PLAN.md §1`). ① 직전 `asset-service` 이미지를 재배포한다. ② 필요 시 직전 환경의 지갑 설정(`tmp-*` 테스트 허용 설정 포함)을 복원한다. `V4+` Expand 변경(`POINT` 시드 행·보조 인덱스)은 구버전(`tmp-*`만 노출)과 호환된다. 단계 4 폐기 전이라면 미확인 `tmp-*` 응답 유실 건은 원장·멱등 기록 대사로 확인할 수 있으며, HTTP 재시도로 재현해야 하는 경우에는 구버전 복귀 및 전 인스턴스 설정 복원(`internal-api = true` 및 해당 `tmp-*` 허용 설정) 뒤에만 재시도할 수 있다 | 두 지갑 flag가 OFF였으므로 `POINT` 실재화 잔액·원장 변경 0건 |
 | **단계 4 (MN56 `tmp-*` 폐기 후)** | **불가(비가역)** | 폐기된 임시 테스트 데이터는 복구하지 않는다. 따라서 단계 4는 반드시 별도 사용자 확인 후 실행한다 | MN56 `tmp-*` 데이터 영구 제거 |
 | **단계 5 (Contract CHECK 축소 후)** | **불가(직전 앱의 `tmp-*` 쓰기 불가)** | `tmp-*` 재허용이 필요하면 새 Flyway 마이그레이션(fix-forward)으로만 변경한다 | 별도 승인 후에만 도달 |
 

@@ -22,10 +22,10 @@
   "virtualZeroTransferCount": 0,
   "excludedBackfillCount": 0,
   "adjustmentSummary": {
-    "policy": "ORIGIN_WEEK_RESTATE",
-    "correctionIssuedAmount": 100,
+    "policy": "PENDING",
+    "correctionIssuedAmount": 0,
     "correctionRecoveredAmount": 0,
-    "correctionEntryCount": 1
+    "correctionEntryCount": 0
   },
   "byReasonCode": [
     {

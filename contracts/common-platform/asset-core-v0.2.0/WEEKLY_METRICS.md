@@ -46,8 +46,8 @@
    - DST(서머타임) 없는 고정 오프셋 시간대(`Asia/Seoul` UTC+09:00 또는 `UTC`)에서 주 길이는 항상 정확히 **7일(168시간 = 604,800,000ms)**이다.
    - 반열린 구간은 경계 시각과 정확히 일치하는 원장 행(`created_at == windowEnd`)이 인접 두 주에 **중복 집계되지 않도록** 차단한다. 경계 직전 트랜잭션의 **늦은 커밋 누락**은 아래 §2.3 마감 유예와 늦은 커밋 재집계 규칙으로 다룬다.
 3. **마감 유예 및 늦은 커밋 재집계 규칙 *(계약 제안)*:**
-   - **마감 유예(Grace Period):** `FINAL` 마감 집계는 `windowEnd` 즉시 실행하지 않고, 진행 중 트랜잭션이 커밋 또는 롤백으로 종결되기를 기다리는 설정 가능한 유예 시간(`gracePeriod`) 경과 뒤에 실행한다. 구체 유예 시간 수치는 근거 없이 계약에 고정하지 않으며, 구현·운영 설정에서 DB/HTTP 트랜잭션 최대 제한 시간을 상회하는 값으로 정한다.
-   - **늦은 커밋 확인 및 재집계:** 유예 경과 뒤에도 마감된 주 구간(`[windowStart, windowEnd)`)에 뒤늦게 가시화된 원장 행이 존재할 수 있다. 후속 배치·대사 실행 시 직전 마감 구간의 원장 건수·합계·최대 `entry_number`를 저장된 최신 스냅샷과 대조해 미반영 행이 발견되면, 기존 `FINAL` 스냅샷을 덮어쓰지 않고 `status = "RESTATED"`, `revision + 1`로 결정적 재계산 스냅샷을 추가한다.
+   - **마감 유예(Grace Period):** `FINAL` 마감 집계는 `windowEnd` 즉시 실행하지 않고, 진행 중 트랜잭션이 커밋 또는 롤백으로 종결되기를 기다리는 설정 가능한 유예 시간(`gracePeriod`) 경과 뒤에 실행한다. 구체 유예 시간 수치는 근거 없이 계약에 고정하지 않으며, **트랜잭션 최대 제한 시간 설정과 마감 유예 시간은 구현 시 함께 정한다**.
+   - **늦은 커밋 확인 및 재집계:** 유예 경과 뒤에도 마감된 주 구간(`[windowStart, windowEnd)`)에 뒤늦게 가시화된 원장 행이 존재할 수 있다. 배치가 여러 주 멈춘 경우까지 누락 없이 보정하기 위해, 후속 배치·대사 실행 시에는 직전 1주만이 아니라 **마지막 대조 이후 마감된 모든 주간 구간**의 원장 건수·합계·최대 `entry_number`를 저장된 최신 스냅샷과 대조한다. 미반영 행이 발견되면 기존 `FINAL` 스냅샷을 덮어쓰지 않고 `status = "RESTATED"`, `revision + 1`로 결정적 재계산 스냅샷을 추가한다.
 4. **미결 항목 (`AS02-D02` — 사용자 확인 대기):**
    - `DECISIONS.md`에 반복 챌린지 초기화(`D-V41-38`)와 마을 시계(`D-V41-115`)의 KST 기준은 확정되어 있으나, **Asset 주간 지표의 주 시작 요일(`MONDAY` vs `SUNDAY`)과 집계 기준 시간대(`Asia/Seoul` vs `UTC`)**는 미확정이다.
    - 스키마는 `timezone`(`Asia/Seoul` | `UTC`)과 `weekStartDay`(`MONDAY` | `SUNDAY`)를 명시 필드로 두고 `x-pending-decision: [AS02-D02]`로 분리한다.
@@ -57,7 +57,7 @@
 
 1. **원장 층위 유일성:** `wallet_ledger_entry`는 `id`(UUID v7 PK), `entry_number`(`IDENTITY UNIQUE`), `UNIQUE (caller_id, entry_type, idempotency_key)`로 원장 행 자체의 중복 삽입을 차단한다.
 2. **집계 키 유일성:** 주간 집계 단위는 `(currencyId, windowStart, windowEnd, timezone)`으로 유일하다.
-3. **증분 누적 금지, 결정적 재계산 강제:** 배치 재실행·장애 복구·중복 트리거 시 기존 집계값에 차분을 더하는(`+=`) 방식은 이중 집계를 유발하므로 금지한다. 항상 `wallet_ledger_entry`에서 `[windowStart, windowEnd)` 구간을 조회해 결정적으로 재계산하고, 진행 중(`PROVISIONAL`) 갱신이나 사후 재집계(`RESTATED`) 시 동일 집계 키의 개정 번호(`revision`)로 관리한다.
+3. **증분 누적 금지, 결정적 재계산 강제:** 배치 재실행·장애 복구·중복 트리거 시 기존 집계값에 차분을 더하는(`+=`) 방식은 이중 집계를 유발하므로 금지한다. 항상 `wallet_ledger_entry`에서 `[windowStart, windowEnd)` 구간을 조회해 결정적으로 재계산한다. 확정 이후 재산출(`RESTATED`)은 `revision`을 증가시켜 이력으로 추가하고, 진행 중 중간 집계(`PROVISIONAL`)의 저장·`revision` 충돌 방지 규칙은 아래 §4.2 계약 제안을 따른다.
 4. **관측 워터마크(`asOfEntryNumber`):** 집계에 포함된 원장 행 중 관측된 최대 `wallet_ledger_entry.entry_number`(행이 0건이면 `0`)와 계산 시각(`computedAt`)을 참고 워터마크로 기록한다. 단, `entry_number`는 커밋 순서가 아니므로 `asOfEntryNumber` 단독으로 완전한 재현성이나 경계 누락 없음을 보장하지 않는다. 늦은 커밋 탐지는 §2.3의 구간 재확인(건수·합계 대조)과 함께 수행한다.
 5. **반열린 구간과 단일 정본:** `[windowStart, windowEnd)`와 `sourceTable = "wallet_ledger_entry"` 제약으로 주 경계 중복 집계 및 감사 테이블 이중 합산을 차단한다.
 
@@ -66,8 +66,8 @@
 1. **원장 불변 및 음수 정정 금지 (`V1__asset_core.sql`, `Q-12`·`D-B11`):**
    - `wallet_ledger_entry`는 DB 트리거(`asset_prevent_mutation()`)로 `UPDATE`/`DELETE`가 금지된 append-only 원장이다.
    - 기존 원장 행을 수정하거나 삭제해 과거 주간 지표를 고치는 방식은 금지한다. 모든 정정·보정·회수 효과는 새 append-only 원장 행으로 기록한다(구체 정정·회수 원장 유형과 승인 정책은 `Q-12`·`D-B11` 미결).
-2. **집계 상태와 개정 번호 규칙:**
-   - `PROVISIONAL`: 진행 중인 주(또는 마감 유예 전)의 중간 집계(`revision >= 1`).
+2. **집계 상태와 개정 번호 규칙 *(중간 집계 저장 분리: 계약 제안)*:**
+   - `PROVISIONAL`: 진행 중인 주(또는 마감 유예 전)의 중간 집계(`revision = 1`). **`FINAL`과의 `revision` 번호 충돌을 막기 위한 계약 제안:** `PROVISIONAL`은 비저장(실시간 조회)으로 산출하거나 확정 이력 테이블과 분리된 단일 덮어쓰기 슬롯에만 보관하고, 확정 이력 테이블에는 `FINAL`(`revision = 1`)과 `RESTATED`(`revision >= 2`)만 append-only로 저장한다(단일 테이블에 함께 저장하는 방식을 택할 경우 고유 키에 `status`를 포함해 `(currency_id, window_start, window_end, timezone, status, revision)`으로 분리한다; 구체 저장 구조는 `AS02-D07` 구현 시 확정).
    - `FINAL`: `windowEnd` 및 마감 유예 경과 뒤 최초 마감된 확정 집계(**`computedAt >= windowEnd` 및 `revision == 1` 필수**).
    - `RESTATED`: 마감 이후 늦은 커밋 반영(§2.3) 또는 정정 소급 정책(`ORIGIN_WEEK_RESTATE`, `AS02-D03`)으로 재산출된 집계(**`computedAt >= windowEnd` 및 `revision >= 2` 필수**).
 3. **정정 귀속 및 합계 포함 여부 (`AS02-D03` — 정정 원장 유형 도입 전 결정):**
