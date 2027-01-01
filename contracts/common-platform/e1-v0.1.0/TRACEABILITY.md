@@ -8,7 +8,7 @@
 | v3 항목 | 상태 | 계약 위치 |
 |---|---|---|
 | 사용자 프로필 | 계약(기존 유지) | user `getMyProfile`, `updateMyProfile`, `Profile` |
-| 닉네임 및 자기소개 | 계약(Q-05 반영) | `ProfilePatch.nickname` → `Nickname`, `bio`; 30일 제한 409 |
+| 닉네임 및 자기소개 | 계약(Q-05 반영) | `ProfilePatch.nickname` → 변경 시 `Nickname`, 동일 값은 `Profile.nickname`, `bio`; 30일 제한 409 |
 | 프로필 이미지 | 계약(구현 이관) | `replaceOwnProfileImage`, `getProfileImage`(Q-04 적용) |
 | 다른 사용자 프로필 조회 | 계약(Q-04 반영) | `getPublicProfile`, `PublicProfile` |
 | 사용자 검색 | 계약(Q-04·Q-05 반영) | `searchProfiles`, `ProfileSearchPage` |

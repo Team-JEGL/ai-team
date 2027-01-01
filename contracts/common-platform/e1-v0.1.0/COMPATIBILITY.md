@@ -20,7 +20,7 @@
 | 대상 | v0.1.0-draft / 구현 | e1-v0.1.0 | 근거·호환성 판단 |
 |---|---|---|---|
 | `Profile.imageUrl`·`PublicProfile.imageUrl` | 초안의 `uri` 및 E1 0.2.0-draft의 절대 URL 예시 | 0.2.1-draft부터 `uri-reference`와 패턴으로 응답의 `userId`를 넣은 루트 상대 경로 `/api/v1/profiles/{userId}/image`만 허용 | 기존 응답 경로 유지. 이미지가 없으면 `null`, 공개 프로필에서 볼 권한이 없으면 키 생략. 이미지 조회에는 기존 `user.profile:read` 필요 |
-| `ProfilePatch.nickname` | 1~64자(기술 상한, D-B15 미확정) | 2~20자, 한글(완성형)·영문·숫자·밑줄 | Q-05 확정. 초안이 "값은 D-B15 결정 후"로 예약한 자리를 채운 것. 응답 `Profile.nickname`은 1~64자 유지(자동 생성 닉네임 E1-D01) |
+| `ProfilePatch.nickname` | 1~64자(기술 상한, D-B15 미확정) | 신규·변경 시 2~10자, 한글(완성형)·영문·숫자·밑줄 | R-20은 11~20자 신규 입력을 거부한다. 기존 값은 생략하거나 그대로 재전송할 수 있다. 검색어는 서버 기준 2~20자(이전 명세 1~20자)다. 초안이 "값은 D-B15 결정 후"로 예약한 자리를 채운 것. 응답 `Profile.nickname`은 1~64자 유지(자동 생성 닉네임 E1-D01) |
 | `updateMyProfile` 409 | 대표 배지 미보유 또는 "닉네임 중복(D-B15)" | 대표 배지 미보유 또는 `USER_NICKNAME_CHANGE_TOO_SOON` | Q-05: 중복 허용, 30일 제한. 409 코드는 이미 선언돼 있어 상태 코드 추가 없음 |
 | `GET /api/v1/profiles/{userId}` (`getPublicProfile`) | 비로그인 허용(`security: {}`), `nickname` 필수 | 로그인 필수(`user.profile.public:read`), `userId`만 필수·숨긴 항목은 키 생략 | Q-04 확정(비로그인 노출 없음, 항목별 공개 범위). **구현된 적이 없는 초안 operation**이라 실제 소비자가 없다 |
 | `GET /api/v1/profiles/{userId}/image` 동작 | 로그인 사용자 누구나 조회 | 이미지 항목을 볼 수 없으면 404 | Q-04. 응답 형식·scope·상태 코드 목록은 그대로(404 기존 선언) |

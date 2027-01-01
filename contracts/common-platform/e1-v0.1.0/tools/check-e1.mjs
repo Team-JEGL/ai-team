@@ -201,7 +201,16 @@ check(!anon(getPublic) && !anon(search), 'G Q-04 비로그인 노출 없음(타�
 const nick = eUser.components.schemas.Nickname;
 const re = new RegExp(nick.pattern, 'u');
 const okNick = (s) => { const n = [...s].length; return n >= nick.minLength && n <= nick.maxLength && re.test(s); };
-const samples = { '가나': true, 'ab': true, 'abc_123': true, '등산러_2026': true, ['a'.repeat(20)]: true, 'a': false, ['a'.repeat(21)]: false, 'ab-c': false, 'ab c': false, 'ㄱㄴ': false, '漢字': false };
+const { ProfilePatch, Profile, AiProfileUpsertRequest, CompatibleNickname } = eUser.components.schemas;
+const patchNick = ProfilePatch.properties.nickname;
+check(patchNick.anyOf?.[0].$ref === '#/components/schemas/Nickname'
+  && patchNick.anyOf[1].$ref === '#/components/schemas/Profile/properties/nickname'
+  && Profile.properties.nickname.maxLength === 64, 'G 기존 닉네임 조회 및 동일 값 재전송 호환');
+check(AiProfileUpsertRequest.properties.nickname.$ref === '#/components/schemas/CompatibleNickname'
+  && search.parameters.find(p => p.name === 'query').schema.$ref === '#/components/schemas/CompatibleNickname'
+  && CompatibleNickname.minLength === 2 && CompatibleNickname.maxLength === 20
+  && CompatibleNickname.pattern === nick.pattern, 'G 검색·AI 표시명 2~20자 유지');
+const samples = { '가나': true, 'ab': true, 'abc_123': true, '등산러_2026': true, 'u_0123abcd': true, ['가'.repeat(10)]: true, ['a'.repeat(11)]: false, ['a'.repeat(20)]: false, 'a': false, ['a'.repeat(21)]: false, 'ab-c': false, 'ab c': false, 'ㄱㄴ': false, '漢字': false };
 for (const [s, want] of Object.entries(samples)) check(okNick(s) === want, `G Q-05 닉네임 ${JSON.stringify(s)} → ${want ? '허용' : '거부'}`);
 check(!/409[^\n]*중복/.test(JSON.stringify(eUser.paths['/api/v1/profiles/me'].patch.responses['409'])), 'G Q-05 닉네임 중복 허용(중복 409 없음)');
 

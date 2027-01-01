@@ -18,7 +18,7 @@ info:
     차단(Q-07 확정, D-V41-104): 어느 한쪽이라도 차단했으면 서로의 프로필을 없는 사용자처럼 다루고 검색에서도 뺀다.
     social 조회 실패 시 PUBLIC 항목은 유지하고 FOLLOWERS 항목은 숨긴다(세부는 `getPublicProfile`).
     채널 프로필 조회·멤버 목록과 여러 사용자 프로필 일괄 조회는 아직 없다. 추가될 때 같은 규칙(D-V41-104)을 적용한다.
-    닉네임은 **Q-05 확정값**을 따른다: 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경.
+    닉네임은 **Q-05 확정값**을 따른다: 일반 사용자 신규·변경 시 2~10자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경.
     `growth`·`badgeCount`·`challengeCompletionCount`·`level`은 reward/challenge 이벤트로 갱신되는 조회 모델이다(원본 아님, v3 §6.2).
     프로필 이벤트(`user.profile.created.v1`·`user.profile.updated.v1`, user-service PR #5 형식)는 개인정보를 담지 않고
     사용자 ID와 시각만 알린다. 닉네임·이미지·공개 범위 등이 필요한 소비자는 이 API로 조회하고 응답의 공개 범위를 따른다.
@@ -80,7 +80,7 @@ paths:
       summary: 내 프로필 수정 (JSON Merge Patch)
       description: |
         `nickname`은 Q-05 규칙으로 검증한다(400 `VALIDATION_FAILED`, pointer `/nickname`).
-        같은 값으로 바꾸는 요청은 변경으로 보지 않는다. 다른 값으로 바꾸면 직전 **사용자 변경** 시각부터 30일이 지나야 한다.
+        기존 장문은 생략하거나 그대로 보내면 보존한다. 같은 값으로 바꾸는 요청은 변경으로 보지 않는다. 다른 값으로 바꾸면 직전 **사용자 변경** 시각부터 30일이 지나야 한다.
         지나지 않았으면 409 `USER_NICKNAME_CHANGE_TOO_SOON`이고, Problem 확장 `nicknameChangeAvailableAt`(UTC)을 함께 준다.
         30일의 기산점과 자동 생성 닉네임에서의 첫 변경 처리는 E1-D02(미확정).
         닉네임 중복은 허용한다(Q-05). 0.1.0-draft의 "닉네임 중복 409"는 없다.
@@ -479,12 +479,9 @@ paths:
         - name: query
           in: query
           required: true
-          description: 닉네임 검색어. Q-05 허용 문자만, 1~20자
+          description: 닉네임 검색어. Q-05 허용 문자만, 2~20자
           schema:
-            type: string
-            minLength: 1
-            maxLength: 20
-            pattern: ^[가-힣A-Za-z0-9_]+$
+            $ref: "#/components/schemas/CompatibleNickname"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -921,21 +918,31 @@ components:
     Nickname:
       type: string
       description: |
-        Q-05 확정 규칙. 2~20자(코드 포인트), 한글 완성형(가-힣)·영문·숫자·밑줄. 중복 허용.
+        Q-05 확정 규칙. 일반 사용자 신규·변경 시 2~10자(코드 포인트), 한글 완성형(가-힣)·영문·숫자·밑줄. 중복 허용.
         "한글"을 완성형 음절로 해석했다(자모 단독 불허) — E1-D06에서 확인.
         응답의 `Profile.nickname`은 기존 값(자동 생성 닉네임 포함, E1-D01) 때문에 1~64자 기술 상한을 유지한다. 프로필 이벤트에는 닉네임을 담지 않는다.
       minLength: 2
-      maxLength: 20
+      maxLength: 10
       pattern: ^[가-힣A-Za-z0-9_]+$
+      examples: [u_0123abcd]
       x-decision: Q-05
       x-pending-decision:
         - E1-D06
+    CompatibleNickname:
+      type: string
+      description: 검색어·채널 표시명·AI 닉네임은 2~20자를 유지한다.
+      minLength: 2
+      maxLength: 20
+      pattern: ^[가-힣A-Za-z0-9_]+$
     ProfilePatch:
       type: object
       minProperties: 1
       properties:
         nickname:
-          $ref: "#/components/schemas/Nickname"
+          description: 두 번째 분기는 저장값과 정확히 같을 때만 허용한다. 서버가 동일 여부를 확인한다.
+          anyOf:
+            - $ref: "#/components/schemas/Nickname"
+            - $ref: "#/components/schemas/Profile/properties/nickname"
         bio:
           type:
             - string
@@ -1067,7 +1074,7 @@ components:
           type: integer
           minimum: 1
         nickname:
-          $ref: "#/components/schemas/Nickname"
+          $ref: "#/components/schemas/CompatibleNickname"
         bio:
           type:
             - string
