@@ -8,7 +8,7 @@
 | ID | 확정 내용 (DECISIONS) | 계약 반영 위치 |
 |---|---|---|
 | Q-04 | 닉네임·이미지·자기소개·레벨은 로그인 사용자에게 기본 공개. 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 노출 없음 | user OpenAPI `Visibility`(3단계), `ProfileFieldVisibility`(4항목), `ProfilePrivacy.searchable`, `GET/PATCH /profiles/me/privacy`, `getPublicProfile`·`searchProfiles`·`getProfileImage`의 노출 규칙과 로그인 필수 security |
-| Q-05 | 2~20자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
+| Q-05 | 신규·변경 시 2~10자, 한글·영문·숫자·밑줄, 중복 허용, 30일에 한 번 변경 | user OpenAPI `Nickname`(ProfilePatch.nickname), `updateMyProfile` 409 `USER_NICKNAME_CHANGE_TOO_SOON`, `searchProfiles` 결과 구분(`userId`) |
 | Q-37 | 사용자가 2026-12-11에 유지로 결정했다(D-V41-24). `followApproval`을 `PRIVATE`에서 `PUBLIC`으로 바꿔도 기존 대기 요청은 대기 상태로 유지되며 계정 주인이 직접 승인하거나 거절한다 | social OpenAPI의 `updateMySocialSettings`와 `SocialSettings.followApproval` 설명 |
 | E1-D09 | **확정. 2026-12-11 사용자 승인.** 순번이 없던 상태 변경 12종에 `data.version` 필수인 v2를 추가한다. 독립 발생 사실 1종(`social.group.created.v1`)은 상태 갱신에 사용하지 않는 조건으로 CloudEvent `id` 중복 제거만 적용한다(D-V41-25) | [일반 소비자 규칙](README.md#이벤트-일반-규칙), [content 3종](content-service/events/README.md), [social 9종과 독립 사실 1종](social-service/events/README.md) |
 
@@ -27,13 +27,14 @@
 | D-B12 | (Q-04 밖 잔여) 대표 배지 등 네 항목 외 프로필 필드의 타인 노출 | user `PublicProfile.representativeBadgeId` — 확정 전 생산자는 내보내지 않음 | 노출 규칙 확정 후 `ProfileFieldVisibility`에 항목 추가 여부 결정 |
 | D-B16 | 관리자 권한 매트릭스 **부분 확정(2026-12-11, 사용자 결정)** | `content.review:manage`, `content.category:manage` 발급 조건은 확정됐다. `ADMIN` 역할, 이번 인증의 MFA, DB의 `administrator` 재조회 결과 `true`를 모두 충족해야 하며, 하나라도 충족하지 않으면 해당 scope를 제외한다. 미결 scope는 `challenge:manage`, `badge:manage`, `community.space:admin`이다. | 남은 scope의 역할 매핑은 AUTH_INTERFACE §6 표와 함께 확정 |
 
+**E1-D01 해소(R-20).** user-service #37 V19는 신규 기본값만 `u_[0-9a-f]{8}`로 변경한다. 기존 값은 그대로 조회하고 PATCH에서 생략하거나 동일하게 보내도 유지한다. 검색어·채널 표시명·AI 닉네임은 2~20자다.
+
 ## 3. E1 계약 작성 중 드러난 새 미확정 항목 (E1-D)
 
 확정 전에는 아래 "확정 전 동작"을 계약에 둔다.
 
 | ID | 항목 | 왜 필요한가 | 확정 전 동작 (계약) |
 |---|---|---|---|
-| E1-D01 | 자동 생성 초기 닉네임과 Q-05의 불일치 | 구현(user-service)은 `<prefix><UUID>`(36자 이상, 하이픈 포함)로 초기 닉네임을 만든다. Q-05(2~20자, 하이픈 불허)를 어긴다. 기존 프로필 이행 방법과 새 생성 형식을 정해야 한다(D-C04 "형식은 D-B15 따름") | 응답 `Profile.nickname`은 1~64자 기술 상한 유지. 프로필 이벤트는 닉네임 필드를 두지 않는다. 사용자가 PATCH로 바꾸는 값에만 Q-05 적용 |
 | E1-D02 | 닉네임 30일 제한의 기산점 | 자동 생성 닉네임에서 처음 바꿀 때도 30일 제한을 적용하는지, 기산점이 생성 시각인지 마지막 사용자 변경 시각인지 | "직전 사용자 변경 시각부터 30일"로 서술하고 첫 변경 처리는 미정 |
 | E1-D03 | 다른 사용자의 팔로워·팔로잉 목록 공개 범위 | v3 §6.3 "팔로워 및 팔로잉 목록"이 타인 목록 조회를 포함하는지, 포함하면 공개 범위 | 내 목록(`/me/following`, `/me/followers`)만 정의 |
 | E1-D04 | 그룹 초대 만료 기간 | 오래된 PENDING 초대 처리 | `Invitation.expiresAt`·이벤트 `expiresAt` 필드만 두고 null |

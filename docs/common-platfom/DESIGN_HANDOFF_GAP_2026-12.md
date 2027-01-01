@@ -175,7 +175,7 @@
 | 영역 | 확정된 결정 번호 | 핵심 확정 내용 (요약) |
 |---|---|---|
 | **배지·칭호 소유권 및 지급 상한** | `ADR 041`, `Q-01`, `D-V3-10`, `D-V41-19`, V4.1 §4/§8 | 배지·칭호 단일 소유=`reward-service`(Asset 이관 없음), `badge.award.granted.v1` `source=/badge-service` 유지, `max_award_count`(기본 1/NULL 무제한), 사용자 간 칭호 부여는 구조만 구현·UI/API feature flag OFF. |
-| **프로필 공개·닉네임·차단/뮤트** | `Q-04`, `Q-05`, `D-V41-09`(`Q-30`), `D-V41-11`, `D-V41-16`(`Q-07`), `D-V41-23`, `D-V41-24`(`Q-37`) | 4항목 로그인 기본 공개·비로그인 차단·`ResourcePublication` 매핑, 닉네임 2~20자·중복허용·30일 쿨다운, 차단 시 관계 양방향 해제·재팔로우 및 상대 프로필 조회·검색 금지·**차단 사실을 상대에게 통지하지 않음**·뮤트는 피드 숨김 전용, `followApproval` 기본 `PUBLIC`·전환 시 대기 요청 유지. |
+| **프로필 공개·닉네임·차단/뮤트** | `Q-04`, `Q-05`, `D-V41-09`(`Q-30`), `D-V41-11`, `D-V41-16`(`Q-07`), `D-V41-23`, `D-V41-24`(`Q-37`) | 4항목 로그인 기본 공개·비로그인 차단·`ResourcePublication` 매핑, 닉네임 일반 사용자 신규·변경 시 2~10자·중복허용·30일 쿨다운, 차단 시 관계 양방향 해제·재팔로우 및 상대 프로필 조회·검색 금지·**차단 사실을 상대에게 통지하지 않음**·뮤트는 피드 숨김 전용, `followApproval` 기본 `PUBLIC`·전환 시 대기 요청 유지. |
 | **공간/커뮤니티 소유 및 역할** | `D-V41-07`(`Q-27`), `D-V41-13`, `D-V41-17`(`Q-08`), [community-v0.1.0 DECISIONS_PENDING.md](../../contracts/common-platform/community-v0.1.0/DECISIONS_PENDING.md) | `community-service` 단일 소유(`social` 그룹 superseded), `OWNER/ADMIN/MEMBER` 3역할·가입 3방식·인원 상한. `GLOBAL`(=`ALL`)은 멤버십 행과 이벤트가 없음(로그인 사용자 전체, 근거: `community-v0.1.0/DECISIONS_PENDING.md` `GLOBAL 멤버십`). |
 | **Activity E2-01 소유·인증·기록** | `D-V41-30`, `D-V41-31`(`Q-10`), `D-V41-32` | `activity-service` 감상 기록·인증 소유, 상태 6종×수준 4단계(1차 `SELF_REPORTED`), `(user, content, date)` 멱등키, 기본 `PRIVATE`, social 차단 반영. |
 | **AI 1차 운영·보안·Mock·감사** | `D-V41-21`, `D-V41-22`, `D-V41-26`, `D-V41-27`, `D-V41-28`, `D-V41-29` | Mock 우선(유료 호출 0), DB append-only+해시체인 감사, 단일 `ai-agent-service`(Agent/Gateway 분리), SAS 최소권한 토큰, 동시성 1·기본 4행동(읽기·게시·댓글·팔로우)과 검수 대상 스카우트 제안(D-V41-75)·감사 90일·Kill Switch 관리자 전용, 0원 E2E 가상 보상 전용. |
@@ -219,7 +219,7 @@
 - **영향:** `user-service` 장착 테이블(`profile_equipment`/`profile_badge_slot`), `asset-service` Entitlement(후속), `web-bff` 프로필 응답.
 
 #### [U-03 / §15-3] 채널별 프로필 및 장착(배지·칭호) 독립 범위 — **확정 (`D-V41-35`, 사용자 승인 2026-12-14, PR #67)**
-- **확정 결과:** 권장안 **(A)** 채택 — 글로벌 프로필 상속 + `CHANNEL` 단위 `display_name`/`avatar`/`bio` 선택적 override(`INHERIT` vs `CLEAR` 구분), 채널별 배지·칭호 장착은 동일 `scope` 키로 확장 가능하게 두고 feature flag 제어, `CREW`/`TEAM`은 `C1-P01`까지 제외, 채널 닉네임은 `Q-05` 규칙 재사용 및 30일 쿨다운 채널별 적용. (`GLOBAL`은 [community-v0.1.0 DECISIONS_PENDING.md](../../contracts/common-platform/community-v0.1.0/DECISIONS_PENDING.md) 기준 멤버십 행과 이벤트가 없는 공용 공간)
+- **확정 결과:** 권장안 **(A)** 채택 — 글로벌 프로필 상속 + `CHANNEL` 단위 `display_name`/`avatar`/`bio` 선택적 override(`INHERIT` vs `CLEAR` 구분), 채널별 배지·칭호 장착은 동일 `scope` 키로 확장 가능하게 두고 feature flag 제어, `CREW`/`TEAM`은 `C1-P01`까지 제외, 채널 닉네임은 `Q-05` 허용 문자 재사용(길이는 2~20자 유지) 및 30일 쿨다운 채널별 적용. (`GLOBAL`은 [community-v0.1.0 DECISIONS_PENDING.md](../../contracts/common-platform/community-v0.1.0/DECISIONS_PENDING.md) 기준 멤버십 행과 이벤트가 없는 공용 공간)
 - **검토 당시 상황:** `user-service`는 글로벌 `profile`만 존재하고 `community-service`는 빈 저장소였다.
 - **선택지:**
   1. **(A) 글로벌 상속 + `CHANNEL` 단위 선택적 override (승인):** 1차로 `display_name`/`avatar`/`bio` override + 명시적 `INHERIT` vs `CLEAR` 구분을 구현하고, 채널별 배지/칭호 독립 장착은 동일 `scope` 키로 확장 가능하게 두되 feature flag로 제어. `CREW`/`TEAM` override는 `C1-P01`까지 제외.

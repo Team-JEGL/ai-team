@@ -498,7 +498,7 @@ V4.1 §12의 "기존 챌린지/배지 MVP를 지연시키지 않도록 의존성
   1. `GET /api/v1/profiles/{userId}`와 `GET /api/v1/profiles?query=`가 #11 user OpenAPI를 통과한다(계약 테스트).
   2. 공개 범위 테스트(Q-04): 로그인 사용자 기본 공개, 항목별 PUBLIC·FOLLOWERS·PRIVATE, 검색 노출 끄기, 비로그인 요청 거부. FOLLOWERS 항목은 팔로우 관계 조회 수단(social)이 생기기 전까지 **본인 외에는 노출하지 않는다**(V4.1 §5 "불확실하면 거부").
   3. 다른 사용자의 PRIVATE 항목이 ID 직접 조회, 검색 결과, 캐시 응답 어디에서도 나오지 않는다(V4.1 §13 첫 항목 중 user 해당분).
-  4. 닉네임 규칙(Q-05): 2~20자, 허용 문자, 중복 허용, 30일 제한 시 409 `USER_NICKNAME_CHANGE_TOO_SOON`.
+  4. 닉네임 규칙(Q-05): 일반 사용자 신규·변경 시 2~10자, 허용 문자, 중복 허용, 30일 제한 시 409 `USER_NICKNAME_CHANGE_TOO_SOON`.
   5. 기존 `/api/v1/profiles/me`와 `user.profile.*` 이벤트에 회귀가 없다. 이미 적용된 Flyway 파일은 고치지 않고 새 버전만 추가한다(Expand 전용, 직전 이미지 재배포로 롤백 가능).
   6. V4.1 공개 계약 필드(`homeSpaceRef`, `audienceScopeRef`, `policyVersion`)는 이 Task에서 API에 노출하지 않는다. Q-30은 2026-12-02 "기존 값(Q-04) 유지 + 매핑, 공통 필드는 선택 필드"로 확정됐으므로 노출은 다음 user 계약 버전에서 한다. 저장 구조는 나중에 컬럼을 추가해 확장할 수 있게 둔다.
   7. User Service CI success(ktlint, detekt, Kover 80%, Secret 스캔)와 독립 리뷰 기록.
